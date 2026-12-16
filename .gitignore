@@ -1,0 +1,31 @@
+# Niemals hochladen: Kundendaten, Feedback, Sicherungen
+*.json
+*.bak
+*.zip
+daten/*
+!daten/LIESMICH.txt
+feedback/*
+!feedback/LIESMICH.txt
+**/Sicherung*/
+**/Sicherungen/
+*Sicherung*
+*sicherung*
+MX-FLOW-Feedback*
+MX-Check-Feedback*
+Versionen/
+
+# Ausgefüllte Prüflisten, Stundenzettel und Reports (enthalten Kundendaten)
+*.xlsx
+*.xls
+*.xlsm
+*.pdf
+*.csv
+
+# System
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+
+# Vorbelegte Mitarbeiter (Namen der Kollegen) bleiben nur lokal
+mitarbeiter.js

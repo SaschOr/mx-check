@@ -1,0 +1,247 @@
+:root{--rot:#e30613;--dunkel:#2d2d2d;--grau:#f3f4f6;--rand:#d9dce1;--text:#1f2328;--blau:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 "Segoe UI",system-ui,Arial,sans-serif;color:var(--text);background:#fafafa}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:20px;background:var(--dunkel);color:#fff;padding:0 18px;height:52px}
+.marke{color:#fff;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:.5px;white-space:nowrap}
+.logo{background:var(--rot);color:#fff;padding:2px 6px;border-radius:3px;margin-right:2px}
+nav{display:flex;gap:2px;flex:1}
+nav a{color:#ddd;text-decoration:none;padding:16px 12px;border-bottom:3px solid transparent}
+nav a:hover{color:#fff}
+nav a.aktiv{color:#fff;border-bottom-color:var(--rot)}
+#status{font-size:12px;color:#ccc;white-space:nowrap}
+#status a{color:#fff}
+.punkt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.punkt.gruen{background:#22c55e}.punkt.gelb{background:#eab308}.punkt.rot{background:var(--rot)}
+main{padding:18px 24px 60px;max-width:1600px;margin:0 auto}
+h2{margin:6px 0 14px;font-size:22px}
+h2 small{font-weight:400;color:#666;font-size:14px}
+h3{margin:22px 0 8px;font-size:16px}
+.kopfzeile{font-size:13px;margin-bottom:4px}
+.kopfzeile a{color:#555}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:14px 16px;margin:10px 0}
+.karte h3{margin-top:0}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 16px}
+.feld{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#555}
+.feld.breit{grid-column:span 2}
+.feld input,.feld select{font-size:14px}
+input,select{font:inherit;padding:5px 7px;border:1px solid var(--rand);border-radius:5px;background:#fff;color:var(--text)}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+.tp{display:flex;gap:6px;align-items:center}
+.btn{display:inline-block;font:inherit;padding:7px 13px;border:1px solid var(--rand);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:#f1f1f1}
+.btn.primaer{background:var(--rot);border-color:var(--rot);color:#fff}
+.btn.primaer:hover{background:#c00510}
+.btn.rot{color:var(--rot);border-color:#f3b4b8}
+.btn.dezent{border-color:transparent;background:transparent;color:#555}
+.btn.aktivbtn{background:var(--dunkel);color:#fff;border-color:var(--dunkel)}
+.btn.gross{display:block;width:100%;padding:14px;font-size:15px;margin:8px 0;text-align:center}
+.btn small{opacity:.8}
+.leiste{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.leiste.klein{font-size:13px;background:#fff8e1;padding:8px;border-radius:6px}
+.suche{min-width:260px}
+.chk{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-select:none}
+table.liste{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--rand);border-radius:8px;overflow:hidden}
+.liste th{background:var(--dunkel);color:#fff;text-align:left;font-weight:600;padding:7px 8px;font-size:13px;position:sticky;top:0}
+.liste td{padding:6px 8px;border-top:1px solid #eceef1;vertical-align:middle}
+.liste.kompakt td{padding:3px 6px}
+.liste.eingabe td{padding:2px 3px}
+.liste.eingabe input,.liste.eingabe select{padding:3px 5px;font-size:13px;width:100%}
+.liste tr.klick{cursor:pointer}
+.liste tr.klick:hover td{background:#fff5f5}
+.r{text-align:right}
+.rot{color:var(--rot)}
+.tabwrap{overflow:auto;max-height:70vh;border-radius:8px}
+.tabwrap table.liste{border-radius:0}
+.leer{color:#777;font-style:italic}
+.hinweis{color:#666;font-size:12.5px}
+.warn{background:#fff4e5;border:1px solid #f5c07a;padding:8px 10px;border-radius:6px}
+.x{border:0;background:transparent;color:#999;font-size:18px;cursor:pointer;padding:0 6px}
+.x:hover{color:var(--rot)}
+.gefahr{margin-top:40px;border-top:1px dashed var(--rand);padding-top:12px}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;background:#eee}
+.tag.geplant{background:#e0ecff}.tag.inArbeit{background:#fff3c4}.tag.abgeschlossen{background:#dcfce7}
+.kacheln{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px}
+.kachel{background:#fff;border:1px solid var(--rand);border-left:4px solid var(--rot);border-radius:8px;padding:14px;text-decoration:none;color:#555}
+.kachel b{display:block;font-size:26px;color:var(--text)}
+.kennzahlen{display:flex;gap:12px;margin:4px 0 12px}
+.kennzahlen div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:8px 16px;font-size:12px;color:#666;min-width:120px}
+.kennzahlen b{display:block;font-size:20px;color:var(--text)}
+.kennzahlen .rot b{color:var(--rot)}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--rand);margin-bottom:12px}
+.tab{padding:8px 16px;text-decoration:none;color:#555;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab.aktiv{color:var(--text);font-weight:600;border-bottom-color:var(--rot)}
+.ma-wahl{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0}
+.tag-block{margin-bottom:10px}
+.tagkopf{font-weight:600;padding:4px 2px}
+.tagkopf small{font-weight:400;color:#666;margin-left:6px}
+/* Melderliste */
+tr.art-grenzwert td{background:#fffbea}
+tr.art-steuer td,tr.art-aktor td{background:#eef5ff}
+tr.art-relais td{background:#effaf1}
+/* Prüfliste */
+.qkopf{border-collapse:collapse}
+.qkopf th{text-align:right;padding:3px 8px;font-size:12px;color:#555;font-weight:600}
+.qkopf thead th{text-align:center}
+.qkopf td{padding:3px 4px}
+.qkopf td input{width:150px}
+.qkopf .akt{background:#fdecee}
+.balken{height:6px;background:#eee;border-radius:3px;overflow:hidden;width:150px}
+.balken i{display:block;height:100%;background:#22c55e}
+.liste.pruef th{background:var(--rot)}
+.liste.pruef td{padding:2px 6px;font-size:13px}
+.liste.pruef td.ort{min-width:220px}
+.liste.pruef td input{width:100%;min-width:160px;padding:2px 5px;font-size:13px}
+.liste.pruef .q{text-align:center;width:42px}
+.liste.pruef th.q.akt{background:#9b0009}
+.liste.pruef td.q.akt{background:#fdecee}
+.haken{width:30px;height:24px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer;font-weight:700;font-size:14px;color:#0a7a2f}
+.haken.an{background:#dcfce7;border-color:#22c55e}
+.liste.pruef tr.erledigt td{color:#888}
+/* Planung */
+table.planung{border-collapse:collapse;background:#fff;width:100%;font-size:12.5px}
+.planung th,.planung td{border:1px solid #e1e3e8;padding:3px;vertical-align:top}
+.planung thead th{background:var(--dunkel);color:#fff;font-weight:500;min-width:96px}
+.planung tbody th{text-align:left;white-space:nowrap;background:#f6f6f7;padding:4px 8px}
+.planung td{height:38px;cursor:pointer}
+.planung td:hover{background:#fafafa;outline:2px solid #fca5a5}
+.planung .wstart{border-left:3px solid #888}
+.planung .heute{background:#fff7d6}
+.planung.kompakt td{height:30px}
+.pe{border-radius:4px;padding:1px 5px;margin:1px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.pe.inline{display:inline-block}
+.k-auftrag{background:#dbeafe;color:#1e3a8a}.k-tuev{background:#fee2e2;color:#991b1b}.k-urlaub{background:#dcfce7;color:#166534}
+.k-krank{background:#fde68a;color:#78350f}.k-schulung{background:#ede9fe;color:#5b21b6}.k-buero{background:#e5e7eb;color:#374151}.k-sonst{background:#f3f4f6;color:#374151}
+/* Startdialog */
+#start{position:fixed;inset:0;background:rgba(30,30,30,.85);z-index:50;display:flex;align-items:center;justify-content:center}
+#start[hidden]{display:none}
+.startbox{background:#fff;border-radius:12px;padding:26px 30px;width:440px;max-width:94vw}
+.startbox h1{margin:0 0 6px;font-size:28px}
+dialog{border:0;border-radius:10px;padding:20px 22px;width:440px;max-width:94vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h3{margin-top:0}
+dialog .feld{margin-bottom:8px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;z-index:100;transition:opacity .5s;max-width:80vw;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.toast.ok{background:#166534}.toast.fehler{background:#b91c1c}.toast.weg{opacity:0}
+details summary{cursor:pointer}
+@media print{header,.noprint,.leiste,.kopfzeile{display:none!important}main{padding:0}.planung td{height:34px}body{background:#fff}}
+/* Version 2 */
+#kundeKopf{font-size:13px;color:#ddd;white-space:nowrap}
+#kundeKopf a{color:#fff;font-weight:600}
+#kundeKopf a.wechsel{font-weight:400;color:#bbb;margin-left:6px;font-size:12px}
+.menukopf p{margin:-8px 0 6px;color:#555;font-size:15px}
+.suche.gross{min-width:420px;font-size:16px;padding:9px 12px}
+.kundenkarten{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.kundenkarte{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid var(--rand);border-left:4px solid var(--rot);border-radius:8px;padding:14px;text-decoration:none;color:var(--text)}
+.kundenkarte:hover{box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.kundenkarte b{font-size:16px}
+.kundenkarte span{color:#555}
+.kundenkarte small{color:#777}
+.btn.klein{padding:3px 9px;font-size:12.5px}
+.nowrap{white-space:nowrap}
+.jahr{font-size:18px;padding:0 6px}
+.quartale{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.qkarte{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid var(--rand);border-radius:8px;padding:12px;text-decoration:none;color:var(--text);min-height:120px}
+.qkarte.leerq{background:#fafafa;border-style:dashed}
+.qkarte.wartung{border-top:4px solid var(--rot)}
+.qkarte.inspektion{border-top:4px solid var(--blau)}
+.qkarte:hover:not(.leerq){box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.qtitel{font-size:12px;color:#666;text-transform:uppercase;letter-spacing:.4px}
+.qkarte small{color:#666}
+.tag.offen{background:#fff3c4}
+.balken.breit{width:100%;max-width:260px}
+.belastung{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:4px 0 2px}
+.belastung i{display:block;height:100%;background:#22c55e}
+.belastung.knapp i{background:#eab308}
+.belastung.ueber i{background:var(--rot)}
+.chip{display:inline-flex;align-items:center;gap:2px;background:#eef2f7;border-radius:14px;padding:4px 4px 4px 12px}
+.chip .x{font-size:16px}
+.infoliste{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 20px}
+.infoliste span{display:block;font-size:12px;color:#666}
+.raster2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dialog{width:480px}
+dialog h4{margin:14px 0 6px}
+dialog .feld input,dialog .feld select{width:100%}
+.fortschritt{display:flex;align-items:center;gap:12px;margin:6px 0}
+.liste.pruef tr.gstart td{border-top:2px solid #c9ccd2}
+.liste.pruef tr.gruppeok td{background:#f1f1f1;color:#999}
+.tz td{vertical-align:middle}
+.tz input[type=time]{width:110px}
+.tz tr.vorhanden td{background:#f0fdf4}
+.stundengitter th,.stundengitter td{white-space:nowrap}
+.stundengitter tr.summe td{font-weight:600;background:#f6f6f7}
+.klickbar{cursor:pointer}
+.stundengitter td.klickbar:hover{background:#fff5f5}
+textarea{font:inherit;padding:5px 7px;border:1px solid var(--rand);border-radius:5px;background:#fff;color:var(--text);width:100%;resize:vertical;font-size:14px}
+textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+dialog .feld textarea{width:100%}
+small.beschr{color:#555;display:inline-block;max-width:340px;white-space:normal}
+.beschrKopf{margin:-4px 0 12px;color:#444;font-size:15px}
+.planung th.heute{background:#fde68a;color:#1f2937}
+/* Stundenblatt wie Stundenvorlage */
+.mareiter .btn small{opacity:.7;margin-left:4px}
+.stdwrap{overflow-x:auto;max-width:100%;border:1px solid var(--rand);border-radius:6px}
+table.stdblatt{border-collapse:separate;border-spacing:0;font-size:12.5px;background:#fff}
+table.stdblatt th,table.stdblatt td{border-right:1px solid #e3e3e3;border-bottom:1px solid #e3e3e3;padding:2px 3px;white-space:nowrap}
+table.stdblatt thead th{background:#ececec;color:#222;font-weight:600;text-align:center}
+table.stdblatt th.woche{background:#dcdcdc;font-size:13px}
+table.stdblatt th.tagk{background:#f3f3f3}
+table.stdblatt th.tagk.heute{background:#fde68a}
+table.stdblatt th.sub{font-weight:500;font-size:11.5px;background:#f7f7f7}
+table.stdblatt .t0{border-left:2px solid #b9b9b9}
+table.stdblatt .fix{position:sticky;background:#fff;z-index:2}
+table.stdblatt thead .fix{background:#ececec;z-index:3;text-align:left}
+table.stdblatt .f1{left:0;min-width:62px}
+table.stdblatt .f2{left:62px;min-width:150px;max-width:190px;white-space:normal}
+table.stdblatt .f3{left:212px;min-width:64px;border-right:2px solid #999}
+table.stdblatt .f2 small{color:#666}
+table.stdblatt td:not(.fix):not(.std){background:#fff4d6}
+table.stdblatt input.sv{width:46px;border:1px solid transparent;background:transparent;padding:3px 2px;text-align:center;font-size:12.5px;border-radius:3px}
+table.stdblatt input.sv:hover{border-color:#e0c98a}
+table.stdblatt input.sv:focus{background:#fff;border-color:#60a5fa;outline:none}
+table.stdblatt select.sv{width:46px;border:1px solid transparent;background:transparent;padding:2px 0;font-size:12.5px}
+table.stdblatt td.std{background:#efefef;text-align:right;min-width:40px;font-weight:600}
+table.stdblatt tr.summe td{background:#e5e5e5;font-weight:700}
+table.stdblatt tr.trenner td{background:#fafafa;color:#666}
+.fehlerfeld{background:#fee2e2!important;border-color:#ef4444!important}
+.btn.mini{padding:0 4px;font-size:11px;line-height:16px;margin-left:3px;min-height:0}
+table.stdblatt tr.summe td:not(.fix){background:#e5e5e5}
+table.stdblatt tr.trenner td:not(.fix){background:#fafafa}
+header .btn.fb{background:#fff;color:#c8102e;border:1px solid #fff;font-weight:600;margin-right:10px}
+header .btn.fb:hover{background:#ffe4e6}
+.marke .version{font-size:11px;font-weight:400;opacity:.75;margin-left:6px;letter-spacing:0}
+/* 2.4.0 */
+td.tausch{white-space:nowrap;font-size:12px;color:#555}
+td.tausch.ueber,span.tausch.ueber{background:#fee2e2!important;color:#991b1b;font-weight:600}
+td.tausch.bald,span.tausch.bald{background:#ffedd5!important;color:#9a3412;font-weight:600}
+span.tausch{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12.5px;margin-right:6px}
+span.tausch.ok{background:#dcfce7;color:#166534}
+.tauschinfo{margin:4px 0 8px}
+.leiste.bulk{background:#f6f6f6;border:1px solid var(--rand);border-radius:6px;padding:6px 10px}
+.haken.nm{background:#ffedd5;color:#9a3412;font-size:10px;font-weight:700;border-color:#fdba74}
+.nmknopf{margin-left:3px;font-size:9.5px;padding:0 3px;border:1px solid #ddd;border-radius:3px;background:#fff;color:#888;cursor:pointer;vertical-align:middle;line-height:14px}
+.nmknopf:hover{border-color:#fdba74;color:#9a3412;background:#fff7ed}
+table.liste tfoot tr.summe td{background:#eee;border-top:2px solid #999}
+table.pruef td.q{white-space:nowrap}
+.startbox details.weitere{margin-top:14px;text-align:left}
+.startbox details.weitere summary{cursor:pointer;color:#666;margin-bottom:8px}
+.startbox details.weitere .btn{display:block;width:100%;margin:6px 0}
+label.blockchk{display:block;margin:6px 0}
+
+/* Feedback: Bildschirmfoto */
+.fbbildbereich{border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin:8px 0}
+.fbbild{display:block;max-width:100%;max-height:220px;border:1px solid #ccc;margin:6px 0}
+label.link{cursor:pointer;color:#c8102e}
+
+/* 2.7.0: nur ein Quartal bearbeitbar, Versionsverlauf */
+.haken.fix{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:default;opacity:.55;background:#f4f4f4;border-color:#ddd}
+.haken.fix.an{background:#e8f5ec;border-color:#a7d8b6}
+.qkopf td.nurlesen input{background:#f4f4f4;color:#777;border-color:#e2e2e2}
+.clbox{max-height:55vh;overflow:auto;padding-right:6px}
+.clversion h4{margin:12px 0 4px}
+.clversion ul{margin:2px 0 6px 18px;padding:0}
+.clversion p{margin:4px 0}
+.clkopf{font-weight:600;color:#555}
+
+/* Hinweis auf neue Version (Online-Update-Prüfung) */
+#updateBand{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fef3c7;border-bottom:1px solid #f59e0b;padding:8px 16px;font-size:14px}
+#updateBand .hinweis{margin:0}

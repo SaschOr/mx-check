@@ -1,0 +1,90 @@
+MX Check – Anleitung (Version 1.0.0, Stand 16.12.2026)
+=======================================================
+(bis Version 2.7.0 hieß das Programm "MX FLOW")
+
+Start
+-----
+"MX Check starten.html" mit Edge oder Chrome öffnen (läuft ohne Internet, auch vom USB-Stick).
+Beim ersten Start auf einem PC einmal "Programmordner wählen" und den Ordner auswählen, in dem
+"MX Check starten.html" liegt. MX Check legt darin automatisch an:
+  daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten)
+  daten\sicherungen\  Sicherungskopien, z. B. vor dem Umstieg auf eine neue Version
+  feedback\           die Feedback-Dateien
+Gibt es im Ordner noch keine Daten, fragt MX Check, ob vorhandene Daten (z. B. aus einer älteren
+Version) übernommen werden sollen. Das Original bleibt dabei unverändert.
+Danach reicht beim Start ein Klick auf "Starten".
+Ältere Datendateien bleiben immer lesbar; vor jeder Umstellung wird automatisch eine Sicherung angelegt.
+Umstieg von MX FLOW: Eine alte Datendatei "mxflow-daten.json" im Ordner "daten" wird beim ersten
+Start automatisch als "mxcheck-daten.json" übernommen (Original in "daten\sicherungen").
+Wurde der Programmordner umbenannt oder verschoben, beim Start einfach neu wählen.
+
+Ablauf
+------
+1. Hauptmenü: Kunde auswählen (Suche auch nach Technischem Platz) oder "Neuen Kunden anlegen".
+   Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden.
+2. Kundenblatt:
+   - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
+     Jede Zentrale ist eindeutig über den Technischen Platz:
+     Ob Haupt- oder Unterzentrale, wählst du im eigenen Feld "Haupt- / Unterzentrale".
+     Beim Anlegen/Bearbeiten kann der Projektreport für den Aufbau genutzt werden
+     (der TP steht nicht im Report und wird von Hand eingetragen).
+   - Inspektion & Wartung: pro Jahr 4 Quartale, je Quartal "+ Inspektion" oder "+ Wartung".
+     Mit den Pfeilen kommt man an vergangene Jahre.
+     Inspektion = 1 Melder je Meldegruppe (Melder selbst abhaken), Wartung = alle Melder.
+   - Aufträge: Wartungsaufträge entstehen in der Prüfung pro Zentrale (Auftragsnummer und
+     Richtzeit eintragen). Dazu Reparatur-, Erweiterungs- oder sonstige Aufträge.
+3. Prüfung öffnen: oben das Team dieser Wartung/Inspektion auswählen (wer dabei ist),
+   unten die Planung (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
+   (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
+   Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
+   Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) und der Stundenberechnung
+   als Ordner bzw. ZIP – für den USB-Stick beim Kunden und den Firmenserver.
+   "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
+   wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
+   Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
+   Der Pfeil am Tag übernimmt die Zeiten vom vorherigen Tag.
+   Unter "Mitarbeiter" steht nur noch der Gesamtstamm aller Kollegen.
+   Welche Kollegen eine neue Datendatei schon enthält, steht in "mitarbeiter.js"
+   im Programmordner (mit dem Editor änderbar).
+4. Auftrag öffnen: oben Richtzeit, verbraucht, noch übrig und Belastung, unten die Übersicht der
+   erfassten Zeiten. Eingetragen wird nur im Stundenblatt ("Zeiten im Stundenblatt erfassen");
+   Aufträge ohne Wartung (z. B. Reparatur) haben ein eigenes Stundenblatt.
+
+Abgleich zwischen Rechnern
+--------------------------
+Menü "Daten": Export erzeugt eine JSON-Datei, Import auf dem anderen Rechner führt beide Stände
+zusammen (jeweils der neuere Datensatz gewinnt).
+
+Feedback
+--------
+Oben rechts auf "Feedback" klicken: Art (Fehler/Verbesserung/Frage) wählen und kurz beschreiben.
+Name, Seite, Datum, Uhrzeit und Versionsnummer werden automatisch dazu gespeichert, im Ordner
+"feedback" als MX-Check-Feedback_<Name>_v<Version>.txt (eine Datei je Person und Version).
+Alle Meldungen stehen außerdem unter "Daten" -> Feedback; erledigte sind dort ausgeblendet
+(Schalter "Erledigte anzeigen").
+Ein Bild der aktuellen Seite wird automatisch angehängt (abwählbar). Eigenes Bild: mit
+Windows + Umschalt + S einen Ausschnitt aufnehmen und im Feedback-Fenster mit Strg + V einfügen.
+Das Bild liegt im Ordner "feedback" als PNG.
+"Speichern & per E-Mail senden" öffnet eine fertige E-Mail an mxcheck.feedback@gmail.com
+(Betreff z. B. "[MX Check 1.0.0] Fehler – Name"). Das Bild ist dann in der Zwischenablage:
+in der E-Mail mit Strg + V einfügen oder die PNG-Datei anhängen. Unter "Daten" -> Feedback
+kann jede Meldung über "E-Mail" noch einmal verschickt werden.
+
+Update auf eine neue Version
+----------------------------
+Unter "Daten" -> Versionsverlauf -> "Update einspielen ..." die Zip-Datei der neuen Version
+wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
+Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
+Programm wird vorher als Zip in "daten/sicherungen" gesichert. Danach lädt MX Check neu und
+zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter "Daten" gewählt.
+Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
+
+Neue Version finden: Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt,
+und zeigt dann oben "MX Check X ist da" mit "Herunterladen". Die Zip-Datei danach wie oben
+einspielen. Von Hand: "Daten" -> Versionsverlauf -> "Jetzt prüfen". Alle Versionen:
+https://github.com/SaschOr/mx-check/releases
+
+Prüfliste
+---------
+Aus einer Inspektion/Wartung geöffnet, lässt sich nur das Quartal dieser Prüfung abhaken und
+ausfüllen; die anderen Quartale sind nur zum Ansehen.

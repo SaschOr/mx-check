@@ -1,0 +1,3 @@
+Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
+- Akkus und Energieversorgung je Zentrale mit Berechnung der Überbrückungszeit.
+- Mängelliste: Mängel direkt in der Prüfliste vermerken und mit exportieren.

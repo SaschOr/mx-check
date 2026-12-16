@@ -1,0 +1,1 @@
+Hier speichert MX Check die Feedback-Dateien (MX-Check-Feedback_<Name>_v<Version>.txt).

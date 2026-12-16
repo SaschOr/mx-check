@@ -1,0 +1,106 @@
+name: Release erstellen
+
+# Legt automatisch ein GitHub-Release an, sobald eine neue Versionsnummer
+# (const VERSION in app/js/app.js) auf main landet. Das Release bekommt das
+# leere Programm-Zip (wie im Ordner "Versionen") und den passenden
+# Changelog-Abschnitt als Beschreibung. CHANGELOG.md wird dabei aus
+# Changelog.txt neu erzeugt.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: v
+        run: |
+          VERSION=$(grep -oP "const VERSION = '\K[0-9]+\.[0-9]+\.[0-9]+" app/js/app.js | head -1)
+          if [ -z "$VERSION" ]; then echo "Keine VERSION in app/js/app.js gefunden"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+      - name: CHANGELOG.md und app/js/changelog.js aktuell halten
+        run: |
+          python3 .github/scripts/changelog.py md > CHANGELOG.md
+          python3 .github/scripts/changelog.py js > app/js/changelog.js
+          if ! git diff --quiet -- CHANGELOG.md app/js/changelog.js; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add CHANGELOG.md app/js/changelog.js
+            git commit -m "Changelog-Dateien aus Changelog.txt/Geplant.txt aktualisiert"
+            git push
+          fi
+
+      - name: Veraltete Releases entfernen
+        # Tags aus .github/releases-entfernen.txt werden samt Release gelöscht.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f .github/releases-entfernen.txt ] || exit 0
+          grep -v '^\s*#' .github/releases-entfernen.txt | while read -r TAG; do
+            [ -n "$TAG" ] || continue
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release delete "$TAG" --yes --cleanup-tag && echo "Release $TAG entfernt"
+            elif git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              git push origin ":refs/tags/$TAG" && echo "Tag $TAG entfernt"
+            fi
+          done
+
+      - name: Gibt es das Release schon?
+        id: gibt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
+            echo "schon=ja" >> "$GITHUB_OUTPUT"
+            echo "Release v${{ steps.v.outputs.version }} gibt es schon, nichts zu tun."
+          else
+            echo "schon=nein" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Leeres Programm-Zip bauen
+        if: steps.gibt.outputs.schon == 'nein'
+        run: |
+          NAME="MX-Check_v${{ steps.v.outputs.version }}"
+          mkdir -p "paket/$NAME"
+          cp -r "MX Check starten.html" Anleitung.txt Changelog.txt mitarbeiter.beispiel.js app "paket/$NAME/"
+          mkdir -p "paket/$NAME/daten" "paket/$NAME/feedback"
+          cp daten/LIESMICH.txt "paket/$NAME/daten/"
+          cp feedback/LIESMICH.txt "paket/$NAME/feedback/"
+          # Sicherheitsnetz: niemals Daten mitpacken
+          find paket -iname '*.json' -delete
+          rm -f "paket/$NAME/mitarbeiter.js"
+          (cd paket && zip -r -q "../$NAME.zip" "$NAME")
+          unzip -l "$NAME.zip"
+
+      - name: Release anlegen
+        if: steps.gibt.outputs.schon == 'nein'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          {
+            python3 .github/scripts/changelog.py abschnitt "$V"
+            echo
+            echo "---"
+            echo "**Installation:** \`MX-Check_v$V.zip\` herunterladen, entpacken (z. B. auf den USB-Stick) und \`MX Check starten.html\` in Edge oder Chrome öffnen. Das Zip enthält keine Kunden- oder Feedbackdaten."
+            echo
+            echo "**Update:** In MX Check unter *Daten → Versionsverlauf → Update einspielen* das Zip wählen (ab MX FLOW 2.7.0 möglich)."
+          } > notes.md
+          gh release create "v$V" "MX-Check_v$V.zip" \
+            --target "$(git rev-parse HEAD)" \
+            --title "MX Check $V" \
+            --notes-file notes.md

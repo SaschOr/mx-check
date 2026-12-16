@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>MX Check (Test)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<header>
+  <a class="marke" href="#/menu"><span class="logo">MX</span> Check</a>
+  <nav>
+    <a href="#/menu" data-bereich="menu">Hauptmenü</a>
+    <a href="#/auftraege" data-bereich="auftraege">Offene Aufträge</a>
+    <a href="#/mitarbeiter" data-bereich="mitarbeiter">Mitarbeiter</a>
+    <a href="#/daten" data-bereich="daten">Daten</a>
+  </nav>
+  <div id="kundeKopf"></div>
+  <button id="fbKnopf" class="btn klein fb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen">Feedback</button>
+  <div id="status"></div>
+</header>
+<main id="main"></main>
+<div id="start" hidden></div>
+<dialog id="dialog"></dialog>
+<script>window.MXCHECK_TEST = true; window.MXCHECK_PROFIL = decodeURIComponent(location.pathname).replace(/[^\/\\]*$/, ''); window.MXCHECK_DATEINAME = 'mxcheck-testdaten.json';</script>
+<script src="app/start.js"></script>
+</body>
+</html>
