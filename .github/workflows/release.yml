@@ -74,7 +74,9 @@ jobs:
       - name: Leeres Programm-Zip bauen
         if: steps.gibt.outputs.schon == 'nein'
         run: |
-          NAME="MX-Check_v${{ steps.v.outputs.version }}"
+          # Ordner im Zip ohne Versionsnummer (nach Updates per Zip würde sie sonst nicht mehr stimmen)
+          NAME="MX Check"
+          ZIP="MX-Check_v${{ steps.v.outputs.version }}.zip"
           mkdir -p "paket/$NAME"
           cp -r "MX Check starten.html" Anleitung.txt Changelog.txt mitarbeiter.beispiel.js app "paket/$NAME/"
           mkdir -p "paket/$NAME/daten" "paket/$NAME/feedback"
@@ -83,8 +85,8 @@ jobs:
           # Sicherheitsnetz: niemals Daten mitpacken
           find paket -iname '*.json' -delete
           rm -f "paket/$NAME/mitarbeiter.js"
-          (cd paket && zip -r -q "../$NAME.zip" "$NAME")
-          unzip -l "$NAME.zip"
+          (cd paket && zip -r -q "../$ZIP" "$NAME")
+          unzip -l "$ZIP"
 
       - name: Release anlegen
         if: steps.gibt.outputs.schon == 'nein'
