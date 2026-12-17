@@ -10,6 +10,11 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 - Mitarbeiter doppelt: Jede neue Datendatei legt die Kollegen aus mitarbeiter.js mit eigenen internen Nummern an. Beim Import der Daten eines anderen PCs kamen dadurch alle Kollegen doppelt. Jetzt gilt: gleicher Name = gleiche Person. Doppelte werden automatisch zusammengeführt (auch in schon betroffenen Datendateien beim nächsten Öffnen), erfasste Zeiten, Teams und Planung bleiben erhalten und zeigen auf den verbleibenden Eintrag.
 
+**Geändert:**
+
+- Auftragsliste (Kundenblatt / Offene Aufträge): In der Spalte "Zentrale" steht wie im Auswahlmenü zuerst die Rolle, z. B. "Unterzentrale 3 · Meldebereiche / Schredder", der Technische Platz klein darunter.
+- Kundenblatt: Aufträge sortiert nach Hauptzentrale, Unterzentrale 1, 2, 3 …; Extra-Aufträge (Reparatur, Erweiterung, Sonstiges) am Ende.
+
 **Kompatibilität:**
 
 - Bestehende Datendateien bleiben unverändert nutzbar.

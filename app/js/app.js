@@ -492,7 +492,7 @@
     const zs = zentralenVon(id);
     const jahr = ui.jahr[id] || aktJahr();
     const pr = alle('pruefungen').filter(function (p) { return p.kundeId === id; });
-    const au = alle('auftraege').filter(function (a) { return a.kundeId === id; }).sort(function (a, b) { return (b.beginn || '').localeCompare(a.beginn || ''); });
+    const au = auftraegeSortieren(alle('auftraege').filter(function (a) { return a.kundeId === id; }));
     const B = 'kunde:' + id + ':';
     const jahreMit = Array.from(new Set(pr.map(function (p) { return p.jahr; }))).filter(function (j) { return j !== jahr; }).sort().reverse();
     return '<h2>' + h(k.name) + ' <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' + hinweisFeld('kunde', k, 'Kunde') +
@@ -529,12 +529,25 @@
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>';
   };
 
+  // Reihenfolge (1.0.4): Aufträge aus Inspektion/Wartung zuerst (neuester Zeitraum oben), darin Hauptzentrale, UZ 1, 2, 3 …;
+  // Extra-Aufträge (Reparatur, Erweiterung, Sonstiges) am Ende.
+  function rollenRang(z) { if (!z) return 1000; const r = zentralenArt(z); if (r === 'Hauptzentrale') return 0; const m = r.match(/^Unterzentrale (\d+)/); return m ? +m[1] : 500; }
+  function auftraegeSortieren(list) {
+    return list.slice().sort(function (a, b) {
+      const ea = a.pruefungId ? 0 : 1, eb = b.pruefungId ? 0 : 1; if (ea !== eb) return ea - eb;
+      if (!ea) { const pa = finde('pruefungen', a.pruefungId) || {}, pb = finde('pruefungen', b.pruefungId) || {}; const q = ((pb.jahr || 0) * 10 + (pb.quartal || 0)) - ((pa.jahr || 0) * 10 + (pa.quartal || 0)); if (q) return q; }
+      else { const d = (b.beginn || '').localeCompare(a.beginn || ''); if (d) return d; }
+      const r = rollenRang(finde('anlagen', a.zentraleId)) - rollenRang(finde('anlagen', b.zentraleId)); if (r) return r;
+      return String(a.auftragsnummer || '').localeCompare(String(b.auftragsnummer || ''));
+    });
+  }
+  function zZelle(z) { return z ? '<b>' + h(zentralenArt(z)) + '</b>' + (z.name ? ' · ' + h(z.name) : '') + (z.tp ? '<br><small>' + h(z.tp) + '</small>' : '') : '<small>ohne Zentrale</small>'; }
   function auftragsTabelle(list, ohneKunde) {
     if (!list.length) return '<p class="leer">Keine Aufträge vorhanden.</p>';
     return '<table class="liste"><thead><tr><th>Auftragsnr.</th>' + (ohneKunde ? '' : '<th>Kunde</th>') + '<th>Zentrale</th><th>Art</th><th>Zeitraum</th><th class="r">Richtzeit</th><th class="r">Ist</th><th class="r">Rest</th><th>Belastung</th><th>Status</th></tr></thead><tbody>' +
       list.map(function (a) {
         const i = ist(a), r = Number(a.richtzeit) || 0;
-        return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + h(zName(finde('anlagen', a.zentraleId))) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
+        return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
       }).join('') + '</tbody>' + (function () {
         const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
         return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + ' Aufträge)</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
