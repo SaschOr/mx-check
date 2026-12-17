@@ -4,6 +4,16 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.0.4 – 17.12.2026
+
+**Behoben:**
+
+- Mitarbeiter doppelt: Jede neue Datendatei legt die Kollegen aus mitarbeiter.js mit eigenen internen Nummern an. Beim Import der Daten eines anderen PCs kamen dadurch alle Kollegen doppelt. Jetzt gilt: gleicher Name = gleiche Person. Doppelte werden automatisch zusammengeführt (auch in schon betroffenen Datendateien beim nächsten Öffnen), erfasste Zeiten, Teams und Planung bleiben erhalten und zeigen auf den verbleibenden Eintrag.
+
+**Kompatibilität:**
+
+- Bestehende Datendateien bleiben unverändert nutzbar.
+
 ## Version 1.0.3 – 17.12.2026
 
 **Neu:**

@@ -1,4 +1,4 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- 1.0.4: Tägliche automatische Sicherung, Export-Dateiname mit Uhrzeit, einfacheres Fenster "Daten übernehmen?".
+- 1.0.5: Tägliche automatische Sicherung, Export-Dateiname mit Uhrzeit, einfacheres Fenster "Daten übernehmen?".
 - 1.1.0: Akkus und Energieversorgung (USV) je Zentrale mit Berechnung der Überbrückungszeit.
 - 1.2.0: Mängelliste: Mängel direkt in der Prüfliste vermerken und mit exportieren.

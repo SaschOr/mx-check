@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.0.3';
+  const VERSION = '1.0.4';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; });
@@ -188,7 +188,45 @@
     });
     d.auftraege = neu;
     d.meta.version = 2;
+    mitarbeiterEntdoppeln(d);
     return d;
+  }
+  // Doppelte Mitarbeiter zusammenführen (1.0.4): Jede neu angelegte Datendatei bekommt die Kollegen aus mitarbeiter.js mit
+  // eigenen IDs. Beim Import einer Datei eines anderen PCs kamen so alle Kollegen doppelt. Gleicher Name = gleiche Person:
+  // behalten wird immer die kleinste ID (auf jedem PC gleich), die anderen werden als `zusammengefuehrtMit` markiert und
+  // alle Verweise (Aufträge, Zeiten, Prüfungen, Planung) umgeschrieben.
+  function maSchluessel(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function mitarbeiterEntdoppeln(d) {
+    const map = {}; const gruppen = {};
+    d.mitarbeiter.forEach(function (m) {
+      if (m.zusammengefuehrtMit) { map[m.id] = m.zusammengefuehrtMit; return; }
+      if (m.geloescht) return; const k = maSchluessel(m.name); if (!k) return;
+      (gruppen[k] = gruppen[k] || []).push(m);
+    });
+    Object.keys(gruppen).forEach(function (k) {
+      const g = gruppen[k]; if (g.length < 2) return;
+      g.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      const keep = g[0];
+      g.slice(1).forEach(function (m) { map[m.id] = keep.id; m.geloescht = true; m.zusammengefuehrtMit = keep.id; m.geaendert = Date.now(); });
+    });
+    if (!Object.keys(map).length) return 0;
+    const ziel = function (id) { let n = 0; while (map[id] && map[id] !== id && n++ < 20) id = map[id]; return id; };
+    const liste = function (arr) { return (arr || []).map(ziel).filter(function (x, i, a) { return a.indexOf(x) === i; }); };
+    let n = 0;
+    d.auftraege.forEach(function (a) {
+      const vorher = JSON.stringify([a.mitarbeiter, a.zeiten.map(function (z) { return z.mitarbeiterId; })]);
+      a.mitarbeiter = liste(a.mitarbeiter);
+      a.zeiten.forEach(function (z) { z.mitarbeiterId = ziel(z.mitarbeiterId); });
+      // gleicher Tag + gleiche Person jetzt doppelt? Der neuere Eintrag bleibt.
+      const proTag = {};
+      a.zeiten.forEach(function (z, i) { const k = z.datum + '|' + z.mitarbeiterId; const alt = proTag[k]; if (alt == null || (z.geaendert || 0) >= (a.zeiten[alt].geaendert || 0)) proTag[k] = i; });
+      const rest = a.zeiten.filter(function (z, i) { return proTag[z.datum + '|' + z.mitarbeiterId] === i; });
+      if (rest.length !== a.zeiten.length) { a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeiten.forEach(function (z) { if (rest.indexOf(z) < 0) a.zeitenGeloescht[z.id] = Date.now(); }); a.zeiten = rest; }
+      if (JSON.stringify([a.mitarbeiter, a.zeiten.map(function (z) { return z.mitarbeiterId; })]) !== vorher) n++;
+    });
+    (d.pruefungen || []).forEach(function (p) { if (p.mitarbeiter) p.mitarbeiter = liste(p.mitarbeiter); });
+    (d.planung || []).forEach(function (p) { if (p.mitarbeiterId) p.mitarbeiterId = ziel(p.mitarbeiterId); });
+    return n;
   }
   // Programmordner: einmal pro PC wählen, darin Unterordner "daten" und "feedback"
   const ORDNER_KEY = 'ordner' + PROFIL;
@@ -348,6 +386,10 @@
       else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
       else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
     }); });
+    const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
+    mitarbeiterEntdoppeln(D);
+    const weg = vorM - D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
+    if (weg) { stat.aktualisiert++; stat.maZusammen = weg; }
     return stat;
   }
   function zeitSetzen(a, i, e) { e.geaendert = Date.now(); if (i >= 0) a.zeiten[i] = e; else a.zeiten.push(e); }
@@ -1585,7 +1627,7 @@
       if (el.dataset.updatezip != null) { const file = el.files[0]; el.value = ''; if (file) await updateEinspielen(file); return; }
       if (el.dataset.datenimport != null) {
         const file = el.files[0]; el.value = ''; if (!file) return;
-        const st = zusammenfuehren(JSON.parse(await file.text())); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert', 'ok');
+        const st = zusammenfuehren(JSON.parse(await file.text())); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : ''), 'ok');
       }
     } catch (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }
   });
