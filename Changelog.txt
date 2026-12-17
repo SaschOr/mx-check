@@ -2,6 +2,22 @@ MX Check – Changelog
 ====================
 (bis Version 2.7.0 hieß das Programm "MX FLOW")
 
+Version 1.0.2 – 17.12.2026
+--------------------------
+Behoben:
+- Zeiterfassung: Ist, Rest und Belastung wurden nicht aktualisiert, wenn
+  MX Check in zwei Tabs oder Fenstern gleichzeitig offen war. Schlimmer:
+  Das Speichern im anderen Tab konnte frisch erfasste Zeiten wieder
+  überschreiben. Jetzt übernimmt jedes Fenster die Änderungen der
+  anderen sofort und zeigt den aktuellen Stand.
+- Stundenblatt: Wurde nur "Von" oder nur "Bis" gelöscht, blieb die alte
+  Zeit unsichtbar gespeichert und zählte weiter im Ist. Jetzt wird der
+  Eintrag entfernt und das leere Feld gelb markiert.
+- Stundenblatt: Die Spalte "Gesamt" zählte nur die gerade angezeigten
+  Wochen. Jetzt zeigt sie alle Stunden des Mitarbeiters im Auftrag.
+- Auftragsseite: Der Belastungsbalken (Farbbalken) war leer. Er wird
+  jetzt wieder grün/gelb/rot angezeigt.
+
 Version 1.0.1 – 17.12.2026
 --------------------------
 Geändert:

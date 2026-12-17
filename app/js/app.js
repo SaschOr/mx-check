@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; });
@@ -112,7 +112,7 @@
   async function jetztSpeichern() {
     if (saving) { saveTimer = setTimeout(jetztSpeichern, 300); return; }
     saving = true; D.meta.gespeichert = new Date().toISOString();
-    const json = JSON.stringify(D);
+    const json = JSON.stringify(D); zuletztGesehen = json;
     try { localStorage.setItem(LS_KEY, json); } catch (e) { /* ignorieren */ }
     if (modus === 'datei' && fileHandle) {
       try { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); dirty = false; }
@@ -121,6 +121,33 @@
     saving = false; statusAnzeigen();
   }
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------- Mehrere Fenster/Tabs gleichzeitig (1.0.2) ----------
+  // Ist MX Check in zwei Tabs/Fenstern offen, hielt bisher jeder Tab seinen eigenen Stand: Anzeigen (z. B. Ist/Rest im
+  // Kundenblatt) blieben alt, und das Speichern im anderen Tab überschrieb frisch erfasste Zeiten. Jetzt übernimmt jeder Tab
+  // Änderungen der anderen (pro Datensatz der neuere Stand, wie beim Import) und zeichnet die Ansicht neu.
+  let zuletztGesehen = '', auffrischen = false;
+  function ansichtAuffrischen() {
+    const ae = document.activeElement; const dlg = $('#dialog');
+    if ((ae && ae.closest && ae.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || (dlg && dlg.open)) { auffrischen = true; return; }
+    auffrischen = false; neuZeichnen();
+  }
+  function fremdenStandUebernehmen(txt) {
+    if (!D || !txt || txt === zuletztGesehen) return;
+    zuletztGesehen = txt; let f; try { f = JSON.parse(txt); } catch (e) { return; }
+    const st = zusammenfuehren(f); if (st.neu || st.aktualisiert) ansichtAuffrischen();
+  }
+  async function fremdenStandPruefen() {
+    if (!D || saving) return;
+    let txt = null;
+    try { txt = (modus === 'datei' && fileHandle) ? await (await fileHandle.getFile()).text() : localStorage.getItem(LS_KEY); } catch (e) { return; }
+    fremdenStandUebernehmen(txt);
+  }
+  window.addEventListener('storage', function (e) { if (e.key === LS_KEY && e.newValue) fremdenStandUebernehmen(e.newValue); });
+  window.addEventListener('focus', fremdenStandPruefen);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fremdenStandPruefen(); });
+  document.addEventListener('focusout', function () { if (auffrischen) setTimeout(function () { if (auffrischen) ansichtAuffrischen(); }, 50); });
+  document.addEventListener('close', function (e) { if (auffrischen && e.target && e.target.id === 'dialog') setTimeout(ansichtAuffrischen, 50); }, true);
 
   function idb() { return new Promise(function (res, rej) { const r = indexedDB.open('mxflow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
   async function kvSet(k, v) { const db = await idb(); return new Promise(function (res) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); }
@@ -703,7 +730,11 @@
   }
   function stdSummen() {
     const tb = $('table.stdblatt'); if (!tb) return; let g = 0; const ts = {};
-    $$('tr[data-auf]', tb).forEach(function (tr) { let s = 0; $$('td[data-std]', tr).forEach(function (td) { const v = parseFloat((td.textContent || '0').replace(',', '.')) || 0; s += v; ts[td.dataset.std] = (ts[td.dataset.std] || 0) + v; }); $('.zsum', tr).textContent = zahl(s); g += s; });
+    $$('tr[data-auf]', tb).forEach(function (tr) {
+      $$('td[data-std]', tr).forEach(function (td) { const v = parseFloat((td.textContent || '0').replace(',', '.')) || 0; ts[td.dataset.std] = (ts[td.dataset.std] || 0) + v; });
+      const a = finde('auftraege', tr.dataset.auf); // Gesamt = alle Tage dieses Mitarbeiters, auch außerhalb der angezeigten Wochen
+      const s = a ? a.zeiten.filter(function (z) { return z.mitarbeiterId === tb.dataset.ma; }).reduce(function (x, z) { return x + (z.std || 0); }, 0) : 0;
+      $('.zsum', tr).textContent = zahl(s); g += s; });
     $$('td[data-tsum]', tb).forEach(function (td) { const v = ts[td.dataset.tsum] || 0; td.textContent = v ? zahl(v) : ''; });
     const ge = $('#stdGesamt'); if (ge) ge.textContent = zahl(g);
     const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + x.zeiten.filter(function (z) { return z.mitarbeiterId === maId; }).reduce(function (y, z) { return y + z.std; }, 0); }, 0)) + ' h'; }
@@ -711,7 +742,7 @@
   function stdZelleSpeichern(tr, d, maId, quelleFeld) {
     const a = finde('auftraege', tr.dataset.auf);
     const vonEl = $('input[data-d="' + d + '"][data-f="von"]', tr), bisEl = $('input[data-d="' + d + '"][data-f="bis"]', tr), pEl = $('select[data-d="' + d + '"][data-f="pause"]', tr);
-    [vonEl, bisEl].forEach(function (el) { const n = zeitNorm(el.value); if (n === null) { el.classList.add('fehlerfeld'); } else { el.classList.remove('fehlerfeld'); el.value = n; } });
+    [vonEl, bisEl].forEach(function (el) { el.classList.remove('unvollst'); const n = zeitNorm(el.value); if (n === null) { el.classList.add('fehlerfeld'); } else { el.classList.remove('fehlerfeld'); el.value = n; } });
     const von = zeitNorm(vonEl.value), bis = zeitNorm(bisEl.value);
     const i = a.zeiten.findIndex(function (z) { return z.datum === d && z.mitarbeiterId === maId; });
     const stdTd = $('td[data-std="' + d + '"]', tr);
@@ -723,8 +754,11 @@
       if (a.mitarbeiter.indexOf(maId) < 0) a.mitarbeiter.push(maId);
       if (a.status === 'geplant') a.status = 'in Arbeit';
       stdTd.textContent = zahl(e.std); touch(a);
-    } else if (!von && !bis && i >= 0) { a.zeiten.splice(i, 1); pEl.value = ''; stdTd.textContent = ''; touch(a); }
-    else stdTd.textContent = '';
+    } else if (i >= 0) {
+      // Von oder Bis gelöscht/ungültig: Eintrag entfernen (vorher blieb der alte Wert gespeichert und zählte weiter im Ist)
+      a.zeiten.splice(i, 1); stdTd.textContent = ''; touch(a);
+      if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
+    } else stdTd.textContent = '';
     stdSummen();
   }
   function naechsterArbeitstag(d) { const x = parseIso(d); do { x.setDate(x.getDate() + 1); } while (x.getDay() === 0 || x.getDay() === 6); return iso(x); }

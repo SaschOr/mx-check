@@ -64,7 +64,7 @@ table.liste{width:100%;border-collapse:collapse;background:#fff;border:1px solid
 .kachel{background:#fff;border:1px solid var(--rand);border-left:4px solid var(--rot);border-radius:8px;padding:14px;text-decoration:none;color:#555}
 .kachel b{display:block;font-size:26px;color:var(--text)}
 .kennzahlen{display:flex;gap:12px;margin:4px 0 12px}
-.kennzahlen div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:8px 16px;font-size:12px;color:#666;min-width:120px}
+.kennzahlen>div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:8px 16px;font-size:12px;color:#666;min-width:120px}
 .kennzahlen b{display:block;font-size:20px;color:var(--text)}
 .kennzahlen .rot b{color:var(--rot)}
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--rand);margin-bottom:12px}
@@ -203,6 +203,7 @@ table.stdblatt td.std{background:#efefef;text-align:right;min-width:40px;font-we
 table.stdblatt tr.summe td{background:#e5e5e5;font-weight:700}
 table.stdblatt tr.trenner td{background:#fafafa;color:#666}
 .fehlerfeld{background:#fee2e2!important;border-color:#ef4444!important}
+.unvollst{background:#fef9c3!important;border-color:#eab308!important}
 .btn.mini{padding:0 4px;font-size:11px;line-height:16px;margin-left:3px;min-height:0}
 table.stdblatt tr.summe td:not(.fix){background:#e5e5e5}
 table.stdblatt tr.trenner td:not(.fix){background:#fafafa}
