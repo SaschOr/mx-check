@@ -4,6 +4,28 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.0.3 – 17.12.2026
+
+**Neu:**
+
+- Hinweise / Besonderheiten: Je Kunde und je Zentrale ein freies Textfeld (wie im Betreiberbuch: worauf man achten muss). Es steht als gelber Kasten oben im Kundenblatt und bei der Zentrale und wird in der Inspektion/Wartung und in der Prüfliste angezeigt. Nicht im Export.
+- Stundenblatt: Unter "Gesamt" steht jetzt zusätzlich "alle" = Stunden aller Mitarbeiter im Auftrag (oben weiter die Stunden des gewählten Mitarbeiters).
+- Update einspielen: Ein Fenster zeigt den Fortschritt ("Bitte den Browser nicht schließen") und am Ende "Jetzt neu laden". Während des Updates warnt der Browser beim Schließen.
+- Feedback: Browser und Betriebssystem werden automatisch mitgespeichert und mitgeschickt (z. B. "Edge 131 / Windows"). Die Feedback-Adresse steht gut sichtbar im Feedback-Fenster (mit Knopf "Adresse kopieren"); Feedback kann auch von jedem anderen Gerät, z. B. vom Handy, an diese Adresse geschickt werden.
+
+**Geändert:**
+
+- Inspektion: Eine Gruppe zählt als erledigt, wenn alle ihre Melder auf "n.m." (Prüfen nicht möglich) stehen. Gilt für den Fortschritt in der Prüfliste, den Prüfstand und den Filter "nur Gruppen ohne geprüften Melder". Der Export bleibt gleich.
+- Auswahl der Zentrale (Auftrag anlegen / Auftragsseite): Die Rolle steht vorne, z. B. "Unterzentrale 3 · Meldebereiche / Schredder".
+
+**Behoben:**
+
+- Import/Abgleich: Haben zwei Kollegen auf verschiedenen PCs Zeiten im selben Auftrag erfasst, hat der Import die Zeiten des einen mit denen des anderen überschrieben. Jetzt werden die Zeiten einzeln abgeglichen, beide bleiben erhalten. Gelöschte Zeiten kommen nicht wieder. Wurde derselbe Tag für denselben Mitarbeiter auf zwei PCs erfasst, gilt der neuere Eintrag.
+
+**Kompatibilität:**
+
+- Bestehende Datendateien bleiben unverändert nutzbar.
+
 ## Version 1.0.2 – 17.12.2026
 
 **Behoben:**

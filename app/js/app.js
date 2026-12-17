@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; });
@@ -315,14 +315,43 @@
     if (modus === 'datei') el.innerHTML = (dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
     else if (modus === 'lokal') el.innerHTML = '<span class="punkt rot"></span>nur in diesem Browser · <a href="#/daten">Datendatei verbinden</a>';
   }
+  // Zeiten eines Auftrags einzeln abgleichen (1.0.3): tragen zwei Kollegen auf verschiedenen PCs Zeiten in denselben Auftrag ein,
+  // bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
+  function auftragZusammen(lok, fr) {
+    const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
+    const erg = Object.assign({}, neuer);
+    const tomb = Object.assign({}, lok.zeitenGeloescht || {});
+    Object.keys(fr.zeitenGeloescht || {}).forEach(function (k) { const v = fr.zeitenGeloescht[k]; if (!tomb[k] || v > tomb[k]) tomb[k] = v; });
+    const byId = {};
+    [lok, fr].forEach(function (a) { (a.zeiten || []).forEach(function (z) {
+      const g = z.geaendert || a.geaendert || 0; const alt = byId[z.id];
+      if (!alt || g > alt.g || (g === alt.g && a === neuer)) byId[z.id] = { z: z, g: g };
+    }); });
+    let liste = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (x) { return !(tomb[x.z.id] && tomb[x.z.id] >= x.g); });
+    // gleicher Tag + gleicher Mitarbeiter doppelt (auf zwei PCs getrennt erfasst): der neuere Eintrag gilt
+    const proTag = {};
+    liste.forEach(function (x) { const k = x.z.datum + '|' + x.z.mitarbeiterId; const alt = proTag[k]; if (!alt || x.g > alt.g || (x.g === alt.g && x.z.id > alt.z.id)) proTag[k] = x; });
+    liste = liste.filter(function (x) { const ok = proTag[x.z.datum + '|' + x.z.mitarbeiterId] === x; if (!ok) tomb[x.z.id] = Math.max(tomb[x.z.id] || 0, x.g); return ok; });
+    const reihenfolge = (lok.zeiten || []).map(function (z) { return z.id; });
+    liste.sort(function (x, y) { const a = reihenfolge.indexOf(x.z.id), b = reihenfolge.indexOf(y.z.id); if (a >= 0 && b >= 0) return a - b; if (a >= 0) return -1; if (b >= 0) return 1; return (x.z.datum || '').localeCompare(y.z.datum || ''); });
+    erg.zeiten = liste.map(function (x) { return x.z; });
+    erg.mitarbeiter = (lok.mitarbeiter || []).concat(fr.mitarbeiter || []).filter(function (m, i, arr) { return arr.indexOf(m) === i; });
+    if (Object.keys(tomb).length) erg.zeitenGeloescht = tomb; else delete erg.zeitenGeloescht;
+    erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
+    return erg;
+  }
   function zusammenfuehren(fremd) {
     fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0 };
     KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
       const i = D[k].findIndex(function (x) { return x.id === r.id; });
-      if (i < 0) { D[k].push(r); stat.neu++; } else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
+      if (i < 0) { D[k].push(r); stat.neu++; }
+      else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
+      else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
     }); });
     return stat;
   }
+  function zeitSetzen(a, i, e) { e.geaendert = Date.now(); if (i >= 0) a.zeiten[i] = e; else a.zeiten.push(e); }
+  function zeitEntfernen(a, i) { const z = a.zeiten[i]; if (!z) return; a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeitenGeloescht[z.id] = Date.now(); a.zeiten.splice(i, 1); }
 
   // ---------- Router ----------
   const ui = { filter: {}, quartal: {}, jahr: {}, tag: {}, prPlan: {}, stdStart: {} };
@@ -365,6 +394,19 @@
     return '<select ' + (bind ? 'data-b="' + bind + '"' : '') + ' ' + (attr || '') + '>' + o + '</select>';
   }
   function kundeName(id) { const k = finde('kunden', id); return k ? k.name : '–'; }
+  // Hinweise / Besonderheiten je Kunde und Zentrale (1.0.3, wie Betreiberbuch; nicht im Export)
+  function hinweisFeld(typ, rec, titel) {
+    return '<div class="hinweisbox"><label><b>Hinweise / Besonderheiten</b> <small>' + h(titel) + ' – worauf man achten muss (nicht im Export)</small></label>' +
+      '<textarea rows="' + Math.min(8, Math.max(2, String(rec.hinweise || '').split('\n').length + 1)) + '" data-b="' + typ + ':' + rec.id + ':hinweise" placeholder="z. B. Schlüssel beim Pförtner, Zentrale im Keller, Melder in Halle 3 nur mit Hubsteiger …">' + h(rec.hinweise || '') + '</textarea></div>';
+  }
+  function hinweisAnzeige(eintraege) {
+    const da = eintraege.filter(function (e) { return e && e.rec && String(e.rec.hinweise || '').trim(); });
+    if (!da.length) return '';
+    return '<div class="hinweisbox lesen"><b>Hinweise / Besonderheiten</b>' + da.map(function (e) { return '<div class="hw"><small>' + h(e.titel) + (e.link ? ' · <a href="' + e.link + '">bearbeiten</a>' : '') + '</small><div class="hwtext">' + h(e.rec.hinweise) + '</div></div>'; }).join('') + '</div>';
+  }
+  function zKurztitel(z) { return zentralenArt(z) + (z.name ? ' · ' + z.name : ''); }
+  // Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
+  function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
   function zName(z) { return z ? (z.name || zentralenArt(z)) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
   function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
   function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
@@ -411,7 +453,7 @@
     const au = alle('auftraege').filter(function (a) { return a.kundeId === id; }).sort(function (a, b) { return (b.beginn || '').localeCompare(a.beginn || ''); });
     const B = 'kunde:' + id + ':';
     const jahreMit = Array.from(new Set(pr.map(function (p) { return p.jahr; }))).filter(function (j) { return j !== jahr; }).sort().reverse();
-    return '<h2>' + h(k.name) + ' <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' +
+    return '<h2>' + h(k.name) + ' <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' + hinweisFeld('kunde', k, 'Kunde') +
       '<details class="karte"' + (ui.stammOffen ? ' open' : '') + ' data-stamm><summary><b>Kundendaten</b> anzeigen / bearbeiten</summary><div class="raster" style="margin-top:10px">' +
       feld('Name', inp(B + 'name', k.name)) + feld('Straße', inp(B + 'strasse', k.strasse)) + feld('PLZ', inp(B + 'plz', k.plz)) + feld('Ort', inp(B + 'ort', k.ort)) +
       feld('Notiz', inp(B + 'notiz', k.notiz), 'breit') +
@@ -458,6 +500,13 @@
   }
 
   function gruppenSchluessel(r) { if (r.gruppe !== '' && r.gruppe != null) return 'G' + r.gruppe; if (r.stgrp !== '' && r.stgrp != null) return 'S' + r.stgrp; if (r.relais !== '' && r.relais != null) return 'R' + r.modul + '-' + r.relais; return ''; }
+  // Inspektion: Gruppe erledigt, wenn ein Melder abgehakt ist ODER alle Melder der Gruppe „n.m.“ sind (1.0.3)
+  function gruppenStand(z, pj, q) {
+    const g = {};
+    z.melder.forEach(function (r) { const k = gruppenSchluessel(r); if (!k) return; const v = (pj.haken[r.id] || {})[q]; const x = g[k] = g[k] || { ok: false, alleNm: true }; if (v === true) x.ok = true; if (v !== 'nm') x.alleNm = false; });
+    Object.keys(g).forEach(function (k) { g[k].nm = !g[k].ok && g[k].alleNm; g[k].erledigt = g[k].ok || g[k].nm; });
+    return g;
+  }
   function zentraleQuartalStand(z, jahr, q, art) {
     const pj = z.pruefjahre[jahr] || { haken: {} };
     if (art === 'Wartung') {
@@ -465,9 +514,8 @@
       const nm = z.melder.filter(function (r) { return (pj.haken[r.id] || {})[q] === 'nm'; }).length;
       return { ist: n, soll: z.melder.length, einheit: 'Melder', nm: nm };
     }
-    const gruppen = {}; z.melder.forEach(function (r) { const g = gruppenSchluessel(r); if (!g) return; gruppen[g] = gruppen[g] || false; if ((pj.haken[r.id] || {})[q] === true) gruppen[g] = true; });
-    const ks = Object.keys(gruppen);
-    return { ist: ks.filter(function (k) { return gruppen[k]; }).length, soll: ks.length, einheit: 'Gruppen' };
+    const gruppen = gruppenStand(z, pj, q); const ks = Object.keys(gruppen);
+    return { ist: ks.filter(function (k) { return gruppen[k].erledigt; }).length, soll: ks.length, einheit: 'Gruppen', nm: ks.filter(function (k) { return gruppen[k].nm; }).length };
   }
   function pruefungStand(p) {
     let i = 0, s = 0;
@@ -484,7 +532,8 @@
     const jahre = Object.keys(z.pruefjahre).sort().reverse();
     const kopf = '<div class="kopfzeile"><a href="#/kunde/' + z.kundeId + '">← Kundenblatt</a></div>' +
       '<h2>' + h(z.name || zentralenArt(z)) + ' <small>' + h(z.tp) + ' · ' + zentralenArt(z) + '</small></h2>' +
-      '<div class="tabs"><a class="tab ' + (bearbeiten ? '' : 'aktiv') + '" href="#/zentrale/' + id + '">Ansehen</a><a class="tab ' + (bearbeiten ? 'aktiv' : '') + '" href="#/zentrale/' + id + '/bearbeiten">Bearbeiten</a></div>';
+      '<div class="tabs"><a class="tab ' + (bearbeiten ? '' : 'aktiv') + '" href="#/zentrale/' + id + '">Ansehen</a><a class="tab ' + (bearbeiten ? 'aktiv' : '') + '" href="#/zentrale/' + id + '/bearbeiten">Bearbeiten</a></div>' +
+      hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }]) + hinweisFeld('anlage', z, 'Zentrale');
     const suche = '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="m' + id + '" value="' + h(ui.filter['m' + id] || '') + '">';
     if (!bearbeiten) {
       const gruppen = new Set(z.melder.map(gruppenSchluessel).filter(Boolean)).size;
@@ -534,6 +583,7 @@
     return '<div class="kopfzeile"><a href="#/kunde/' + p.kundeId + '">← Kundenblatt</a></div>' +
       '<h2>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' <small>' + h(kundeName(p.kundeId)) + '</small></h2>' +
       '<p class="hinweis">' + (p.art === 'Wartung' ? 'Wartung: alle Melder prüfen.' : 'Inspektion: je Meldegruppe einen Melder prüfen (Melder selbst auswählen).') + '</p>' +
+      hinweisAnzeige([{ rec: finde('kunden', p.kundeId), titel: 'Kunde', link: '#/kunde/' + p.kundeId }].concat(zs.map(function (z) { return { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }; }))) +
       '<div class="karte"><div class="raster">' + feld('Art', sel(B + 'art', p.art, ['Inspektion', 'Wartung'])) + feld('Status', sel(B + 'status', p.status, ['offen', 'abgeschlossen'])) +
       feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div></div>' +
       '<h3>Team dieser ' + h(p.art) + '</h3><div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
@@ -569,7 +619,7 @@
     const art = pr ? pr.art : '';
     const f = (ui.filter['p' + id] || '').toLowerCase();
     const nurOffen = ui.filter['po' + id];
-    const gruppeOk = {}; z.melder.forEach(function (r) { if ((pj.haken[r.id] || {})[aq] === true) gruppeOk[gruppenSchluessel(r)] = true; });
+    const gs = gruppenStand(z, pj, aq); const gruppeOk = {}; Object.keys(gs).forEach(function (k) { if (gs[k].erledigt) gruppeOk[k] = true; });
     const zeilen = z.melder.filter(function (r) {
       if (!filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau], f)) return false;
       if (nurOffen) { if (art === 'Inspektion') return !gruppeOk[gruppenSchluessel(r)]; return !(pj.haken[r.id] || {})[aq]; }
@@ -581,6 +631,7 @@
     let letzteGruppe = null;
     return '<div class="kopfzeile"><a href="' + back + '">← ' + (pr ? h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr : 'Zentrale') + '</a></div>' +
       '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(z.name) + ' · ' + h(z.tp) + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
+      hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }, { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) +
       '<div class="karte"><table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
       QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (aq === n ? 'akt' : 'nurlesen') + '"><input data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(d[q[0]]) + '"' + (aq === n ? '' : ' readonly tabindex="-1" title="Nur das ' + aq + '. Quartal ist bearbeitbar"') + '></td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div>' +
@@ -604,7 +655,7 @@
               (aq === n && !hk[n] ? '<button class="nmknopf" data-a="nichtMoeglich" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '" title="Prüfen nicht möglich">n.m.</button>' : '') + '</td>'; }).join('') +
           '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"></td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p class="hinweis">' + (art === 'Inspektion' ? 'Grau hinterlegt = in dieser Gruppe ist schon ein Melder geprüft. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich (mit Begründung); steht im Export als „n.m.“, die Begründung in der Bemerkung.</p>';
+      '<p class="hinweis">' + (art === 'Inspektion' ? 'Grau hinterlegt = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich (mit Begründung); steht im Export als „n.m.“, die Begründung in der Bemerkung.</p>';
   };
 
   // Auftrag mit Zeiterfassung
@@ -624,7 +675,7 @@
       '<div class="kennzahlen"><div><b>' + zahl(r) + '</b>Richtzeit (Std.)</div><div><b>' + zahl(i) + '</b>verbraucht</div><div class="' + (r - i < 0 ? 'rot' : '') + '"><b>' + zahl(r - i) + '</b>noch übrig</div><div style="min-width:220px"><b>' + (r ? Math.round(i / r * 100) + ' %' : '–') + '</b>Belastung' + belastungsBalken(a) + '</div></div>' +
       '<div class="karte"><div class="raster">' +
       feld('Auftragsnummer', inp(B + 'auftragsnummer', a.auftragsnummer, 'text', 'placeholder="z. B. 991234567"')) + feld('Beschreibung (was steckt hinter der Nummer?)', '<textarea rows="2" data-b="' + B + 'beschreibung" placeholder="z. B. Wartung BMA Halle 3, Austausch Melder Gruppe 12 …">' + h(a.beschreibung || '') + '</textarea>', 'breit') + feld('Art', sel(B + 'art', a.art, AUFTRAGSARTEN)) +
-      feld('Zentrale', sel(B + 'zentraleId', a.zentraleId, zs.map(function (z) { return { v: z.id, t: zName(z) }; }), '– ohne Zentrale –')) +
+      feld('Zentrale', sel(B + 'zentraleId', a.zentraleId, zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –')) +
       feld('Gehört zu Prüfung', sel(B + 'pruefungId', a.pruefungId, pr.map(function (p) { return { v: p.id, t: p.art + ' Q' + p.quartal + '/' + p.jahr }; }), '– keine (Extra-Auftrag) –')) +
       feld('Richtzeit (Std.)', inp(B + 'richtzeit', a.richtzeit, 'number', 'step="0.5" min="0"')) + feld('Status', sel(B + 'status', a.status, STATUS)) +
       feld('Beginn', inp(B + 'beginn', a.beginn, 'date')) + feld('Ende', inp(B + 'ende', a.ende, 'date')) + feld('Notiz', inp(B + 'notiz', a.notiz), 'breit') +
@@ -703,7 +754,7 @@
       '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
       [1, 2, 3, 4].map(function (n) { return '<button class="btn ' + (wochen === n ? 'aktivbtn' : 'dezent') + '" data-a="stdWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') +
       '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
-      '<p class="hinweis">Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist 30 min vorbelegt, sobald Von und Bis drin sind. Eingaben werden sofort gespeichert.</p>';
+      '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist 30 min vorbelegt, sobald Von und Bis drin sind. Eingaben werden sofort gespeichert.</p>';
     // Wochen-Gruppen
     const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
     const fixK = '<th class="fix f1" rowspan="3">Zentrale</th><th class="fix f2" rowspan="3">Auftrag</th><th class="fix f3 r" rowspan="3">Gesamt</th>';
@@ -713,7 +764,7 @@
     const zeile = function (a, label) {
       const z = finde('anlagen', a.zentraleId);
       const sum = a.zeiten.filter(function (x) { return x.mitarbeiterId === ma.id; }).reduce(function (s, x) { return s + x.std; }, 0);
-      return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(a.auftragsnummer || '(ohne Nr.)') + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b></td>' +
+      return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(a.auftragsnummer || '(ohne Nr.)') + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b><br><small class="agsum" title="Auftrag gesamt: alle Mitarbeiter">alle: ' + zahl(ist(a)) + '</small></td>' +
         tage.map(function (t) {
           const e = a.zeiten.find(function (x) { return x.datum === t && x.mitarbeiterId === ma.id; });
           return '<td class="t0"><input class="sv" data-d="' + t + '" data-f="von" value="' + h(e ? e.von : '') + '"></td><td><input class="sv" data-d="' + t + '" data-f="bis" value="' + h(e ? e.bis : '') + '"></td>' +
@@ -723,18 +774,20 @@
     };
     html += rows.haupt.map(function (a) { return zeile(a, kurzZentrale(finde('anlagen', a.zentraleId)) || a.art); }).join('');
     if (rows.zusatz.length) html += '<tr class="trenner"><td class="fix f1" colspan="3"><small>Zusatzaufträge</small></td><td colspan="' + tage.length * 4 + '"></td></tr>' + rows.zusatz.map(function (a, i) { return zeile(a, a.art === 'Sonstiges' ? 'Zusatz ' + (i + 1) : a.art); }).join('');
-    html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
+    html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b><br><small id="stdGesamtAlle" title="Auftrag gesamt: alle Mitarbeiter"></small></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
     html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Zusatzaufträge (Reparatur, Erweiterung) legst du im <a href="#/kunde/' + p.kundeId + '">Kundenblatt</a> an; offene erscheinen hier automatisch.</p>');
     setTimeout(stdSummen, 0);
     return html;
   }
   function stdSummen() {
-    const tb = $('table.stdblatt'); if (!tb) return; let g = 0; const ts = {};
+    const tb = $('table.stdblatt'); if (!tb) return; let g = 0, ga = 0; const ts = {};
     $$('tr[data-auf]', tb).forEach(function (tr) {
       $$('td[data-std]', tr).forEach(function (td) { const v = parseFloat((td.textContent || '0').replace(',', '.')) || 0; ts[td.dataset.std] = (ts[td.dataset.std] || 0) + v; });
       const a = finde('auftraege', tr.dataset.auf); // Gesamt = alle Tage dieses Mitarbeiters, auch außerhalb der angezeigten Wochen
       const s = a ? a.zeiten.filter(function (z) { return z.mitarbeiterId === tb.dataset.ma; }).reduce(function (x, z) { return x + (z.std || 0); }, 0) : 0;
-      $('.zsum', tr).textContent = zahl(s); g += s; });
+      $('.zsum', tr).textContent = zahl(s); g += s;
+      const ag = $('.agsum', tr); if (ag && a) { ag.textContent = 'alle: ' + zahl(ist(a)); ga += ist(a); } });
+    const gea = $('#stdGesamtAlle'); if (gea) gea.textContent = 'alle: ' + zahl(ga);
     $$('td[data-tsum]', tb).forEach(function (td) { const v = ts[td.dataset.tsum] || 0; td.textContent = v ? zahl(v) : ''; });
     const ge = $('#stdGesamt'); if (ge) ge.textContent = zahl(g);
     const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + x.zeiten.filter(function (z) { return z.mitarbeiterId === maId; }).reduce(function (y, z) { return y + z.std; }, 0); }, 0)) + ' h'; }
@@ -750,13 +803,13 @@
       if (pEl.value === '') pEl.value = '30';
       const pause = Number(pEl.value) || 0;
       const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: d, mitarbeiterId: maId, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: i >= 0 ? a.zeiten[i].notiz : '' };
-      if (i >= 0) a.zeiten[i] = e; else a.zeiten.push(e);
+      zeitSetzen(a, i, e);
       if (a.mitarbeiter.indexOf(maId) < 0) a.mitarbeiter.push(maId);
       if (a.status === 'geplant') a.status = 'in Arbeit';
       stdTd.textContent = zahl(e.std); touch(a);
     } else if (i >= 0) {
       // Von oder Bis gelöscht/ungültig: Eintrag entfernen (vorher blieb der alte Wert gespeichert und zählte weiter im Ist)
-      a.zeiten.splice(i, 1); stdTd.textContent = ''; touch(a);
+      zeitEntfernen(a, i); stdTd.textContent = ''; touch(a);
       if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
     } else stdTd.textContent = '';
     stdSummen();
@@ -919,6 +972,21 @@
   }
   AKT_SPAETER.push(function () { AKT.updatePruefen = async function () { toast('Suche nach Updates …'); const i = await updatePruefen(true); if (i && i.fehler) toast('Update-Prüfung nicht möglich: ' + i.fehler, 'fehler'); else if (!updateNeuer()) toast('Du hast die neueste Version.', 'ok'); }; });
   document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { updatePruefen(false); }, 1500); });
+  // Fortschrittsfenster beim Update (1.0.3). Während des Updates warnt der Browser beim Schließen.
+  let updateLaeuft = false;
+  window.addEventListener('beforeunload', function (e) { if (updateLaeuft) { e.preventDefault(); e.returnValue = ''; } });
+  function updFenster(titel, text, prozent, fertig) {
+    let el = $('#updFenster');
+    if (titel === null && text === undefined) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'updFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3></h3><p class="updwarn"></p><div class="balken breit"><i></i></div><p class="updtext"></p><div class="leiste"></div></div>'; document.body.appendChild(el); }
+    if (titel) $('h3', el).textContent = titel;
+    $('.updwarn', el).textContent = fertig ? 'Das Update ist abgeschlossen.' : 'Bitte den Browser NICHT schließen und nicht neu laden, bis das Update fertig ist.';
+    $('.updwarn', el).classList.toggle('ok', !!fertig);
+    if (text != null) $('.updtext', el).textContent = text;
+    if (prozent != null) $('.balken i', el).style.width = prozent + '%';
+    $('.leiste', el).innerHTML = fertig ? '<button class="btn primaer" id="updNeuLaden">Jetzt neu laden</button>' : '';
+    const b = $('#updNeuLaden'); if (b) b.onclick = function () { location.reload(); };
+  }
   async function updateEinspielen(file) {
     if (!ordnerHandle) return toast('Bitte zuerst den Programmordner wählen.', 'fehler');
     if ((await ordnerHandle.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await ordnerHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Kein Schreibzugriff auf den Programmordner.', 'fehler');
@@ -940,7 +1008,10 @@
     else if (neuV !== '?' && istAelter(neuV)) frage = 'Achtung: Version ' + neuV + ' ist ÄLTER als die laufende Version ' + VERSION + '. Trotzdem einspielen?';
     if (ordnerV && ordnerV !== VERSION) frage += '\n\nHinweis: Im gewählten Ordner liegt Version ' + ordnerV + ', hier läuft ' + VERSION + '. Ist das der richtige Programmordner?';
     if (!confirm(frage)) return;
+    updateLaeuft = true; updFenster('Update auf Version ' + neuV + ' läuft …', 'Daten werden gespeichert …', 0);
+    try {
     await jetztSpeichern();
+    updFenster(null, 'Sicherung des bisherigen Programms wird erstellt …', 5);
     // 1) Sicherung des bisherigen Programms
     const alt = new JSZip();
     async function sichern(dir, pfad) { for await (const e of dir.values()) { if (e.kind === 'file') alt.file(pfad + e.name, await e.getFile()); else await sichern(e, pfad + e.name + '/'); } }
@@ -949,12 +1020,15 @@
     const sd = await (await unterordner('daten')).getDirectoryHandle('sicherungen', { create: true });
     const sichName = 'programm_v' + VERSION + '_' + zeitstempel() + '.zip';
     await dateiSchreiben(sd, sichName, await alt.generateAsync({ type: 'blob' }));
+    const gesamt = Object.keys(zip.files).filter(function (n) { const e = zip.files[n]; if (e.dir || n.indexOf(praefix) !== 0) return false; const rel = n.slice(praefix.length); return /^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt'; }).length;
+    updFenster(null, 'Sicherung fertig. Neue Programmdateien werden geschrieben …', 20);
     // 2) neue Programmdateien schreiben
     let anzahl = 0;
     async function schreiben(rel, inhalt) {
       const teile = rel.split('/'); let dir = ordnerHandle;
       for (let i = 0; i < teile.length - 1; i++) dir = await dir.getDirectoryHandle(teile[i], { create: true });
       await dateiSchreiben(dir, teile[teile.length - 1], inhalt); anzahl++;
+      if (gesamt) updFenster(null, 'Neue Programmdateien: ' + Math.min(anzahl, gesamt) + ' von ' + gesamt, 20 + Math.round(Math.min(anzahl, gesamt) / gesamt * 80));
     }
     for (const n of Object.keys(zip.files)) {
       const e = zip.files[n]; if (e.dir || n.indexOf(praefix) !== 0) continue;
@@ -962,8 +1036,9 @@
       if (/^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt') await schreiben(rel, await e.async('blob'));
       else if (rel === 'mitarbeiter.js') { let da = true; try { await ordnerHandle.getFileHandle('mitarbeiter.js'); } catch (x) { da = false; } if (!da) await schreiben(rel, await e.async('blob')); }
     }
-    alert('Update auf Version ' + neuV + ' eingespielt (' + anzahl + ' Dateien). Sicherung des alten Programms: daten/sicherungen/' + sichName + '\n\nMX Check wird jetzt neu geladen.');
-    location.reload();
+    updateLaeuft = false;
+    updFenster('Update auf Version ' + neuV + ' fertig', anzahl + ' Dateien geschrieben. Sicherung des alten Programms: daten/sicherungen/' + sichName, 100, true);
+    } catch (err) { updateLaeuft = false; updFenster(null); throw err; }
   }
 
   // ---------- Feedback ----------
@@ -972,7 +1047,7 @@
   function feedbackText(name, version) {
     const liste = alle('feedback').filter(function (f) { return name == null || ((f.name || '') === name && (f.version || '') === version); });
     return 'MX Check – Feedback' + (name != null ? ' von ' + name + ' · ' + version : '') + (CFG('TEST') ? ' (Testversion)' : '') + '\r\n' + '='.repeat(40) + '\r\n\r\n' + liste.sort(function (a, b) { return a.zeit.localeCompare(b.zeit); }).map(function (f, i) {
-      return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (f.erledigt ? ' · ERLEDIGT' : '') + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
+      return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (f.erledigt ? ' · ERLEDIGT' : '') + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + (f.browser ? ' · ' + f.browser : '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
     }).join('\r\n');
   }
   async function feedbackDateiSchreiben(neuWaehlen, f) {
@@ -996,8 +1071,18 @@
   const FB_MAIL = 'mxcheck.feedback@gmail.com';
   function fbBetreff(f) { return '[MX Check ' + String(f.version || VERSION).replace(/^\D+/, '') + (CFG('TEST') ? ' Test' : '') + '] ' + (f.art || 'Feedback') + ' – ' + (f.name || 'ohne Name'); }
   function fbBildname(f) { const z = new Date(f.zeit); const p = function (n) { return ('0' + n).slice(-2); }; return fbDateiname(f.name, f.version).replace(/\.txt$/, '') + '_' + z.getFullYear() + '-' + p(z.getMonth() + 1) + '-' + p(z.getDate()) + '_' + p(z.getHours()) + p(z.getMinutes()) + p(z.getSeconds()) + '.png'; }
+  function browserInfo() {
+    const ua = navigator.userAgent || ''; let m, b = 'unbekannter Browser';
+    if ((m = ua.match(/Edg\/(\d+)/))) b = 'Edge ' + m[1];
+    else if ((m = ua.match(/OPR\/(\d+)/))) b = 'Opera ' + m[1];
+    else if ((m = ua.match(/Firefox\/(\d+)/))) b = 'Firefox ' + m[1];
+    else if ((m = ua.match(/Chrome\/(\d+)/))) b = 'Chrome ' + m[1];
+    else if ((m = ua.match(/Version\/(\d+).*Safari/))) b = 'Safari ' + m[1];
+    const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'unbekannt';
+    return b + ' / ' + os;
+  }
   function fbMailText(f, bildHinweis) {
-    let t = 'Art: ' + f.art + '\r\nVon: ' + (f.name || '–') + '\r\nVersion: ' + (f.version || VERSION_TEXT) + '\r\nZeit: ' + f.zeitText + '\r\nSeite: ' + (f.seite || '–') + ' (' + (f.ansicht || '') + ')\r\n\r\n' + f.text.replace(/\r?\n/g, '\r\n');
+    let t = 'Art: ' + f.art + '\r\nVon: ' + (f.name || '–') + '\r\nVersion: ' + (f.version || VERSION_TEXT) + (f.browser ? '\r\nBrowser: ' + f.browser : '') + '\r\nZeit: ' + f.zeitText + '\r\nSeite: ' + (f.seite || '–') + ' (' + (f.ansicht || '') + ')\r\n\r\n' + f.text.replace(/\r?\n/g, '\r\n');
     if (t.length > 1500) t = t.slice(0, 1500) + '\r\n[… gekürzt, vollständiger Text in der Feedback-Datei]';
     if (bildHinweis) t += '\r\n\r\n' + bildHinweis;
     return t;
@@ -1041,7 +1126,7 @@
     return '<div class="karte"><h3>Feedback <small>(' + (fbAlle.length - nErl) + ' offen' + (nErl ? ', ' + nErl + ' erledigt' : '') + ')</small></h3>' +
       (nErl ? '<label class="chk"><input type="checkbox" data-filterchk="fbErledigte"' + (ui.fbErledigte ? ' checked' : '') + '> Erledigte anzeigen</label>' : '') +
       (fb.length ? '<table class="liste"><thead><tr><th>Zeit</th><th>Von</th><th>Art</th><th>Seite</th><th>Text</th><th>Erledigt</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
-        return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td><button class="btn klein" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail an ' + FB_MAIL + ' senden">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
+        return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td><button class="btn klein" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail an ' + FB_MAIL + ' senden">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
       '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
   }
   AKT_SPAETER.push(function () {
@@ -1062,7 +1147,7 @@
         const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
         const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
         const jetzt = new Date();
-        const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
+        const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
         const ort = await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort;
         D.feedback.push(fbNeu); speichern();
         let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
@@ -1070,7 +1155,8 @@
         else toast('Danke! Feedback gespeichert' + (n ? ' (auch in ' + n + ')' : '') + (ort ? ', Bild: ' + ort : ''), 'ok');
       };
       onOk.mitMail = true;
-      dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum und Uhrzeit gespeichert.</p>' +
+      dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
+        '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
         feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h(localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
         feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
         feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
@@ -1079,6 +1165,11 @@
         '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
         '<div class="leiste"><button class="btn primaer" value="mail" title="Speichert das Feedback und öffnet eine fertige E-Mail an ' + FB_MAIL + '">Speichern &amp; per E-Mail senden</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', onOk);
       const dlg = $('#dialog');
+      const kb = $('#fbAdrKopieren'); if (kb) kb.onclick = function () {
+        const ok = function () { toast('Adresse kopiert: ' + FB_MAIL, 'ok'); };
+        const alt = function () { const r = document.createRange(); r.selectNodeContents($('#fbAdr')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (e) { toast('Adresse markiert – mit Strg+C kopieren'); } };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(FB_MAIL).then(ok, alt); else alt();
+      };
       dlg.onpaste = function (e) { const it = Array.from((e.clipboardData || {}).items || []).find(function (i) { return i.type.indexOf('image/') === 0; }); if (it) { e.preventDefault(); eigenesBild(it.getAsFile()); } };
       const fi = $('#fbBildDatei'); if (fi) fi.onchange = function () { if (fi.files[0]) eigenesBild(fi.files[0]); };
       fotoProm.then(function (b) { if (!bild && b) { bild = b; bildArt = 'seite'; } if ($('#fbBildBox')) bildZeigen(); });
@@ -1288,7 +1379,7 @@
   AKT.auftragNeu = function (b) {
     const kid = b.dataset.kunde; const zs = zentralenVon(kid);
     dialog('<h3>Neuer ' + h(b.dataset.art) + 'auftrag</h3>' + feld('Auftragsnummer', '<input id="dANr" placeholder="z. B. 991234567">') + feld('Beschreibung', '<textarea id="dABe" rows="2" placeholder="Was steckt hinter der Nummer?"></textarea>') +
-      feld('Zentrale', sel('', (zs.length === 1 && b.dataset.art !== 'Sonstiges') ? zs[0].id : '', zs.map(function (z) { return { v: z.id, t: zName(z) }; }), '– ohne Zentrale –', 'id="dAZ"')) +
+      feld('Zentrale', sel('', (zs.length === 1 && b.dataset.art !== 'Sonstiges') ? zs[0].id : '', zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –', 'id="dAZ"')) +
       feld('Richtzeit (Std.)', '<input id="dARz" type="number" step="0.5" min="0">') +
       '<div class="leiste"><button class="btn primaer" value="ok">Anlegen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
       const a = neuerAuftrag(kid, b.dataset.art, { zentraleId: $('#dAZ').value, auftragsnummer: $('#dANr').value.trim(), beschreibung: $('#dABe').value.trim(), richtzeit: $('#dARz').value });
@@ -1375,11 +1466,11 @@
     $$('tr[data-tz]').forEach(function (tr) {
       const mid = tr.dataset.tz; const dabei = tr.querySelector('.tzDabei').checked;
       const i = a.zeiten.findIndex(function (z) { return z.datum === tag && z.mitarbeiterId === mid; });
-      if (!dabei) { if (i >= 0) a.zeiten.splice(i, 1); return; }
+      if (!dabei) { if (i >= 0) zeitEntfernen(a, i); return; }
       const von = tr.querySelector('.tzVon').value, bis = tr.querySelector('.tzBis').value, pause = Number(tr.querySelector('.tzPause').value) || 0;
       if (minuten(von) == null || minuten(bis) == null) return;
       const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: tag, mitarbeiterId: mid, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: tr.querySelector('.tzNotiz').value };
-      if (i >= 0) a.zeiten[i] = e; else a.zeiten.push(e); n++;
+      zeitSetzen(a, i, e); n++;
       ui.vorlage = { von: von, bis: bis, pauseMin: pause };
     });
     if (a.status === 'geplant' && n) a.status = 'in Arbeit';

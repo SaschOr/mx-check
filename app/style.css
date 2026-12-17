@@ -246,3 +246,18 @@ label.link{cursor:pointer;color:#c8102e}
 /* Hinweis auf neue Version (Online-Update-Prüfung) */
 #updateBand{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fef3c7;border-bottom:1px solid #f59e0b;padding:8px 16px;font-size:14px}
 #updateBand .hinweis{margin:0}
+
+/* 1.0.3 */
+.hinweisbox{background:#fffbeb;border:1px solid #f5c542;border-left:4px solid #eab308;border-radius:8px;padding:8px 12px;margin:8px 0 12px}
+.hinweisbox label{display:block;margin-bottom:4px}
+.hinweisbox label small,.hinweisbox .hw small{color:#7a6620}
+.hinweisbox textarea{width:100%;background:#fff;border:1px solid #eedc9a;border-radius:4px;padding:6px;font:inherit;resize:vertical}
+.hinweisbox.lesen .hw{margin-top:6px}
+.hinweisbox .hwtext{white-space:pre-wrap}
+table.stdblatt .agsum{color:#666;font-weight:400}
+.fbadresse{background:#f1f5f9;border:1px solid #d6dee8;border-radius:6px;padding:8px 10px;margin:6px 0 10px}
+.updfenster{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center}
+.updbox{background:#fff;border-radius:10px;padding:18px 22px;min-width:360px;max-width:560px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.updbox .updwarn{background:#fff4e5;border:1px solid #f5c07a;padding:8px 10px;border-radius:6px;font-weight:600}
+.updbox .updwarn.ok{background:#ecfdf5;border-color:#86efac}
+.updbox .balken.breit{max-width:none;width:100%;height:10px;margin:10px 0}
