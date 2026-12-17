@@ -4,6 +4,16 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.0.1 – 17.12.2026
+
+**Geändert:**
+
+- Der Ordner im Download-Zip heißt jetzt nur noch "MX Check" (ohne Versionsnummer). Nur der Name der Zip-Datei trägt die Version.
+
+**Hinweis:**
+
+- Kleines Test-Update: Damit wird geprüft, ob der Update-Hinweis "MX Check X ist da" beim Start richtig erscheint.
+
 ## Version 1.0.0 – 16.12.2026 – MX Check
 
 **Neuer Name:**
