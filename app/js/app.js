@@ -92,10 +92,42 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.0.4';
+  const VERSION = '1.1.0';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
-  document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; });
+  document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
+
+  // ---------- Darstellung: Hell / Dunkel / wie Windows (1.1.0) ----------
+  // Gilt je PC (nicht in der Datendatei). Exporte (PDF/Excel) und Druck bleiben immer hell.
+  const DESIGN_KEY = 'mxcheck-design';
+  const DESIGNS = { auto: 'Wie Windows', hell: 'Hell', dunkel: 'Dunkel' };
+  const SVG = function (inhalt) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
+  const ICONS = {
+    hell: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    dunkel: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+    auto: SVG('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'),
+    zahnrad: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')
+  };
+  function designWahl() { let v = null; try { v = localStorage.getItem(DESIGN_KEY); } catch (e) { /* egal */ } return DESIGNS[v] ? v : 'auto'; }
+  const dunkelAbfrage = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function designAnwenden() {
+    const w = designWahl(); const dunkel = w === 'dunkel' || (w === 'auto' && !!(dunkelAbfrage && dunkelAbfrage.matches));
+    document.documentElement.classList.toggle('dunkel', dunkel);
+    const b = document.getElementById('designKnopf');
+    if (b) { b.innerHTML = ICONS[w]; b.title = 'Darstellung: ' + DESIGNS[w] + (w === 'auto' ? ' (zurzeit ' + (dunkel ? 'dunkel' : 'hell') + ')' : '') + ' – klicken zum Wechseln'; }
+  }
+  function designSetzen(w) { try { localStorage.setItem(DESIGN_KEY, w); } catch (e) { /* egal */ } designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
+  designAnwenden();
+  if (dunkelAbfrage) { const f = function () { if (designWahl() === 'auto') designAnwenden(); }; if (dunkelAbfrage.addEventListener) dunkelAbfrage.addEventListener('change', f); else if (dunkelAbfrage.addListener) dunkelAbfrage.addListener(f); }
+  window.addEventListener('storage', function (e) { if (e.key === DESIGN_KEY) designAnwenden(); });
+  function kopfKnoepfe() {
+    const fb = document.getElementById('fbKnopf'); if (!fb || document.getElementById('designKnopf')) return;
+    const d = document.createElement('button'); d.type = 'button'; d.id = 'designKnopf'; d.className = 'kopficon';
+    d.onclick = function () { const folge = { hell: 'dunkel', dunkel: 'auto', auto: 'hell' }; designSetzen(folge[designWahl()]); toast('Darstellung: ' + DESIGNS[designWahl()]); };
+    const z = document.createElement('a'); z.id = 'einstKnopf'; z.className = 'kopficon'; z.href = '#/einstellungen'; z.title = 'Einstellungen'; z.innerHTML = ICONS.zahnrad;
+    fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
+    designAnwenden();
+  }
   const KOLLEKTIONEN = ['mitarbeiter', 'kunden', 'anlagen', 'pruefungen', 'auftraege', 'planung', 'feedback'];
 
   // ---------- Daten ----------
@@ -160,6 +192,8 @@
   function normalisieren(d) {
     KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
     d.meta = d.meta || {};
+    // 1.1.0: Datum des letzten Exports steht in der Datendatei (übersteht Updates). Fehlt es, zählt die Erinnerung ab jetzt.
+    if (!d.meta.letzterExport && !d.meta.exportZaehlungAb) d.meta.exportZaehlungAb = new Date().toISOString();
     d.kunden.forEach(function (k) {
       if (!k.plz && k.ort) { const m = String(k.ort).trim().match(/^(\d{4,5})\s+(.+)$/); if (m) { k.plz = m[1]; k.ort = m[2]; } }
       if (!Array.isArray(k.kontakte)) { k.kontakte = (k.ansprechpartner || k.telefon) ? [{ id: 'k1', name: k.ansprechpartner || '', funktion: '', telefon: k.telefon || '', email: '' }] : []; }
@@ -250,7 +284,7 @@
     await kvSet(HANDLE_KEY, handle);
     await jetztSpeichern();
     $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
-    wasIstNeu(vorherV);
+    wasIstNeu(vorherV); exportBandZeigen(); taeglicheSicherung(false);
   }
   async function istProgrammordner(dir) {
     for (const n of STARTDATEIEN) { try { await dir.getFileHandle(n); return true; } catch (e) { /* weiter */ } }
@@ -295,9 +329,11 @@
     lsKeys.forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser' + (k === LS_KEY ? '' : ' (andere Programmkopie)'), text: t }); });
     const neuAnlegen = async function (text) { const neu = await dateiSchreiben(dd, DATEINAME, text || ''); await dateiLaden(neu); };
     if (!optionen.length) return neuAnlegen('');
+    const radio = function (o, i) { return '<label class="chk blockchk"><input type="radio" name="dUeb" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + (i === 0 ? '<b>' + h(o.t) + '</b> (empfohlen)' : h(o.t)) + '</label>'; };
     dialog('<h3>Daten übernehmen?</h3><p>Im Ordner „' + h(dir.name) + '“ gibt es noch keine Datendatei. Sollen vorhandene Daten übernommen werden? Das Original bleibt unverändert.</p>' +
-      optionen.map(function (o, i) { return '<label class="chk blockchk"><input type="radio" name="dUeb" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + h(o.t) + '</label>'; }).join('') +
+      radio(optionen[0], 0) +
       '<label class="chk blockchk"><input type="radio" name="dUeb" value="leer"> Leer beginnen' + (START_MA.length ? ' (nur die ' + START_MA.length + ' Kollegen aus mitarbeiter.js im Mitarbeiterstamm)' : '') + '</label>' +
+      (optionen.length > 1 ? '<details class="weitere"><summary>Andere Daten wählen (' + (optionen.length - 1) + ')</summary>' + optionen.slice(1).map(function (o, i) { return radio(o, i + 1); }).join('') + '</details>' : '') +
       '<div class="leiste"><button class="btn primaer" value="ok">Weiter</button></div>', async function () {
       const v = (document.querySelector('input[name="dUeb"]:checked') || {}).value;
       if (v === 'leer' || v == null) return neuAnlegen('');
@@ -344,7 +380,7 @@
         else if (b.dataset.s === 'letzte') { if (await letzter.requestPermission({ mode: 'readwrite' }) !== 'granted') return toast('Zugriff wurde nicht erlaubt.', 'fehler'); await dateiLaden(letzter); }
         else if (b.dataset.s === 'oeffnen') { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) !== 'granted') return; await dateiLaden(hd); }
         else if (b.dataset.s === 'neu') { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); const w = await hd.createWritable(); await w.write(''); await w.close(); await dateiLaden(hd); }
-        else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); wasIstNeu(roh && (roh.meta || {}).appVersion); }
+        else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); wasIstNeu(roh && (roh.meta || {}).appVersion); exportBandZeigen(); }
       } catch (err) { if (err.name !== 'AbortError') { console.error(err); toast('Fehler: ' + err.message, 'fehler'); } }
     };
   }
@@ -352,7 +388,63 @@
     const el = $('#status'); if (!el) return;
     if (modus === 'datei') el.innerHTML = (dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
     else if (modus === 'lokal') el.innerHTML = '<span class="punkt rot"></span>nur in diesem Browser · <a href="#/daten">Datendatei verbinden</a>';
+    if (D && modus) el.innerHTML += '<br><a href="#/daten" class="exportinfo" title="Daten exportieren (Abgleich/Sicherung)">' + exportText() + '</a>';
   }
+  // ---------- Export-Erinnerung (1.1.0) ----------
+  const EXPORT_HINWEIS = { woche: { t: 'Wöchentlich', stufen: [7, 14, 30] }, monat: { t: 'Monatlich', stufen: [30, 45, 60] }, aus: { t: 'Aus', stufen: null } };
+  const EXP_WEG_KEY = 'mxcheck-exporthinweis-weg' + PROFIL;
+  function einst(k) { const e = (D && D.meta.einstellungen) || {}; const std = { sicherungAn: true, sicherungAnzahl: 10, exportHinweis: 'woche' }; return e[k] !== undefined ? e[k] : std[k]; }
+  function einstSetzen(k, v) { D.meta.einstellungen = D.meta.einstellungen || {}; D.meta.einstellungen[k] = v; speichern(); }
+  function exportTage() {
+    const ab = D.meta.letzterExport || D.meta.exportZaehlungAb; if (!ab) return 0;
+    const a = new Date(ab); a.setHours(0, 0, 0, 0); const j = new Date(); j.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((j - a) / 86400000));
+  }
+  function exportText() {
+    if (!D.meta.letzterExport) return 'Noch kein Export' + (exportTage() ? ' (seit ' + exportTage() + (exportTage() === 1 ? ' Tag' : ' Tagen') + ')' : '');
+    const t = exportTage(); return 'Letzter Export: ' + (t === 0 ? 'heute' : t === 1 ? 'gestern' : 'vor ' + t + ' Tagen');
+  }
+  function exportStufe() { const st = (EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche).stufen; if (!st || !D) return 0; const t = exportTage(); return t >= st[2] ? 3 : t >= st[1] ? 2 : t >= st[0] ? 1 : 0; }
+  function exportBandZeigen() {
+    let band = document.getElementById('exportBand');
+    const stufe = D && modus ? exportStufe() : 0;
+    let weg = null; try { weg = localStorage.getItem(EXP_WEG_KEY); } catch (e) { /* egal */ }
+    if (!stufe || (stufe === 1 && weg === heute())) { if (band) band.remove(); return; }
+    if (!band) { band = document.createElement('div'); band.id = 'exportBand'; const hd = document.querySelector('header'); if (hd && hd.parentNode) hd.parentNode.insertBefore(band, hd.nextSibling); else document.body.prepend(band); }
+    band.className = 'stufe' + stufe;
+    const t = exportTage();
+    band.innerHTML = (stufe === 1 ? '<span>Tipp: ' : '<b>') + (D.meta.letzterExport ? 'Seit ' + t + ' Tagen keine Daten exportiert.' : 'Noch kein Export dieser Daten (seit ' + t + ' Tagen).') + (stufe === 1 ? '</span>' : '</b>') +
+      '<span class="hinweis">' + (stufe === 3 ? 'Bitte jetzt exportieren – der Export ist die Kopie für den Abgleich und falls der Stick verloren geht.' : 'Ein Export sichert die Daten und dient zum Abgleich mit anderen PCs.') + '</span>' +
+      '<button type="button" class="btn klein primaer" id="exportBandJetzt">Jetzt exportieren</button>' +
+      (stufe === 1 ? '<button type="button" class="btn klein dezent" id="exportBandZu" title="Heute nicht mehr anzeigen">Heute ausblenden</button>' : '');
+    band.querySelector('#exportBandJetzt').onclick = function () { Promise.resolve(AKT.datenExport()).catch(function (e) { toast('Fehler: ' + e.message, 'fehler'); }); };
+    const zu = band.querySelector('#exportBandZu'); if (zu) zu.onclick = function () { try { localStorage.setItem(EXP_WEG_KEY, heute()); } catch (e) { /* egal */ } band.remove(); };
+  }
+  // ---------- Tägliche Sicherung (1.1.0) ----------
+  // Beim ersten Öffnen des Tages eine Kopie der Datendatei nach daten/sicherungen; die letzten N (Einstellung, Std. 10) bleiben.
+  let sicherungGeprueft = 0;
+  async function sicherungsOrdner() { const dd = await unterordner('daten'); return dd.getDirectoryHandle('sicherungen', { create: true }); }
+  async function sicherungenListe() {
+    if (!ordnerHandle) return [];
+    const sd = await sicherungsOrdner(); const l = [];
+    for await (const e of sd.values()) { if (e.kind === 'file' && /\.json$/i.test(e.name)) { let t = 0; try { t = (await e.getFile()).lastModified; } catch (x) { /* egal */ } l.push({ n: e.name, t: t }); } }
+    return l.sort(function (a, b) { return b.t - a.t || b.n.localeCompare(a.n); }).map(function (x) { return x.n; }); // neueste zuerst
+  }
+  async function taeglicheSicherung(erzwingen) {
+    if (!D || !ordnerHandle || modus !== 'datei') return null;
+    if (!erzwingen && (!einst('sicherungAn') || Date.now() - sicherungGeprueft < 3600000)) return null;
+    sicherungGeprueft = Date.now();
+    try {
+      const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_';
+      const liste = (await sicherungenListe()).filter(function (n) { return n.indexOf(praefix) === 0; });
+      let neu = null;
+      if (!liste.some(function (n) { return n.indexOf(praefix + heute()) === 0; })) { neu = await sicherungAnlegen(JSON.stringify(D), 'taeglich'); if (neu) liste.unshift(neu); }
+      const anzahl = Math.max(1, +einst('sicherungAnzahl') || 10);
+      if (liste.length > anzahl) { const sd = await sicherungsOrdner(); for (const n of liste.slice(anzahl)) { try { await sd.removeEntry(n); } catch (e) { console.warn(e); } } }
+      return neu;
+    } catch (e) { console.warn('Tägliche Sicherung nicht möglich', e); return null; }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { taeglicheSicherung(false); exportBandZeigen(); } });
   // Zeiten eines Auftrags einzeln abgleichen (1.0.3): tragen zwei Kollegen auf verschiedenen PCs Zeiten in denselben Auftrag ein,
   // bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
   function auftragZusammen(lok, fr) {
@@ -404,6 +496,7 @@
     const name = parts[0];
     const bereich = { menu: 'menu', kunde: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu' }[name] || name;
     $$('nav a').forEach(function (a) { a.classList.toggle('aktiv', a.dataset.bereich === bereich); });
+    const ek = document.getElementById('einstKnopf'); if (ek) ek.classList.toggle('aktiv', bereich === 'einstellungen');
     const v = VIEWS[name] || VIEWS.menu;
     const y = window.scrollY;
     const gleich = location.hash === letzteAnsicht;
@@ -412,6 +505,7 @@
     if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
     kundeImKopf(parts);
     statusAnzeigen();
+    if (name === 'einstellungen') sicherungInfoZeigen();
     if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
     letzteAnsicht = location.hash;
   }
@@ -927,17 +1021,54 @@
     return '<h2>Offene Aufträge (alle Kunden)</h2>' + auftragsTabelle(list, false);
   };
   VIEWS.daten = function () {
-    return '<h2>Daten & Abgleich <small>' + VERSION_TEXT + ' · Änderungen: unten im Versionsverlauf</small></h2><div class="karte"><h3>Datendatei</h3>' +
+    return '<h2>Daten & Abgleich <small>' + VERSION_TEXT + ' · Versionsverlauf, Update und Sicherungen: <a href="#/einstellungen">Einstellungen</a></small></h2><div class="karte"><h3>Datendatei</h3>' +
       (modus === 'datei' ? '<p>Verbunden mit <b>' + h(fileHandle.name) + '</b>. Jede Änderung wird sofort dort gespeichert.</p>' : '<p class="warn">Zurzeit ist keine Datendatei verbunden. Die Daten liegen nur in diesem Browser.</p>') +
       (fsOk ? '<div class="leiste"><button class="btn" data-a="dateiWechseln">Andere Datendatei öffnen …</button><button class="btn" data-a="dateiSpeichernUnter">Aktuelle Daten als neue Datendatei speichern …</button></div>' : '') + '</div>' +
       (window.showDirectoryPicker ? '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten liegen in „daten“, Feedback in „feedback“, Sicherungskopien in „daten/sicherungen“.</p>' : '<p class="warn">Kein Programmordner verbunden. Empfohlen: einmal den Ordner wählen, in dem „MX Check starten.html“ liegt. Die aktuellen Daten werden dorthin übernommen.</p>') +
         '<div class="leiste"><button class="btn' + (ordnerHandle ? '' : ' primaer') + '" data-a="ordnerVerbinden">' + (ordnerHandle ? 'Anderen Programmordner wählen …' : 'Programmordner wählen …') + '</button></div></div>' : '') +
-      '<div class="karte"><h3>Abgleich zwischen PCs</h3><p><b>Exportieren</b> erzeugt eine Kopie aller Daten. <b>Importieren</b> führt eine solche Kopie mit den Daten hier zusammen: Neue Einträge kommen dazu, bei gleichen Einträgen gewinnt der zuletzt geänderte.</p>' +
+      '<div class="karte"><h3>Abgleich zwischen PCs</h3><p><b>Exportieren</b> erzeugt eine Kopie aller Daten (Dateiname mit Datum und Uhrzeit, Ort frei wählbar). <b>Importieren</b> führt eine solche Kopie mit den Daten hier zusammen: Neue Einträge kommen dazu, bei gleichen Einträgen gewinnt der zuletzt geänderte.</p><p class="hinweis">' + exportText() + (D.meta.letzterExport ? ' (' + new Date(D.meta.letzterExport).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ')' : '') + '</p>' +
       '<div class="leiste"><button class="btn primaer" data-a="datenExport">Daten exportieren</button><label class="btn">Daten importieren …<input type="file" accept=".json" hidden data-datenimport></label></div></div>' +
-      feedbackKarte() + versionsKarte() +
+      feedbackKarte() +
       '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
   };
 
+  VIEWS.einstellungen = function () {
+    const w = designWahl();
+    const radios = function (name, werte, akt) { return Object.keys(werte).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="' + name + '" value="' + k + '" data-einst="' + name + '"' + (k === akt ? ' checked' : '') + '> ' + (typeof werte[k] === 'string' ? werte[k] : werte[k].t) + '</label>'; }).join(''); };
+    const st = EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche;
+    return '<h2>Einstellungen <small>' + VERSION_TEXT + '</small></h2>' +
+      '<div class="karte"><h3>Darstellung</h3><p class="hinweis">Gilt nur auf diesem PC. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.</p>' +
+      '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div></div>' +
+      '<div class="karte"><h3>Sicherung</h3>' +
+      '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
+      feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
+      (ordnerHandle ? '<p class="hinweis">Sicherungen liegen im Programmordner „' + h(ordnerHandle.name) + '“ unter „daten/sicherungen“. Ältere tägliche Sicherungen werden automatisch gelöscht, andere Sicherungen (vor Updates, „Jetzt sichern“) bleiben.</p><div id="sicherungInfo" class="hinweis"></div>' : '<p class="warn">Automatische Sicherungen brauchen den Programmordner (unter „Daten“ → Programmordner). Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</p>') +
+      '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>' +
+      '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
+      radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
+      (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') + '</div>' +
+      '<div class="karte"><h3>Programm</h3><p class="hinweis">Versionsverlauf, Online-Update und „Update einspielen“.</p></div>' + versionsKarte();
+  };
+  async function sicherungInfoZeigen() {
+    const el = $('#sicherungInfo'); if (!el || !ordnerHandle) return;
+    try { const l = await sicherungenListe(); const t = l.filter(function (n) { return /_taeglich_/.test(n); }); el.textContent = l.length ? l.length + ' Sicherungen im Ordner, davon ' + t.length + ' tägliche. Neueste: ' + l[0] : 'Noch keine Sicherung im Ordner.'; } catch (e) { el.textContent = ''; }
+  }
+  AKT_SPAETER.push(function () {
+    AKT.jetztSichern = async function () {
+      await jetztSpeichern(); const txt = JSON.stringify(D);
+      if (ordnerHandle) { const n = await sicherungAnlegen(txt, 'manuell'); if (n) { toast('Gesichert: daten/sicherungen/' + n, 'ok'); return sicherungInfoZeigen(); } toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler'); }
+      const n2 = DATEINAME.replace(/\.json$/i, '') + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
+    };
+  });
+  document.addEventListener('change', function (e) {
+    const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('#dialog')) return;
+    const k = el.dataset.einst;
+    if (k === 'design') return designSetzen(el.value);
+    if (!D) return;
+    if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }
+    if (k === 'sicherungAnzahl') { const n = Math.max(1, Math.min(365, Math.round(+el.value) || 10)); el.value = n; einstSetzen(k, n); taeglicheSicherung(true).then(sicherungInfoZeigen); toast('Es werden die letzten ' + n + ' täglichen Sicherungen aufbewahrt.', 'ok'); return; }
+    if (k === 'exportHinweis') { einstSetzen(k, el.value); exportBandZeigen(); neuZeichnen(); }
+  });
 
   // ---------- Versionen: Was ist neu, Versionsverlauf, Update ----------
   const CHANGELOG = Array.isArray(CFG('CHANGELOG')) ? CFG('CHANGELOG') : [];
@@ -970,7 +1101,7 @@
     vorher = vorher || vorherAusDaten; if (!vorher || versionVergleich(vorher, VERSION) >= 0) return;
     const neu = CHANGELOG.filter(function (c) { return versionVergleich(c.version, vorher) > 0 && versionVergleich(c.version, VERSION) <= 0; });
     if (!neu.length) return;
-    dialog('<h3>Was ist neu in ' + VERSION_TEXT + '?</h3><div class="clbox">' + changelogHtml(neu) + '</div><p class="hinweis">Alle Änderungen und was als Nächstes geplant ist: unter „Daten“ → Versionsverlauf.</p><div class="leiste"><button class="btn primaer" value="abbr">Alles klar</button></div>', function () {});
+    dialog('<h3>Was ist neu in ' + VERSION_TEXT + '?</h3><div class="clbox">' + changelogHtml(neu) + '</div><p class="hinweis">Alle Änderungen und was als Nächstes geplant ist: unter „Einstellungen“ (Zahnrad oben rechts) → Programm.</p><div class="leiste"><button class="btn primaer" value="abbr">Alles klar</button></div>', function () {});
   }
   function versionsKarte() {
     return '<div class="karte"><h3>Versionsverlauf <small>' + VERSION_TEXT + '</small></h3>' +
@@ -978,7 +1109,7 @@
       '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details>' +
       updateKarteHtml() +
       '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.1.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen“ gesichert.</p>' +
-      (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst oben unter „Programmordner“ den Programmordner wählen.</p>') + '</div>';
+      (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst unter „<a href="#/daten">Daten</a>“ → Programmordner den Programmordner wählen.</p>') + '</div>';
   }
 
   // ---------- Online-Update-Prüfung (GitHub, öffentliches Repo SaschOr/mx-check) ----------
@@ -1001,7 +1132,7 @@
     } catch (e) { updateInfo = { fehler: e.name === 'AbortError' ? 'Zeitüberschreitung' : (e.message || 'keine Verbindung') }; }
     updateInfo.geprueft = new Date();
     updateBandZeigen(manuell);
-    if (D && location.hash === '#/daten') neuZeichnen();
+    if (D && /^#\/(daten|einstellungen)/.test(location.hash)) neuZeichnen();
     return updateInfo;
   }
   function updateNeuer() { return !!(updateInfo && updateInfo.version && versionVergleich(updateInfo.version, VERSION) > 0); }
@@ -1013,7 +1144,7 @@
     band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
       (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
       '<a class="btn klein" href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Was ist neu?</a>' +
-      '<span class="hinweis">Danach unter „Daten“ → „Update einspielen“ die Zip-Datei wählen.</span>' +
+      '<span class="hinweis">Danach unter „Einstellungen“ (Zahnrad oben rechts) → „Update einspielen“ die Zip-Datei wählen.</span>' +
       '<button type="button" class="btn klein dezent" id="updateBandZu" title="Erst wieder bei der nächsten neuen Version anzeigen">Ausblenden</button>';
     band.querySelector('#updateBandZu').onclick = function () { try { localStorage.setItem(UPD_KEY, updateInfo.version); } catch (e) { /* egal */ } band.remove(); };
   }
@@ -1136,9 +1267,9 @@
     const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'unbekannt';
     return b + ' / ' + os;
   }
-  function fbMailText(f, bildHinweis) {
+  function fbMailText(f, bildHinweis, ganz) {
     let t = 'Art: ' + f.art + '\r\nVon: ' + (f.name || '–') + '\r\nVersion: ' + (f.version || VERSION_TEXT) + (f.browser ? '\r\nBrowser: ' + f.browser : '') + '\r\nZeit: ' + f.zeitText + '\r\nSeite: ' + (f.seite || '–') + ' (' + (f.ansicht || '') + ')\r\n\r\n' + f.text.replace(/\r?\n/g, '\r\n');
-    if (t.length > 1500) t = t.slice(0, 1500) + '\r\n[… gekürzt, vollständiger Text in der Feedback-Datei]';
+    if (!ganz && t.length > 1500) t = t.slice(0, 1500) + '\r\n[… gekürzt, vollständiger Text in der Feedback-Datei]';
     if (bildHinweis) t += '\r\n\r\n' + bildHinweis;
     return t;
   }
@@ -1147,13 +1278,30 @@
     a.href = 'mailto:' + FB_MAIL + '?subject=' + encodeURIComponent(fbBetreff(f)) + '&body=' + encodeURIComponent(fbMailText(f, bildHinweis));
     document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
   }
+  // Outlook-Entwurf (1.1.0): .eml mit „X-Unsent: 1“ öffnet Outlook als neue, noch nicht gesendete Mail – mit Bild als Anhang.
+  function b64Utf8(t) { return btoa(unescape(encodeURIComponent(t))); }
+  function b64Zeilen(b) { return b.replace(/.{1,76}/g, '$&\r\n'); }
+  function blobB64(blob) { return new Promise(function (res, rej) { const r = new FileReader(); r.onload = function () { res(String(r.result).replace(/^data:[^,]*,/, '')); }; r.onerror = rej; r.readAsDataURL(blob); }); }
+  async function fbEml(f, bild, bildName) {
+    const grenze = 'mxcheck-' + uid();
+    let t = 'X-Unsent: 1\r\nTo: ' + FB_MAIL + '\r\nSubject: =?UTF-8?B?' + b64Utf8(fbBetreff(f)) + '?=\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="' + grenze + '"\r\n\r\n' +
+      '--' + grenze + '\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' + b64Zeilen(b64Utf8(fbMailText(f, bild ? 'Bildschirmfoto: im Anhang (' + bildName + ')' : '', true))) + '\r\n';
+    if (bild) t += '--' + grenze + '\r\nContent-Type: image/png; name="' + bildName + '"\r\nContent-Disposition: attachment; filename="' + bildName + '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + b64Zeilen(await blobB64(bild)) + '\r\n';
+    return t + '--' + grenze + '--\r\n';
+  }
+  async function fbEmlOeffnen(f, bild) {
+    const bn = bild ? fbBildname(f) : '';
+    const n = 'MX-Check-Feedback_' + dateiname(f.art || 'Feedback') + '_' + dateiname(f.name || '') + '.eml';
+    download(new Blob([await fbEml(f, bild, bn)], { type: 'message/rfc822' }), n);
+    return n;
+  }
   async function bildInZwischenablage(blob) {
     try { if (!blob || !navigator.clipboard || !window.ClipboardItem) return false; await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch (e) { console.warn(e); return false; }
   }
   async function seitenfoto() {
     if (!window.html2canvas) return null;
     try {
-      const c = await window.html2canvas(document.body, { x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, windowWidth: document.documentElement.clientWidth, scale: Math.min(window.devicePixelRatio || 1, 1.5), logging: false, backgroundColor: '#ffffff',
+      const c = await window.html2canvas(document.body, { x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, windowWidth: document.documentElement.clientWidth, scale: Math.min(window.devicePixelRatio || 1, 1.5), logging: false, backgroundColor: getComputedStyle(document.body).backgroundColor || '#ffffff',
         ignoreElements: function (el) { return el.id === 'dialog' || (el.classList && el.classList.contains('toast')); },
         onclone: function (doc) { // html2canvas kennt <details> nicht: eingeklappte Inhalte ausblenden
           doc.querySelectorAll('details').forEach(function (d) { const offen = d.hasAttribute('open'); Array.from(d.children).forEach(function (c) { if (c.tagName === 'SUMMARY') { c.style.display = 'block'; c.style.listStyle = 'none'; c.textContent = (offen ? '▾ ' : '▸ ') + c.textContent; } else if (!offen) c.style.display = 'none'; }); });
@@ -1174,6 +1322,7 @@
     if (!ort) return '';
     return 'Bildschirmfoto: ' + ort + (inAblage ? '\r\nDas Bild ist in der Zwischenablage – bitte hier mit Strg+V einfügen oder die Datei anhängen.' : '\r\nBitte die Bilddatei an diese Mail anhängen.');
   }
+  function emlHinweis(n) { toast('Outlook-Mail erstellt: „' + n + '“ – im Download-Bereich anklicken, dann in Outlook auf Senden.', 'ok'); }
   function feedbackKarte() {
     const fbAlle = alle('feedback').sort(function (a, b) { return b.zeit.localeCompare(a.zeit); });
     const nErl = fbAlle.filter(function (f) { return f.erledigt; }).length;
@@ -1181,7 +1330,7 @@
     return '<div class="karte"><h3>Feedback <small>(' + (fbAlle.length - nErl) + ' offen' + (nErl ? ', ' + nErl + ' erledigt' : '') + ')</small></h3>' +
       (nErl ? '<label class="chk"><input type="checkbox" data-filterchk="fbErledigte"' + (ui.fbErledigte ? ' checked' : '') + '> Erledigte anzeigen</label>' : '') +
       (fb.length ? '<table class="liste"><thead><tr><th>Zeit</th><th>Von</th><th>Art</th><th>Seite</th><th>Text</th><th>Erledigt</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
-        return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td><button class="btn klein" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail an ' + FB_MAIL + ' senden">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
+        return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
       '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
   }
   AKT_SPAETER.push(function () {
@@ -1203,13 +1352,14 @@
         const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
         const jetzt = new Date();
         const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
-        const ort = await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort;
+        const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
         D.feedback.push(fbNeu); speichern();
         let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
-        if (wert === 'mail') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } fbMailOeffnen(fbNeu, fbBildHinweis(ort, inAblage)); toast('Feedback gespeichert, E-Mail wird geöffnet' + (inAblage ? ' – Bild mit Strg+V einfügen' : ''), 'ok'); }
+        if (wert === 'eml') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } const en = await fbEmlOeffnen(fbNeu, b); emlHinweis(en); }
+        else if (wert === 'mail') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } fbMailOeffnen(fbNeu, fbBildHinweis(ort, inAblage)); toast('Feedback gespeichert, E-Mail wird geöffnet' + (inAblage ? ' – Bild mit Strg+V einfügen' : ''), 'ok'); }
         else toast('Danke! Feedback gespeichert' + (n ? ' (auch in ' + n + ')' : '') + (ort ? ', Bild: ' + ort : ''), 'ok');
       };
-      onOk.mitMail = true;
+      onOk.werte = ['mail', 'eml'];
       dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
         '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
         feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h(localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
@@ -1218,7 +1368,8 @@
         '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
         '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
         '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
-        '<div class="leiste"><button class="btn primaer" value="mail" title="Speichert das Feedback und öffnet eine fertige E-Mail an ' + FB_MAIL + '">Speichern &amp; per E-Mail senden</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', onOk);
+        '<div class="leiste"><button class="btn primaer" value="eml" title="Speichert das Feedback und erstellt einen fertigen Outlook-Entwurf an ' + FB_MAIL + ' – Bildschirmfoto als Anhang">Speichern &amp; Outlook-Mail erstellen</button><button class="btn" value="mail" title="Öffnet das Standard-Mailprogramm. Das Bild liegt in der Zwischenablage und muss mit Strg+V eingefügt werden.">Per E-Mail-Link</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' +
+        '<p class="hinweis klein">Outlook-Mail: Die Datei (.eml) erscheint im Download-Bereich des Browsers – anklicken, Outlook öffnet die fertige Mail mit Bild im Anhang. E-Mail-Link: Bild ist in der Zwischenablage, in der Mail mit <b>Strg + V</b> einfügen.</p>', onOk);
       const dlg = $('#dialog');
       const kb = $('#fbAdrKopieren'); if (kb) kb.onclick = function () {
         const ok = function () { toast('Adresse kopiert: ' + FB_MAIL, 'ok'); };
@@ -1229,6 +1380,10 @@
       const fi = $('#fbBildDatei'); if (fi) fi.onchange = function () { if (fi.files[0]) eigenesBild(fi.files[0]); };
       fotoProm.then(function (b) { if (!bild && b) { bild = b; bildArt = 'seite'; } if ($('#fbBildBox')) bildZeigen(); });
       setTimeout(function () { const t = $('#fbName') && !$('#fbName').value ? $('#fbName') : $('#fbText'); if (t) t.focus(); }, 50);
+    };
+    AKT.feedbackEml = async function (b) {
+      const f = finde('feedback', b.dataset.id); if (!f) return;
+      const datei = await fbBildLaden(f); const n = await fbEmlOeffnen(f, datei ? new Blob([await datei.arrayBuffer()], { type: 'image/png' }) : null); emlHinweis(n);
     };
     AKT.feedbackMail = async function (b) {
       const f = finde('feedback', b.dataset.id); if (!f) return;
@@ -1295,7 +1450,7 @@
   // ---------- Dialoge ----------
   function dialog(html, onOk) {
     const dlg = $('#dialog'); dlg.innerHTML = '<form method="dialog">' + html + '</form>';
-    dlg.onclose = function () { if (dlg.returnValue === 'ok' || (dlg.returnValue === 'mail' && onOk && onOk.mitMail)) Promise.resolve(onOk(dlg, dlg.returnValue)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
+    dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && ((w === 'mail' && onOk.mitMail) || (onOk.werte && onOk.werte.indexOf(w) >= 0)))) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
     dlg.returnValue = ''; dlg.showModal();
     const f = dlg.querySelector('input:not([type=hidden])'); if (f) f.focus();
   }
@@ -1554,7 +1709,16 @@
     if (n) return toast(m.name + ' hat ' + n + ' Zeiteinträge. Bitte stattdessen auf „inaktiv“ setzen.', 'fehler');
     if (!confirm(m.name + ' löschen?')) return; m.geloescht = true; touch(m); neuZeichnen();
   };
-  AKT.datenExport = function () { download(new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' }), 'mxcheck-export_' + heute() + '.json'); };
+  AKT.datenExport = async function () {
+    const name = 'mxcheck-export_' + zeitstempel() + '.json';
+    const vorher = D.meta.letzterExport; D.meta.letzterExport = new Date().toISOString();
+    const blob = new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' });
+    if (window.showSaveFilePicker) {
+      try { const hd = await window.showSaveFilePicker({ id: 'mxcheck-export', suggestedName: name, types: JSON_TYP }); const w = await hd.createWritable(); await w.write(blob); await w.close(); toast('Exportiert: ' + hd.name, 'ok'); }
+      catch (e) { D.meta.letzterExport = vorher; if (e.name === 'AbortError') return; throw e; }
+    } else { download(blob, name); toast('Exportiert: ' + name + ' (Downloads)', 'ok'); }
+    speichern(); exportBandZeigen(); neuZeichnen();
+  };
   AKT.dateiWechseln = async function () { try { await jetztSpeichern(); const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) === 'granted') await dateiLaden(hd); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
   AKT.dateiSpeichernUnter = async function () { try { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); fileHandle = hd; modus = 'datei'; await kvSet(HANDLE_KEY, hd); await jetztSpeichern(); neuZeichnen(); toast('Gespeichert als ' + hd.name, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
 
@@ -1645,6 +1809,6 @@
     } catch (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }
   });
 
-  window.MXApp = { get daten() { return D; }, zusammenfuehren: zusammenfuehren, normalisieren: normalisieren, _test: { updateEinspielen: updateEinspielen, updatePruefen: updatePruefen, ordnerOeffnen: ordnerOeffnen, datendateiImOrdner: datendateiImOrdner, ordnerSetzen: function (hd) { ordnerHandle = hd; }, wasIstNeu: wasIstNeu, versionVergleich: versionVergleich, stdBerechnen: stdBerechnen, tpTeile: tpTeile, prueflistenDaten: prueflistenDaten, filterPasst: filterPasst } };
+  window.MXApp = { get daten() { return D; }, zusammenfuehren: zusammenfuehren, normalisieren: normalisieren, _test: { updateEinspielen: updateEinspielen, updatePruefen: updatePruefen, ordnerOeffnen: ordnerOeffnen, datendateiImOrdner: datendateiImOrdner, ordnerSetzen: function (hd) { ordnerHandle = hd; }, taeglicheSicherung: taeglicheSicherung, fbEml: fbEml, exportBandZeigen: exportBandZeigen, dateiLaden: dateiLaden, wasIstNeu: wasIstNeu, versionVergleich: versionVergleich, stdBerechnen: stdBerechnen, tpTeile: tpTeile, prueflistenDaten: prueflistenDaten, filterPasst: filterPasst } };
   document.addEventListener('DOMContentLoaded', startDialog);
 })();

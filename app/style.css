@@ -261,3 +261,174 @@ table.stdblatt .agsum{color:#666;font-weight:400}
 .updbox .updwarn{background:#fff4e5;border:1px solid #f5c07a;padding:8px 10px;border-radius:6px;font-weight:600}
 .updbox .updwarn.ok{background:#ecfdf5;border-color:#86efac}
 .updbox .balken.breit{max-width:none;width:100%;height:10px;margin:10px 0}
+
+/* 1.1.0: Einstellungen, Darstellung, Export-Erinnerung */
+.kopficon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:6px;border:1px solid transparent;background:transparent;color:#ddd;cursor:pointer;padding:0;text-decoration:none;flex:none}
+.kopficon:hover{color:#fff;background:rgba(255,255,255,.1)}
+.kopficon.aktiv{color:#fff;border-color:rgba(255,255,255,.35)}
+header{gap:14px}
+nav a{white-space:nowrap}
+#kundeKopf{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#status{line-height:1.35;text-align:right}
+#status .exportinfo{color:#bbb;text-decoration:none;font-size:11px}
+#status .exportinfo:hover{color:#fff;text-decoration:underline}
+#exportBand{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 16px;font-size:14px;border-bottom:1px solid}
+#exportBand .hinweis{margin:0}
+#exportBand.stufe1{background:#f1f5f9;border-color:#cbd5e1;color:#334155;font-size:13px}
+#exportBand.stufe2{background:#fef3c7;border-color:#f59e0b}
+#exportBand.stufe3{background:#fee2e2;border-color:#ef4444;color:#7f1d1d}
+.designwahl{display:flex;gap:10px;flex-wrap:wrap}
+.designopt{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:110px;padding:12px 14px;border:1px solid var(--rand);border-radius:8px;cursor:pointer;background:#fff}
+.designopt input{position:absolute;opacity:0;pointer-events:none}
+.designopt svg{width:26px;height:26px}
+.designopt.aktiv{border-color:var(--rot);box-shadow:0 0 0 1px var(--rot)}
+.hinweis.klein{font-size:11.5px;margin:6px 0 0}
+details.weitere>summary{cursor:pointer;color:#666;margin:6px 0}
+
+/* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
+@media screen{
+html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
+html.dunkel body{background:#16181c;color:var(--text)}
+html.dunkel input,html.dunkel select,html.dunkel textarea{background:#1f2329;color:var(--text);border-color:#3a3f47}
+html.dunkel dialog{background:#1e2126;color:var(--text)}
+html.dunkel a{color:#93c5fd}
+html.dunkel header a,html.dunkel nav a,html.dunkel .btn{color:inherit}
+html.dunkel .btn.primaer{color:#fff}
+html.dunkel .liste th{background:#0f1115}
+html.dunkel .liste.pruef th{background:#9b0009}
+html.dunkel .liste.pruef th.q.akt{background:#6d0006}
+html.dunkel body{background:#212121}
+html.dunkel h2 small{color:#c7c7c7}
+html.dunkel .kopfzeile a{color:#d0d0d0}
+html.dunkel .karte{background:#1c1c1c}
+html.dunkel .feld{color:#d0d0d0}
+html.dunkel input,html.dunkel select{background:#1c1c1c}
+html.dunkel input:focus,html.dunkel select:focus{outline:2px solid #275991;border-color:#285690}
+html.dunkel .btn{background:#1c1c1c}
+html.dunkel .btn:hover{background:#292929}
+html.dunkel .btn.primaer{color:#ffffff}
+html.dunkel .btn.rot{border-color:#884549}
+html.dunkel .btn.dezent{color:#d0d0d0}
+html.dunkel .btn.aktivbtn{color:#ffffff}
+html.dunkel .leiste.klein{background:#3c3417}
+html.dunkel table.liste{background:#1c1c1c}
+html.dunkel .liste th{color:#ffffff}
+html.dunkel .liste td{border-top:1px solid #51555c}
+html.dunkel .liste tr.klick:hover td{background:#2f1212}
+html.dunkel .leer{color:#bebebe}
+html.dunkel .hinweis{color:#c7c7c7}
+html.dunkel .warn{background:#3a2b16;border:1px solid #8b622c}
+html.dunkel .x{color:#ababab}
+html.dunkel .tag{background:#2b2b2b}
+html.dunkel .tag.geplant{background:#17263d}
+html.dunkel .tag.inArbeit{background:#4f451e}
+html.dunkel .tag.abgeschlossen{background:#1c3e28}
+html.dunkel .kachel{background:#1c1c1c;color:#d0d0d0}
+html.dunkel .kennzahlen>div{background:#1c1c1c;color:#c7c7c7}
+html.dunkel .tab{color:#d0d0d0}
+html.dunkel .tagkopf small{color:#c7c7c7}
+html.dunkel tr.art-grenzwert td{background:#363015}
+html.dunkel tr.art-steuer td,html.dunkel tr.art-aktor td{background:#142134}
+html.dunkel tr.art-relais td{background:#1d2e20}
+html.dunkel .qkopf th{color:#d0d0d0}
+html.dunkel .qkopf .akt{background:#33181b}
+html.dunkel .balken{background:#2b2b2b}
+html.dunkel .liste.pruef td.q.akt{background:#33181b}
+html.dunkel .haken{border:1px solid #5c5c5c;background:#1c1c1c;color:#80f5a7}
+html.dunkel .haken.an{background:#1c3e28}
+html.dunkel .liste.pruef tr.erledigt td{color:#b4b4b4}
+html.dunkel table.planung{background:#1c1c1c}
+html.dunkel .planung th,html.dunkel .planung td{border:1px solid #575a62}
+html.dunkel .planung thead th{color:#ffffff}
+html.dunkel .planung tbody th{background:#232325}
+html.dunkel .planung td:hover{background:#212121;outline:2px solid #943c3c}
+html.dunkel .planung .heute{background:#433b1a}
+html.dunkel .k-auftrag{background:#1a2a40;color:#7f99e3}
+html.dunkel .k-tuev{background:#3b1818;color:#e77676}
+html.dunkel .k-urlaub{background:#1c3e28;color:#92e7b2}
+html.dunkel .k-krank{color:#f0ab84}
+html.dunkel .k-schulung{background:#1d1736;color:#9868e4}
+html.dunkel .k-buero{background:#2e3034;color:#d2d8e1}
+html.dunkel .k-sonst{background:#232528;color:#d2d8e1}
+html.dunkel .startbox{background:#1c1c1c}
+html.dunkel body{background:#1c1c1c}
+html.dunkel #kundeKopf{color:#dddddd}
+html.dunkel #kundeKopf a{color:#ffffff}
+html.dunkel #kundeKopf a.wechsel{color:#bbbbbb}
+html.dunkel .menukopf p{color:#d0d0d0}
+html.dunkel .kundenkarte{background:#1c1c1c}
+html.dunkel .kundenkarte span{color:#d0d0d0}
+html.dunkel .kundenkarte small{color:#bebebe}
+html.dunkel .qkarte{background:#1c1c1c}
+html.dunkel .qkarte.leerq{background:#212121}
+html.dunkel .qtitel{color:#c7c7c7}
+html.dunkel .qkarte small{color:#c7c7c7}
+html.dunkel .tag.offen{background:#4f451e}
+html.dunkel .belastung{background:#2b2b2b}
+html.dunkel .chip{background:#21272e}
+html.dunkel .infoliste span{color:#c7c7c7}
+html.dunkel .liste.pruef tr.gstart td{border-top:2px solid #66696f}
+html.dunkel .liste.pruef tr.gruppeok td{background:#292929;color:#ababab}
+html.dunkel .tz tr.vorhanden td{background:#17301f}
+html.dunkel .stundengitter tr.summe td{background:#232325}
+html.dunkel .stundengitter td.klickbar:hover{background:#2f1212}
+html.dunkel textarea{background:#1c1c1c}
+html.dunkel textarea:focus{outline:2px solid #275991;border-color:#285690}
+html.dunkel small.beschr{color:#d0d0d0}
+html.dunkel .beschrKopf{color:#dadada}
+html.dunkel .planung th.heute{color:#b6c3d6}
+html.dunkel table.stdblatt{background:#1c1c1c}
+html.dunkel table.stdblatt th,html.dunkel table.stdblatt td{border-right:1px solid #5d5d5d;border-bottom:1px solid #5d5d5d}
+html.dunkel table.stdblatt thead th{background:#2d2d2d;color:#ececec}
+html.dunkel table.stdblatt th.woche{background:#3c3c3c}
+html.dunkel table.stdblatt th.tagk{background:#272727}
+html.dunkel table.stdblatt th.sub{background:#232323}
+html.dunkel table.stdblatt .t0{border-left:2px solid #5c5c5c}
+html.dunkel table.stdblatt .fix{background:#1c1c1c}
+html.dunkel table.stdblatt thead .fix{background:#2d2d2d}
+html.dunkel table.stdblatt .f2 small{color:#c7c7c7}
+html.dunkel table.stdblatt td:not(.fix):not(.std){background:#43381a}
+html.dunkel table.stdblatt input.sv:hover{border-color:#7c6b3c}
+html.dunkel table.stdblatt input.sv:focus{background:#1c1c1c;border-color:#285690}
+html.dunkel table.stdblatt td.std{background:#2a2a2a}
+html.dunkel table.stdblatt tr.summe td{background:#333333}
+html.dunkel table.stdblatt tr.trenner td{background:#212121;color:#c7c7c7}
+html.dunkel .fehlerfeld{background:#3b1818!important}
+html.dunkel .unvollst{background:#504c1f!important}
+html.dunkel table.stdblatt tr.summe td:not(.fix){background:#333333}
+html.dunkel table.stdblatt tr.trenner td:not(.fix){background:#212121}
+html.dunkel td.tausch{color:#d0d0d0}
+html.dunkel td.tausch.ueber,html.dunkel span.tausch.ueber{background:#3b1818!important;color:#e77676}
+html.dunkel td.tausch.bald,html.dunkel span.tausch.bald{background:#44321a!important;color:#ef9172}
+html.dunkel span.tausch.ok{background:#1c3e28;color:#92e7b2}
+html.dunkel .leiste.bulk{background:#242424}
+html.dunkel .haken.nm{background:#44321a;color:#ef9172;border-color:#915d26}
+html.dunkel .nmknopf{border:1px solid #616161;background:#1c1c1c;color:#b4b4b4}
+html.dunkel .nmknopf:hover{border-color:#915d26;color:#ef9172;background:#342614}
+html.dunkel table.liste tfoot tr.summe td{background:#2b2b2b}
+html.dunkel .startbox details.weitere summary{color:#c7c7c7}
+html.dunkel .fbbildbereich{border:1px solid #616161}
+html.dunkel .fbbild{border:1px solid #5c5c5c}
+html.dunkel label.link{color:#f25972}
+html.dunkel .haken.fix{background:#262626;border-color:#616161}
+html.dunkel .haken.fix.an{background:#233328;border-color:#477154}
+html.dunkel .qkopf td.nurlesen input{background:#262626;color:#bebebe;border-color:#5e5e5e}
+html.dunkel .clkopf{color:#d0d0d0}
+html.dunkel #updateBand{background:#4d441e}
+html.dunkel .hinweisbox{background:#362f14}
+html.dunkel .hinweisbox label small,html.dunkel .hinweisbox .hw small{color:#e0cd89}
+html.dunkel .hinweisbox textarea{background:#1c1c1c;border:1px solid #837235}
+html.dunkel table.stdblatt .agsum{color:#c7c7c7}
+html.dunkel .fbadresse{background:#1e252c;border:1px solid #545e6c}
+html.dunkel .updbox{background:#1c1c1c}
+html.dunkel .updbox .updwarn{background:#3a2b16;border:1px solid #8b622c}
+html.dunkel .updbox .updwarn.ok{background:#183326;border-color:#328650}
+html.dunkel .kopficon{color:#dddddd}
+html.dunkel .kopficon:hover{color:#ffffff}
+html.dunkel .kopficon.aktiv{color:#ffffff}
+html.dunkel #exportBand.stufe1{background:#1e252c;border-color:#596471;color:#d0d8e3}
+html.dunkel #exportBand.stufe2{background:#4d441e}
+html.dunkel #exportBand.stufe3{background:#3b1818;color:#e38585}
+html.dunkel .designopt{background:#1c1c1c}
+html.dunkel details.weitere>summary{color:#c7c7c7}
+}

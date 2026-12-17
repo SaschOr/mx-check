@@ -52,8 +52,17 @@ Ablauf
 
 Abgleich zwischen Rechnern
 --------------------------
-Menü "Daten": Export erzeugt eine JSON-Datei, Import auf dem anderen Rechner führt beide Stände
-zusammen (jeweils der neuere Datensatz gewinnt).
+Menü "Daten": Export erzeugt eine JSON-Datei (Name mit Datum und Uhrzeit, Ort frei wählbar),
+Import auf dem anderen Rechner führt beide Stände zusammen (jeweils der neuere Datensatz gewinnt).
+Oben rechts steht, wann zuletzt exportiert wurde. Wird länger nicht exportiert, erinnert MX Check
+daran (Einstellungen -> Export-Erinnerung: Wöchentlich, Monatlich oder Aus).
+
+Einstellungen und Sicherung
+---------------------------
+Zahnrad oben rechts: Darstellung (Hell, Dunkel, wie Windows – auch über das Symbol daneben
+umschaltbar), Sicherung, Export-Erinnerung und Programm (Versionsverlauf, Updates).
+Beim ersten Öffnen des Tages legt MX Check eine Sicherung der Datendatei in "daten/sicherungen"
+an; die letzten 10 bleiben (Anzahl einstellbar). "Jetzt sichern" legt sofort eine weitere an.
 
 Feedback
 --------
@@ -65,23 +74,26 @@ Alle Meldungen stehen außerdem unter "Daten" -> Feedback; erledigte sind dort a
 Ein Bild der aktuellen Seite wird automatisch angehängt (abwählbar). Eigenes Bild: mit
 Windows + Umschalt + S einen Ausschnitt aufnehmen und im Feedback-Fenster mit Strg + V einfügen.
 Das Bild liegt im Ordner "feedback" als PNG.
-"Speichern & per E-Mail senden" öffnet eine fertige E-Mail an mxcheck.feedback@gmail.com
-(Betreff z. B. "[MX Check 1.0.0] Fehler – Name"). Das Bild ist dann in der Zwischenablage:
-in der E-Mail mit Strg + V einfügen oder die PNG-Datei anhängen. Unter "Daten" -> Feedback
-kann jede Meldung über "E-Mail" noch einmal verschickt werden.
+"Speichern & Outlook-Mail erstellen" legt eine fertige Mail an mxcheck.feedback@gmail.com an
+(Betreff z. B. "[MX Check 1.1.0] Fehler – Name", Bild als Anhang). Die Datei (.eml) erscheint im
+Download-Bereich des Browsers: anklicken, Outlook öffnet die Mail, dann nur noch Senden.
+"Per E-Mail-Link" öffnet stattdessen das Standard-Mailprogramm; das Bild ist dann in der
+Zwischenablage und wird mit Strg + V eingefügt. Unter "Daten" -> Feedback kann jede Meldung
+über "Outlook" oder "E-Mail" noch einmal verschickt werden.
 
 Update auf eine neue Version
 ----------------------------
-Unter "Daten" -> Versionsverlauf -> "Update einspielen ..." die Zip-Datei der neuen Version
+Unter "Einstellungen" (Zahnrad oben rechts) -> "Update einspielen ..." die Zip-Datei der neuen Version
 wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
 Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
 Programm wird vorher als Zip in "daten/sicherungen" gesichert. Danach lädt MX Check neu und
-zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter "Daten" gewählt.
+zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter "Daten" gewählt. (Bis Version 1.0.4 stand
+"Update einspielen" unter "Daten" -> Versionsverlauf.)
 Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
 
 Neue Version finden: Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt,
 und zeigt dann oben "MX Check X ist da" mit "Herunterladen". Die Zip-Datei danach wie oben
-einspielen. Von Hand: "Daten" -> Versionsverlauf -> "Jetzt prüfen". Alle Versionen:
+einspielen. Von Hand: "Einstellungen" -> "Jetzt prüfen". Alle Versionen:
 https://github.com/SaschOr/mx-check/releases
 
 Prüfliste

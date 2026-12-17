@@ -16,7 +16,7 @@ Bedienung: [Anleitung.txt](Anleitung.txt)
 
 ## Update
 
-Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zeigt dann oben einen Hinweis mit Download. Eingespielt wird die Zip-Datei unter **Daten → Versionsverlauf → Update einspielen**. Daten, Feedback, `mitarbeiter.js` und die Startdatei bleiben dabei unverändert; das alte Programm wird vorher gesichert.
+Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zeigt dann oben einen Hinweis mit Download. Eingespielt wird die Zip-Datei unter **Einstellungen (Zahnrad) → Update einspielen**. Daten, Feedback, `mitarbeiter.js` und die Startdatei bleiben dabei unverändert; das alte Programm wird vorher gesichert.
 
 ## Ordner
 
@@ -30,7 +30,7 @@ Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zei
 | `Varianten/` | Andere Startdateien: Testversion (eigene Testdaten) und Variante ohne Profil (alte Speicherschlüssel). Zum Benutzen in den Programmordner kopieren und in „MX Check starten.html“ umbenennen. |
 | `Changelog.txt` | Alle Änderungen pro Version (wird mit dem Programm ausgeliefert) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Dasselbe lesbar für GitHub (wird automatisch erzeugt) |
-| `Geplant.txt` | Die nächsten 2–3 Schritte, die im Programm unter „Daten“ → Versionsverlauf erscheinen |
+| `Geplant.txt` | Die nächsten 2–3 Schritte, die im Programm unter „Einstellungen“ → Programm erscheinen |
 
 ## Datenschutz
 

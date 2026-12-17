@@ -4,6 +4,26 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.1.0 – 17.12.2026
+
+**Neu:**
+
+- Einstellungen: Zahnrad oben rechts. Darin Darstellung, Sicherung, Export-Erinnerung und Programm (Versionsverlauf, Update suchen, "Update einspielen" – bisher unter "Daten").
+- Dark Mode: Symbol oben rechts schaltet um zwischen Hell (Sonne), Dunkel (Mond) und "Wie Windows" (Bildschirm, Standard). Gilt je PC. Exporte (Excel/PDF) und Ausdrucke bleiben immer hell.
+- Tägliche Sicherung: Beim ersten Öffnen des Tages wird die Datendatei nach "daten/sicherungen" kopiert. Aufbewahrt werden die letzten 10 (Anzahl unter Einstellungen -> Sicherung änderbar, auch abschaltbar). Knopf "Jetzt sichern" für eine zusätzliche Sicherung von Hand.
+- Export-Erinnerung: Oben rechts steht, wann zuletzt exportiert wurde. Standard "Wöchentlich": ab 7 Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab 14 Tagen ein gelbes Band, ab 30 Tagen ein rotes Band, das erst nach einem Export verschwindet. Einstellbar: Wöchentlich, Monatlich (30/45/60 Tage) oder Aus. Das Datum des letzten Exports steht in der Datendatei und bleibt bei Updates erhalten.
+- Feedback als Outlook-Mail: "Speichern & Outlook-Mail erstellen" legt eine fertige Mail (.eml) mit dem Bildschirmfoto als Anhang an. Im Download-Bereich des Browsers anklicken, Outlook öffnet sie, dann nur noch Senden. Der bisherige E-Mail-Link bleibt als zweiter Knopf (Bild dort mit Strg + V einfügen). In der Feedback-Liste gibt es je Meldung "Outlook" und "E-Mail".
+
+**Geändert:**
+
+- Export: Dateiname mit Datum und Uhrzeit (mxcheck-export_JJJJ-MM-TT_HHMM), Speicherort und Name sind frei wählbar.
+- "Daten übernehmen?" (neuer Programmordner): Nur noch die empfohlene Quelle und "Leer beginnen" sichtbar, weitere Quellen eingeklappt.
+- Seite "Daten" enthält nur noch Datendatei, Programmordner, Abgleich, Feedback und Statistik.
+
+**Kompatibilität:**
+
+- Bestehende Datendateien bleiben unverändert nutzbar. Bei Daten ohne Exportdatum zählt die Erinnerung ab dem ersten Start von 1.1.0.
+
 ## Version 1.0.4 – 17.12.2026
 
 **Behoben:**

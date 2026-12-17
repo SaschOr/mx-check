@@ -1,4 +1,3 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- 1.1.0: Einstellungen (Zahnrad oben), tägliche Sicherung + "Jetzt sichern", Export-Dateiname mit Uhrzeit, Dark Mode.
 - 1.2.0: Akkus und Energieversorgung (USV) je Zentrale, optionales Firmenlogo, Hilfe im Programm.
 - 1.3.0: Mängelliste: Mängel direkt in der Prüfliste vermerken und mit exportieren.
