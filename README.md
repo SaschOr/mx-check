@@ -39,3 +39,5 @@ Kundendaten, Namen der Kollegen (`mitarbeiter.js`), Datendateien (`*.json`), Fee
 ## Versionen
 
 Sobald eine neue Versionsnummer (`VERSION` in `app/js/app.js`) hochgeladen wird, legt GitHub automatisch ein Release an (`.github/workflows/release.yml`): Tag `vX.Y.Z`, das leere Zip und der passende Changelog-Abschnitt als Beschreibung. Die Online-Update-Prüfung im Programm fragt genau dieses neueste Release ab.
+
+Neue Versionen erscheinen zuerst als **Vorabversion** (Pre-release). Die Update-Prüfung sieht Vorabversionen nicht, es wird also noch niemandem ein Update angezeigt. Freigegeben wird eine Version, indem ihre Nummer in `.github/freigeben.txt` eingetragen wird; beim nächsten Lauf wird daraus ein normales Release. Steht die Nummer schon beim ersten Hochladen der Version dort, wird sie direkt freigegeben.

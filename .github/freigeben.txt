@@ -1,0 +1,6 @@
+# Freigegebene Versionen (eine pro Zeile, z. B. 1.3.0).
+# Neue Versionen erscheinen zuerst als Vorabversion und werden den Kollegen
+# NICHT als Update angezeigt. Steht die Nummer hier, wird daraus beim nächsten
+# Push auf main ein normales Release, das die Update-Prüfung findet.
+# Steht die Nummer schon beim ersten Push der Version hier: direkt freigegeben.
+# Bis einschließlich 1.2.0 waren alle Versionen schon normale Releases.

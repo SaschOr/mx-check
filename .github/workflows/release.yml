@@ -5,6 +5,15 @@ name: Release erstellen
 # leere Programm-Zip (wie im Ordner "Versionen") und den passenden
 # Changelog-Abschnitt als Beschreibung. CHANGELOG.md wird dabei aus
 # Changelog.txt neu erzeugt.
+#
+# Vorabversion / Freigabe (ab 18.12.2026):
+# Eine neue Version erscheint zuerst als VORABVERSION (GitHub "Pre-release").
+# Die Update-Prüfung im Programm fragt /releases/latest ab und sieht
+# Vorabversionen nicht, die Kollegen bekommen also kein Update angezeigt.
+# Freigegeben wird eine Version, indem ihre Nummer in .github/freigeben.txt
+# eingetragen und auf main gepusht wird. Steht die Nummer schon beim ersten
+# Push der Version drin ("direkt freigeben"), entsteht gleich ein normales
+# Release.
 
 on:
   push:
@@ -71,6 +80,33 @@ jobs:
             echo "schon=nein" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Freigegebene Vorabversionen zu normalen Releases machen
+        # Jede Version aus .github/freigeben.txt, die noch Vorabversion ist,
+        # wird freigegeben. "Neueste Version" wird sie nur, wenn es keine
+        # höhere freigegebene Version gibt.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f .github/freigeben.txt ] || exit 0
+          grep -oP '^\s*v?\K[0-9]+\.[0-9]+\.[0-9]+' .github/freigeben.txt | sort -u -V | while read -r V; do
+            VOR=$(gh release view "v$V" --json isPrerelease --jq .isPrerelease 2>/dev/null || echo fehlt)
+            if [ "$VOR" != "true" ]; then continue; fi
+            HOECHSTE=$(gh release list --limit 200 --exclude-pre-releases --exclude-drafts --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)
+            if [ -z "$HOECHSTE" ] || [ "$(printf '%s\n%s\n' "$HOECHSTE" "$V" | sort -V | tail -1)" = "$V" ]; then LATEST=true; else LATEST=false; fi
+            gh release edit "v$V" --prerelease=false --latest=$LATEST --title "MX Check $V"
+            echo "v$V freigegeben (neueste: $LATEST)"
+          done
+
+      - name: Direkt freigeben?
+        id: frei
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          if [ -f .github/freigeben.txt ] && grep -qP "^\s*v?\Q$V\E\s*(#.*)?$" .github/freigeben.txt; then
+            echo "vorab=nein" >> "$GITHUB_OUTPUT"; echo "Version $V steht in freigeben.txt: normales Release"
+          else
+            echo "vorab=ja" >> "$GITHUB_OUTPUT"; echo "Version $V: Vorabversion"
+          fi
+
       - name: Leeres Programm-Zip bauen
         if: steps.gibt.outputs.schon == 'nein'
         run: |
@@ -102,7 +138,15 @@ jobs:
             echo
             echo "**Update:** In MX Check unter *Daten → Versionsverlauf → Update einspielen* das Zip wählen (ab MX FLOW 2.7.0 möglich)."
           } > notes.md
-          gh release create "v$V" "MX-Check_v$V.zip" \
-            --target "$(git rev-parse HEAD)" \
-            --title "MX Check $V" \
-            --notes-file notes.md
+          if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then
+            gh release create "v$V" "MX-Check_v$V.zip" \
+              --target "$(git rev-parse HEAD)" \
+              --title "MX Check $V (Vorabversion)" \
+              --prerelease --latest=false \
+              --notes-file notes.md
+          else
+            gh release create "v$V" "MX-Check_v$V.zip" \
+              --target "$(git rev-parse HEAD)" \
+              --title "MX Check $V" \
+              --notes-file notes.md
+          fi
