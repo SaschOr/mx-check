@@ -294,6 +294,8 @@ details.augruppe table.liste{margin-top:8px}
 .balken.mini{display:inline-block;width:60px;vertical-align:middle}
 .zuordnen{background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #3b82f6;border-radius:6px;padding:8px 12px;margin:8px 0}
 .prsumme{background:#f6f6f7}
+.balken.knapp i{background:#eab308}
+.balken.ueber i{background:var(--rot)}
 
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{

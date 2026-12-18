@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -550,9 +550,10 @@
   function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
   function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(function (a, b) { return (rollenIndex(a) - rollenIndex(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }); }
   function ist(a) { return a.zeiten.reduce(function (s, z) { return s + (z.std || 0); }, 0); }
+  function belastungKlasse(p) { return p > 100 ? 'ueber' : p > 85 ? 'knapp' : ''; } // gleiche Farben für Auftrag und Summen (1.2.1)
   function belastungsBalken(a) {
     const r = Number(a.richtzeit) || 0, i = ist(a); const p = r ? Math.round(i / r * 100) : 0;
-    return '<div class="belastung ' + (p > 100 ? 'ueber' : p > 85 ? 'knapp' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div><small>' + (r ? p + ' %' : 'keine Richtzeit') + '</small>';
+    return '<div class="belastung ' + belastungKlasse(p) + '"><i style="width:' + Math.min(100, p) + '%"></i></div><small>' + (r ? p + ' %' : 'keine Richtzeit') + '</small>';
   }
   const STATUS_TAG = function (s) { return '<span class="tag ' + String(s || '').replace(/\s/g, '') + '">' + h(s) + '</span>'; };
 
@@ -645,7 +646,7 @@
         return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
       }).join('') + '</tbody>' + (function () {
         const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
-        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
+        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(Math.round(I / RZ * 100)) + '"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
       })() + '</table>';
   }
 
@@ -656,11 +657,11 @@
   function pruefungTitel(p) { return p.art + ' ' + p.jahr + ' Q' + p.quartal; }
   function quartalNr(d) { const x = parseIso(d); return x.getFullYear() * 10 + Math.floor(x.getMonth() / 3) + 1; }
   function pruefungenVon(kid) { return alle('pruefungen').filter(function (p) { return p.kundeId === kid; }).sort(function (a, b) { return (b.jahr * 10 + b.quartal) - (a.jahr * 10 + a.quartal); }); }
-  // laufende Prüfung: offene Prüfung im aktuellen Quartal, sonst die neueste offene (nicht in der Zukunft), sonst die des aktuellen Quartals
+  // laufende Prüfung: offene Prüfung im aktuellen Quartal, sonst die neueste offene (nicht in der Zukunft); abgeschlossene nie (1.2.1)
   function laufendePruefung(kid) {
     const pr = pruefungenVon(kid), q = quartalNr(heute());
     const nr = function (p) { return p.jahr * 10 + p.quartal; };
-    return pr.find(function (p) { return nr(p) === q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) <= q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) === q; }) || null;
+    return pr.find(function (p) { return nr(p) === q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) <= q && p.status !== 'abgeschlossen'; }) || null;
   }
   function auftraegeDerPruefung(p) {
     const zs = zentralenVon(p.kundeId);
@@ -671,10 +672,26 @@
       zusatz: au.filter(function (a) { return !istHauptauftrag(a); }).sort(function (x, y) { return (x.beginn || '').localeCompare(y.beginn || '') || String(x.auftragsnummer || '').localeCompare(String(y.auftragsnummer || '')); })
     };
   }
+  // Auswahl „Gehört zu Prüfung“ (1.2.1): offene + laufendes/letztes Jahr, neueste oben; Rest hinter „Ältere Prüfungen …“
+  function pruefungOpt(p) { return { v: p.id, t: pruefungTitel(p) + (p.status === 'abgeschlossen' ? ' (abgeschlossen)' : '') }; }
+  function pruefungAuswahl(kid, wert, bind, attr) {
+    const pr = pruefungenVon(kid), j = aktJahr();
+    const kurz = pr.filter(function (p) { return p.status !== 'abgeschlossen' || p.jahr >= j - 1 || p.id === wert; });
+    const opts = kurz.map(pruefungOpt); const rest = pr.length - kurz.length;
+    if (rest) opts.push({ v: '__mehr', t: 'Ältere Prüfungen … (' + rest + ')' });
+    return sel(bind, wert, opts, '– keine (Extra-Auftrag) –', 'data-prsel="' + kid + '" data-wert="' + h(wert || '') + '" ' + (attr || ''));
+  }
+  document.addEventListener('change', function (e) {
+    const el = e.target; if (!el.matches || !el.matches('select[data-prsel]')) return;
+    if (el.value !== '__mehr') { el.dataset.wert = el.value; return; }
+    e.stopImmediatePropagation();
+    el.innerHTML = '<option value="">– keine (Extra-Auftrag) –</option>' + pruefungenVon(el.dataset.prsel).map(function (p) { const o = pruefungOpt(p); return '<option value="' + h(o.v) + '">' + h(o.t) + '</option>'; }).join('');
+    el.value = el.dataset.wert || ''; el.focus();
+  }, true);
   function summenHtml(list) {
     const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
     return '<span class="ausumme">Richtzeit <b>' + zahl(RZ) + '</b> · Ist <b>' + zahl(I) + '</b> · Rest <b class="' + (RZ - I < 0 ? 'rot' : '') + '">' + zahl(RZ - I) + '</b> Std.' +
-      (RZ ? ' <span class="balken mini"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></span> ' + Math.round(I / RZ * 100) + ' %' : '') + '</span>';
+      (RZ ? ' <span class="balken mini ' + belastungKlasse(Math.round(I / RZ * 100)) + '"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></span> ' + Math.round(I / RZ * 100) + ' %' : '') + '</span>';
   }
   // Altaufträge ohne Prüfung: Vorschlag je Prüfung, in deren Quartal die meisten Stunden des Auftrags liegen
   function zuordnungsVorschlaege(kid) {
@@ -705,7 +722,7 @@
     pruefungenVon(kid).forEach(function (p) {
       const g = auftraegeDerPruefung(p); const list = g.haupt.concat(g.zusatz);
       if (!list.length && p !== lauf) return;
-      html += auftragsBlock(kid + ':' + p.id, pruefungTitel(p), STATUS_TAG(p.status) + ' <a class="klein" href="#/pruefung/' + p.id + '">zur Prüfung</a>', list, p === lauf, '');
+      html += auftragsBlock(kid + ':' + p.id, pruefungTitel(p), STATUS_TAG(p.status) + ' <a class="klein" href="#/pruefung/' + p.id + '">zur Prüfung</a>', list, p.status !== 'abgeschlossen', '');
     });
     const ohne = auftraegeSortieren(au.filter(function (a) { return !pruefungVon(a); }));
     if (ohne.length) {
@@ -817,7 +834,9 @@
           '<td class="r"><button class="btn primaer" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste bearbeiten</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>') +
       '<h3>Weitere Aufträge <small>(Reparatur, Erweiterung, Sonstiges)</small></h3>' +
-      (ag.zusatz.length ? auftragsTabelle(ag.zusatz, true) : '<p class="leer">Keine weiteren Aufträge zu dieser ' + h(p.art) + '.</p>') +
+      (ag.zusatz.length ? '<table class="liste"><thead><tr><th>Auftrag</th><th>Zentrale</th><th>Art</th><th>Status</th></tr></thead><tbody>' + ag.zusatz.map(function (a) {
+        return '<tr><td><a href="#/auftrag/' + a.id + '"><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b></a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '<br><small>' + zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.</small></td><td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="leer">Keine weiteren Aufträge zu dieser ' + h(p.art) + '.</p>') +
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
       '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
       pruefungPlanung(p, team) +
@@ -896,7 +915,7 @@
       '<div class="karte"><div class="raster">' +
       feld('Auftragsnummer', inp(B + 'auftragsnummer', a.auftragsnummer, 'text', 'placeholder="z. B. 991234567"')) + feld('Beschreibung (was steckt hinter der Nummer?)', '<textarea rows="2" data-b="' + B + 'beschreibung" placeholder="z. B. Wartung BMA Halle 3, Austausch Melder Gruppe 12 …">' + h(a.beschreibung || '') + '</textarea>', 'breit') + feld('Art', sel(B + 'art', a.art, AUFTRAGSARTEN)) +
       feld('Zentrale', sel(B + 'zentraleId', a.zentraleId, zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –')) +
-      feld('Gehört zu Prüfung', sel(B + 'pruefungId', a.pruefungId, pr.map(function (p) { return { v: p.id, t: p.art + ' Q' + p.quartal + '/' + p.jahr }; }), '– keine (Extra-Auftrag) –')) +
+      feld('Gehört zu Prüfung', pruefungAuswahl(a.kundeId, a.pruefungId, B + 'pruefungId')) +
       feld('Richtzeit (Std.)', inp(B + 'richtzeit', a.richtzeit, 'number', 'step="0.5" min="0"')) + feld('Status', sel(B + 'status', a.status, STATUS)) +
       feld('Beginn', inp(B + 'beginn', a.beginn, 'date')) + feld('Ende', inp(B + 'ende', a.ende, 'date')) + feld('Notiz', inp(B + 'notiz', a.notiz), 'breit') +
       '</div></div>' +
@@ -1669,13 +1688,13 @@
   };
   AKT.auftragNeu = function (b) {
     const kid = b.dataset.kunde; const zs = zentralenVon(kid);
-    const pr = pruefungenVon(kid); const lauf = b.dataset.pruefung || (laufendePruefung(kid) || {}).id || '';
+    const lauf = b.dataset.pruefung || (laufendePruefung(kid) || {}).id || '';
     dialog('<h3>Neuer ' + h(b.dataset.art) + 'auftrag</h3>' + feld('Auftragsnummer', '<input id="dANr" placeholder="z. B. 991234567">') + feld('Beschreibung', '<textarea id="dABe" rows="2" placeholder="Was steckt hinter der Nummer?"></textarea>') +
       feld('Zentrale', sel('', (zs.length === 1 && b.dataset.art !== 'Sonstiges') ? zs[0].id : '', zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –', 'id="dAZ"')) +
-      feld('Gehört zu Prüfung', sel('', lauf, pr.map(function (p) { return { v: p.id, t: pruefungTitel(p) + (p.status === 'abgeschlossen' ? ' (abgeschlossen)' : '') }; }), '– keine (Extra-Auftrag) –', 'id="dAP"')) +
+      feld('Gehört zu Prüfung', pruefungAuswahl(kid, lauf, '', 'id="dAP"')) +
       feld('Richtzeit (Std.)', '<input id="dARz" type="number" step="0.5" min="0">') +
       '<div class="leiste"><button class="btn primaer" value="ok">Anlegen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
-      const a = neuerAuftrag(kid, b.dataset.art, { zentraleId: $('#dAZ').value, pruefungId: $('#dAP').value, auftragsnummer: $('#dANr').value.trim(), beschreibung: $('#dABe').value.trim(), richtzeit: $('#dARz').value });
+      const a = neuerAuftrag(kid, b.dataset.art, { zentraleId: $('#dAZ').value, pruefungId: $('#dAP').value === '__mehr' ? '' : $('#dAP').value, auftragsnummer: $('#dANr').value.trim(), beschreibung: $('#dABe').value.trim(), richtzeit: $('#dARz').value });
       location.hash = '#/auftrag/' + a.id;
     });
   };

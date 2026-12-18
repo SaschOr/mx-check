@@ -2,6 +2,26 @@ MX Check – Changelog
 ====================
 (bis Version 2.7.0 hieß das Programm "MX FLOW")
 
+Version 1.2.1 – 18.12.2026
+--------------------------
+Geändert:
+- Kundenblatt: Abgeschlossene Prüfungen sind bei den Aufträgen immer
+  zugeklappt, offene Prüfungen aufgeklappt. Von Hand auf- und zuklappen
+  geht weiterhin.
+- Neuer Auftrag vom Kundenblatt: "Gehört zu Prüfung" ist nur noch mit
+  einer offenen Prüfung vorbelegt, sonst mit "keine (Extra-Auftrag)".
+  Aus einer Prüfung heraus ist immer diese Prüfung vorbelegt.
+- Auswahl "Gehört zu Prüfung" (neuer Auftrag und Auftragsseite): zeigt
+  offene Prüfungen sowie die des laufenden und letzten Jahres, neueste
+  oben. Ältere Prüfungen erscheinen über den Eintrag "Ältere Prüfungen …".
+- Prüfung, "Weitere Aufträge": schlichte Liste wie die Zentralen darüber
+  (Auftragsnummer, Beschreibung, Stunden, Zentrale, Art, Status). Richtzeit,
+  Ist, Rest und Balken stehen nur noch in "Gesamt dieser Prüfung".
+Behoben:
+- Belastungsbalken hatten bei gleicher Auslastung verschiedene Farben
+  (einmal gelb, einmal grün). Jetzt überall gleich: grün bis 85 %, gelb
+  bis 100 %, rot darüber.
+
 Version 1.2.0 – 18.12.2026
 --------------------------
 Neu:
