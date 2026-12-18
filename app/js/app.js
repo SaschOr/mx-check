@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -160,8 +160,8 @@
   // Änderungen der anderen (pro Datensatz der neuere Stand, wie beim Import) und zeichnet die Ansicht neu.
   let zuletztGesehen = '', auffrischen = false;
   function ansichtAuffrischen() {
-    const ae = document.activeElement; const dlg = $('#dialog');
-    if ((ae && ae.closest && ae.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || (dlg && dlg.open)) { auffrischen = true; return; }
+    const ae = document.activeElement; const dlg = $('#dialog'), fbd = $('#fbDialog');
+    if ((ae && ae.closest && ae.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || (dlg && dlg.open) || (fbd && fbd.open)) { auffrischen = true; return; }
     auffrischen = false; neuZeichnen();
   }
   function fremdenStandUebernehmen(txt) {
@@ -179,7 +179,7 @@
   window.addEventListener('focus', fremdenStandPruefen);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fremdenStandPruefen(); });
   document.addEventListener('focusout', function () { if (auffrischen) setTimeout(function () { if (auffrischen) ansichtAuffrischen(); }, 50); });
-  document.addEventListener('close', function (e) { if (auffrischen && e.target && e.target.id === 'dialog') setTimeout(ansichtAuffrischen, 50); }, true);
+  document.addEventListener('close', function (e) { if (auffrischen && e.target && (e.target.id === 'dialog' || e.target.id === 'fbDialog')) setTimeout(ansichtAuffrischen, 50); }, true);
 
   function idb() { return new Promise(function (res, rej) { const r = indexedDB.open('mxflow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
   async function kvSet(k, v) { const db = await idb(); return new Promise(function (res) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); }
@@ -1061,7 +1061,7 @@
     };
   });
   document.addEventListener('change', function (e) {
-    const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('#dialog')) return;
+    const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('dialog')) return;
     const k = el.dataset.einst;
     if (k === 'design') return designSetzen(el.value);
     if (!D) return;
@@ -1300,10 +1300,16 @@
   }
   async function seitenfoto() {
     if (!window.html2canvas) return null;
+    // Offenes Fenster (z. B. „Prüfen nicht möglich“) mit aufs Bild: html2canvas kennt die oberste Ebene von <dialog> nicht,
+    // darum wird es in der Kopie an seiner sichtbaren Stelle normal platziert (1.1.1).
+    const dl = $('#dialog'); const dr = dl && dl.open ? dl.getBoundingClientRect() : null;
     try {
       const c = await window.html2canvas(document.body, { x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, windowWidth: document.documentElement.clientWidth, scale: Math.min(window.devicePixelRatio || 1, 1.5), logging: false, backgroundColor: getComputedStyle(document.body).backgroundColor || '#ffffff',
-        ignoreElements: function (el) { return el.id === 'dialog' || (el.classList && el.classList.contains('toast')); },
-        onclone: function (doc) { // html2canvas kennt <details> nicht: eingeklappte Inhalte ausblenden
+        ignoreElements: function (el) { return el.id === 'fbDialog' || (el.classList && el.classList.contains('dlgfb')) || (el.classList && el.classList.contains('toast')); },
+        onclone: function (doc) {
+          const kd = doc.getElementById('dialog');
+          if (kd && dr) { kd.style.cssText += ';position:absolute;margin:0;inset:auto;left:' + (dr.left + window.scrollX) + 'px;top:' + (dr.top + window.scrollY) + 'px;width:' + dr.width + 'px;height:' + dr.height + 'px;max-height:none;box-shadow:0 0 0 4000px rgba(0,0,0,.35);z-index:9999'; }
+          // html2canvas kennt <details> nicht: eingeklappte Inhalte ausblenden
           doc.querySelectorAll('details').forEach(function (d) { const offen = d.hasAttribute('open'); Array.from(d.children).forEach(function (c) { if (c.tagName === 'SUMMARY') { c.style.display = 'block'; c.style.listStyle = 'none'; c.textContent = (offen ? '▾ ' : '▸ ') + c.textContent; } else if (!offen) c.style.display = 'none'; }); });
         } });
       return await new Promise(function (res) { c.toBlob(res, 'image/png'); });
@@ -1335,7 +1341,8 @@
   }
   AKT_SPAETER.push(function () {
     AKT.feedback = function () {
-      const titel = ($('#main h2') ? $('#main h2').textContent : '').replace(/\s+/g, ' ').trim();
+      const offen = $('#dialog') && $('#dialog').open ? $('#dialog h3') : null; // 1.1.1: Feedback auch aus einem offenen Fenster
+      const titel = (($('#main h2') ? $('#main h2').textContent : '') + (offen ? ' › Fenster „' + offen.textContent + '“' : '')).replace(/\s+/g, ' ').trim();
       let bild = null, bildUrl = null, bildArt = 'seite'; const fotoProm = seitenfoto();
       function bildZeigen() {
         const box = $('#fbBildBox'); if (!box) return;
@@ -1369,8 +1376,8 @@
         '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
         '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
         '<div class="leiste"><button class="btn primaer" value="eml" title="Speichert das Feedback und erstellt einen fertigen Outlook-Entwurf an ' + FB_MAIL + ' – Bildschirmfoto als Anhang">Speichern &amp; Outlook-Mail erstellen</button><button class="btn" value="mail" title="Öffnet das Standard-Mailprogramm. Das Bild liegt in der Zwischenablage und muss mit Strg+V eingefügt werden.">Per E-Mail-Link</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' +
-        '<p class="hinweis klein">Outlook-Mail: Die Datei (.eml) erscheint im Download-Bereich des Browsers – anklicken, Outlook öffnet die fertige Mail mit Bild im Anhang. E-Mail-Link: Bild ist in der Zwischenablage, in der Mail mit <b>Strg + V</b> einfügen.</p>', onOk);
-      const dlg = $('#dialog');
+        '<p class="hinweis klein">Outlook-Mail: Die Datei (.eml) erscheint im Download-Bereich des Browsers – anklicken, Outlook öffnet die fertige Mail mit Bild im Anhang. E-Mail-Link: Bild ist in der Zwischenablage, in der Mail mit <b>Strg + V</b> einfügen.</p>', onOk, fbDialogEl());
+      const dlg = fbDialogEl();
       const kb = $('#fbAdrKopieren'); if (kb) kb.onclick = function () {
         const ok = function () { toast('Adresse kopiert: ' + FB_MAIL, 'ok'); };
         const alt = function () { const r = document.createRange(); r.selectNodeContents($('#fbAdr')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (e) { toast('Adresse markiert – mit Strg+C kopieren'); } };
@@ -1448,8 +1455,13 @@
   function tpVergeben(tp, ausser) { tp = tpNorm(tp); return tp && alle('anlagen').find(function (z) { return z.id !== ausser && tpNorm(z.tp) === tp; }); }
 
   // ---------- Dialoge ----------
-  function dialog(html, onOk) {
-    const dlg = $('#dialog'); dlg.innerHTML = '<form method="dialog">' + html + '</form>';
+  // Feedback-Fenster liegt in einem eigenen <dialog>, damit es auch über einem offenen Fenster aufgeht (1.1.1).
+  // Die Start-HTML bleibt bei Updates unverändert, deshalb wird das Element hier bei Bedarf angelegt.
+  function fbDialogEl() { let d = $('#fbDialog'); if (!d) { d = document.createElement('dialog'); d.id = 'fbDialog'; document.body.appendChild(d); } return d; }
+  // Solange ein Fenster offen ist, ist der Feedback-Knopf im Kopf gesperrt – darum ein eigener Knopf im Fenster.
+  const DLG_FB = '<button type="button" class="btn klein fb dlgfb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen (mit Bild dieses Fensters)">Feedback</button>';
+  function dialog(html, onOk, el) {
+    const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + (el ? '' : DLG_FB) + html + '</form>';
     dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && ((w === 'mail' && onOk.mitMail) || (onOk.werte && onOk.werte.indexOf(w) >= 0)))) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
     dlg.returnValue = ''; dlg.showModal();
     const f = dlg.querySelector('input:not([type=hidden])'); if (f) f.focus();
@@ -1618,7 +1630,7 @@
   AKT.nichtMoeglich = function (b) {
     const z = finde('anlagen', b.dataset.id); const pj = pruefjahr(z, b.dataset.j); const rid = b.dataset.r, q = b.dataset.q;
     const r = z.melder.find(function (x) { return x.id === rid; }) || {};
-    const vorschl = ['nicht zugänglich', 'Raum verschlossen', 'Hubsteiger / Leiter nötig', 'Bereich in Betrieb', 'Melder demontiert'];
+    const vorschl = ['nicht zugänglich', 'Raum verschlossen', 'Hubsteiger / Leiter nötig', 'Bereich in Betrieb', 'Melder demontiert', 'auf Betreiberwunsch nicht möglich'];
     dialog('<h3>Prüfen nicht möglich</h3><p class="hinweis">Gruppe ' + h(r.gruppe || r.stgrp || '') + ' / Melder ' + h(r.melder || '') + ' · ' + h(r.ort || '') + ' · ' + q + '. Quartal</p>' +
       feld('Begründung (optional)', '<input id="nmGrund" placeholder="z. B. nicht zugänglich">') +
       '<div class="leiste">' + vorschl.map(function (v) { return '<button type="button" class="btn klein dezent" onclick="document.getElementById(\'nmGrund\').value=this.textContent">' + h(v) + '</button>'; }).join('') + '</div>' +
@@ -1727,7 +1739,7 @@
     const p = idx >= 0 ? eintraege[idx] : null;
     const auf = alle('auftraege').filter(function (a) { return a.status !== 'abgeschlossen'; });
     const dlg = $('#dialog'); dlg.returnValue = '';
-    dlg.innerHTML = '<form method="dialog"><h3>' + h(maName(maId)) + ' – ' + WT[parseIso(datum).getDay()] + ', ' + de(datum) + '</h3>' +
+    dlg.innerHTML = '<form method="dialog">' + DLG_FB + '<h3>' + h(maName(maId)) + ' – ' + WT[parseIso(datum).getDay()] + ', ' + de(datum) + '</h3>' +
       feld('Art', '<select id="pKat">' + Object.keys(KATEGORIEN).map(function (k) { return '<option value="' + k + '"' + ((p ? p.kat : 'auftrag') === k ? ' selected' : '') + '>' + KATEGORIEN[k] + '</option>'; }).join('') + '</select>') +
       feld('Auftrag', '<select id="pAuf"><option value="">– keiner –</option>' + auf.map(function (a) { return '<option value="' + a.id + '"' + (p && p.auftragId === a.id ? ' selected' : '') + '>' + h(kundeName(a.kundeId) + ' ' + (a.auftragsnummer || '') + ' (' + a.art + ')' + (a.beschreibung ? ' – ' + a.beschreibung : '')) + '</option>'; }).join('') + '</select>') +
       feld('Text', '<input id="pText" value="' + h(p ? p.text : '') + '" placeholder="z. B. TÜV beim Kunden, Urlaub …">') +
@@ -1764,7 +1776,7 @@
   function setzePfad(obj, pfad, wert) { const p = pfad.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = wert; }
   document.addEventListener('change', async function (e) {
     const el = e.target; if (!D) return;
-    if (el.closest('#dialog')) return;
+    if (el.closest('dialog')) return;
     const val = el.type === 'checkbox' ? el.checked : el.value;
     try {
       if (el.dataset.kontakt) { const t = el.dataset.kontakt.split(':'); const k = finde('kunden', t[0]); const c = k.kontakte[+t[1]]; if (c) { c[t[2]] = val; touch(k); } return; }

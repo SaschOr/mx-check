@@ -284,6 +284,8 @@ nav a{white-space:nowrap}
 .designopt.aktiv{border-color:var(--rot);box-shadow:0 0 0 1px var(--rot)}
 .hinweis.klein{font-size:11.5px;margin:6px 0 0}
 details.weitere>summary{cursor:pointer;color:#666;margin:6px 0}
+/* Feedback-Knopf in Fenstern (1.1.1) */
+.btn.fb.dlgfb{float:right;margin:-8px -8px 6px 12px;background:#fff;color:var(--rot);border-color:var(--rot);font-weight:600}
 
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
@@ -431,4 +433,5 @@ html.dunkel #exportBand.stufe2{background:#4d441e}
 html.dunkel #exportBand.stufe3{background:#3b1818;color:#e38585}
 html.dunkel .designopt{background:#1c1c1c}
 html.dunkel details.weitere>summary{color:#c7c7c7}
+html.dunkel .btn.fb.dlgfb{background:#1c1c1c}
 }

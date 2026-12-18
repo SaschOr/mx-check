@@ -4,6 +4,16 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.1.1 – 18.12.2026
+
+**Neu:**
+
+- "Prüfen nicht möglich": zusätzliche Schnellauswahl "auf Betreiberwunsch nicht möglich".
+
+**Behoben:**
+
+- Feedback ging nicht, solange ein Fenster offen war (z. B. "Prüfen nicht möglich"). Jetzt hat jedes Fenster oben rechts einen eigenen Feedback-Knopf. Das Feedback-Fenster öffnet sich darüber, das Fenster darunter bleibt offen und ist auf dem Bildschirmfoto mit drauf.
+
 ## Version 1.1.0 – 17.12.2026
 
 **Neu:**
