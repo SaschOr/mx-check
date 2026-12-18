@@ -1,6 +1,19 @@
 MX Check – Changelog
 ====================
 
+Version 1.2.3 – 18.12.2026
+--------------------------
+Behoben:
+- Auftrag, "Übersicht der erfassten Zeiten": Die Überschriften (Gesamt,
+  Tage) standen links, die Zahlen rechts. Dadurch wirkten die Zahlen um
+  eine Spalte verschoben, und der letzte Tag schien keine Überschrift zu
+  haben. Überschriften über Zahlenspalten stehen jetzt überall rechtsbündig
+  über den Zahlen (auch Richtzeit, Ist, Rest in den Auftragslisten).
+Geändert:
+- Übersicht der erfassten Zeiten mit vielen Tagen: Die Tabelle lässt sich
+  waagerecht scrollen, die Namen der Mitarbeiter bleiben dabei links
+  stehen.
+
 Version 1.2.2 – 18.12.2026
 --------------------------
 Geändert:

@@ -298,7 +298,12 @@ details.augruppe table.liste{margin-top:8px}
 .balken.ueber i{background:var(--rot)}
 table.liste.prtab{table-layout:fixed}
 table.liste.prtab td{overflow-wrap:anywhere}
-table.liste.prtab th.r{text-align:right}
+/* 1.2.3: Überschriften über Zahlenspalten rechtsbündig wie die Zahlen */
+.liste th.r{text-align:right}
+/* Zeitenübersicht: erste Spalten bleiben beim waagerechten Scrollen stehen */
+.stundengitter td:first-child{position:sticky;left:0;z-index:1;background:#fff}
+.stundengitter th:first-child{left:0;z-index:3}
+.tabwrap table.stundengitter{overflow:visible}
 
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
@@ -450,4 +455,5 @@ html.dunkel .btn.fb.dlgfb{background:#1c1c1c}
 html.dunkel .ausumme{color:#dadada}
 html.dunkel .zuordnen{background:#132133;border:1px solid #365b8a}
 html.dunkel .prsumme{background:#232325}
+html.dunkel .stundengitter td:first-child{background:#1c1c1c}
 }
