@@ -4,3 +4,7 @@
 # Push auf main ein normales Release, das die Update-Prüfung findet.
 # Steht die Nummer schon beim ersten Push der Version hier: direkt freigegeben.
 # Bis einschließlich 1.2.0 waren alle Versionen schon normale Releases.
+1.2.1
+1.2.2
+1.2.3
+1.2.4
