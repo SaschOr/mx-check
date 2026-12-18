@@ -1,6 +1,5 @@
 MX Check – Anleitung (Version 1.0.0, Stand 16.12.2026)
 =======================================================
-(bis Version 2.7.0 hieß das Programm "MX FLOW")
 
 Start
 -----
@@ -14,8 +13,6 @@ Gibt es im Ordner noch keine Daten, fragt MX Check, ob vorhandene Daten (z. B. a
 Version) übernommen werden sollen. Das Original bleibt dabei unverändert.
 Danach reicht beim Start ein Klick auf "Starten".
 Ältere Datendateien bleiben immer lesbar; vor jeder Umstellung wird automatisch eine Sicherung angelegt.
-Umstieg von MX FLOW: Eine alte Datendatei "mxflow-daten.json" im Ordner "daten" wird beim ersten
-Start automatisch als "mxcheck-daten.json" übernommen (Original in "daten\sicherungen").
 Wurde der Programmordner umbenannt oder verschoben, beim Start einfach neu wählen.
 
 Ablauf

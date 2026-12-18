@@ -2,8 +2,6 @@
 
 Wartungsprogramm für Brandmeldeanlagen: Kunden und Zentralen verwalten, Inspektionen und Wartungen pro Quartal, Melderprüflisten ausfüllen und als Excel/PDF exportieren, Stunden pro Auftrag erfassen.
 
-Bis Version 2.7.0 hieß das Programm „MX FLOW“. MX Check beginnt mit Version 1.0.0 und liest alle alten MX-FLOW-Daten weiter.
-
 Aktuelle Version: siehe [Releases](https://github.com/SaschOr/mx-check/releases) und [CHANGELOG.md](CHANGELOG.md)
 
 ## Starten

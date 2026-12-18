@@ -1,4 +1,4 @@
-/* MX Check – Hauptprogramm (bis 2.7.0: MX FLOW) */
+/* MX Check – Hauptprogramm */
 (function () {
   'use strict';
 
@@ -81,7 +81,7 @@
   const AUFTRAGSARTEN = ['Wartung', 'Inspektion', 'Reparatur', 'Erweiterung', 'Sonstiges'];
   const STATUS = ['geplant', 'in Arbeit', 'abgeschlossen'];
   const KATEGORIEN = { auftrag: 'Auftrag', tuev: 'TÜV', urlaub: 'Urlaub', krank: 'Krank', schulung: 'Schulung', buero: 'Büro', sonst: 'Sonstiges' };
-  // Einstellungen aus Startdatei / mitarbeiter.js: neue Namen MXCHECK_*, alte Namen MXFLOW_* (bis 2.7.0) gelten weiter
+  // Einstellungen aus Startdatei / mitarbeiter.js: neue Namen MXCHECK_*, alte Namen aus früheren Versionen gelten weiter
   function CFG(n) { const a = window['MXCHECK_' + n]; return a !== undefined ? a : window['MXFLOW_' + n]; }
   const START_MA = Array.isArray(CFG('MITARBEITER')) ? CFG('MITARBEITER').map(function (n) { return String(n).trim(); }).filter(Boolean) : []; // Vorbelegung neuer Datendateien aus mitarbeiter.js im Programmordner (fehlt sie: leer)
   const PROFIL = CFG('PROFIL') ? '|' + CFG('PROFIL') : '';
@@ -89,11 +89,11 @@
   const LS_KEY = 'mxflow-daten-sicherung' + PROFIL;
   const HANDLE_KEY = 'handle' + PROFIL;
   const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
-  const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
+  const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei älterer Versionen
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
   const VERSION = '1.2.1';
-  const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
+  const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
 
@@ -290,7 +290,7 @@
     for (const n of STARTDATEIEN) { try { await dir.getFileHandle(n); return true; } catch (e) { /* weiter */ } }
     return false;
   }
-  // Datendatei im Ordner "daten" suchen. Liegt dort nur die Datei aus MX FLOW (mxflow-daten.json),
+  // Datendatei im Ordner "daten" suchen. Liegt dort nur die Datei einer älteren Version,
   // wird sie einmalig unter dem neuen Namen gespeichert; das Original kommt nach "daten/sicherungen".
   async function datendateiImOrdner(dd) {
     try { return await dd.getFileHandle(DATEINAME); } catch (e) { /* nicht da */ }
@@ -301,7 +301,7 @@
       if ((await (await neu.getFile()).text()) !== txt) throw new Error('Umstellung der Datendatei „' + alt + '“ fehlgeschlagen. Die alte Datei ist unverändert.');
       try { const sd = await dd.getDirectoryHandle('sicherungen', { create: true }); await dateiSchreiben(sd, alt.replace(/\.json$/i, '') + '_vor-MX-Check_' + zeitstempel() + '.json', txt); await dd.removeEntry(alt); }
       catch (e) { console.warn('Alte Datendatei bleibt liegen', e); }
-      toast('Datendatei aus MX FLOW übernommen: ' + alt + ' → ' + DATEINAME + ' (Original in daten/sicherungen)', 'ok');
+      toast('Ältere Datendatei übernommen: ' + alt + ' → ' + DATEINAME + ' (Original in daten/sicherungen)', 'ok');
       return neu;
     }
     return null;
@@ -317,7 +317,7 @@
     // Noch keine Datendatei im Ordner: vorhandene Daten anbieten
     const optionen = [];
     if (quelle && quelle.text) optionen.push({ t: quelle.titel, text: quelle.text });
-    // alle bekannten Datendateien und Ordner auf diesem PC (auch aus anderen Programmordnern/Versionen, auch MX FLOW)
+    // alle bekannten Datendateien und Ordner auf diesem PC (auch aus anderen Programmordnern/Versionen)
     const keys = await kvKeys().catch(function () { return []; });
     const gesehen = [];
     const schonDa = async function (hd) { for (let i = 0; i < gesehen.length; i++) { if (await gesehen[i].isSameEntry(hd).catch(function () { return false; })) return true; } gesehen.push(hd); return false; };
@@ -1160,13 +1160,15 @@
 
   // ---------- Versionen: Was ist neu, Versionsverlauf, Update ----------
   const CHANGELOG = Array.isArray(CFG('CHANGELOG')) ? CFG('CHANGELOG') : [];
+  // Reihenfolge für den Versionsvergleich: angezeigter Verlauf + frühere Nummern (vor 1.0.0, nicht angezeigt)
+  const VERGLEICH = CHANGELOG.concat(Array.isArray(window.MXCHECK_FRUEHER) ? window.MXCHECK_FRUEHER : []);
   const GEPLANT = Array.isArray(CFG('GEPLANT')) ? CFG('GEPLANT') : [];
   const NEU_KEY = 'mxflow-zuletzt-gesehen' + PROFIL;
   function versionNr(v) { return String(v || '').replace(/^\D+/, '').trim(); }
   // neuer = weiter oben im Changelog (funktioniert auch, wenn die Nummer später neu beginnt); sonst Zahlenvergleich
   function versionVergleich(a, b) {
     a = versionNr(a); b = versionNr(b); if (a === b) return 0;
-    const ia = CHANGELOG.findIndex(function (c) { return c.version === a; }), ib = CHANGELOG.findIndex(function (c) { return c.version === b; });
+    const ia = VERGLEICH.findIndex(function (c) { return c.version === a; }), ib = VERGLEICH.findIndex(function (c) { return c.version === b; });
     if (ia >= 0 && ib >= 0) return ia < ib ? 1 : -1;
     const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
     for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1; }
@@ -1274,7 +1276,7 @@
     const neuCl = zip.file(praefix + 'app/js/changelog.js') ? await zip.file(praefix + 'app/js/changelog.js').async('string') : '';
     const neuListe = (neuCl.match(/"version": "[^"]+"/g) || []).map(function (x) { return x.slice(12, -1); });
     function istAelter(v) { const a = neuListe.indexOf(versionNr(v)), b = neuListe.indexOf(VERSION); if (a >= 0 && b >= 0) return a > b; return versionVergleich(v, VERSION) < 0; }
-    if (!zip.file(praefix + 'app/start.js')) return toast('Dieses Paket ist zu alt für das Update-Verfahren (ab Version 2.7.0).', 'fehler');
+    if (!zip.file(praefix + 'app/start.js')) return toast('Dieses Paket ist zu alt für das Update-Verfahren.', 'fehler');
     // Läuft dieses Programm wirklich aus dem gewählten Ordner?
     let ordnerV = null; try { const t = await (await (await (await (await ordnerHandle.getDirectoryHandle('app')).getDirectoryHandle('js')).getFileHandle('app.js')).getFile()).text(); const mm = t.match(/const VERSION = '([^']+)'/); ordnerV = mm && mm[1]; } catch (e) { ordnerV = null; }
     let frage = 'Update von Version ' + VERSION + ' auf Version ' + neuV + ' einspielen?\n\nErsetzt werden die Programmdateien (Ordner „app“, Anleitung, Changelog) im Ordner „' + ordnerHandle.name + '“. Daten, Feedback, mitarbeiter.js und die Startdatei bleiben unverändert.';

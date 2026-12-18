@@ -1,6 +1,5 @@
 MX Check – Changelog
 ====================
-(bis Version 2.7.0 hieß das Programm "MX FLOW")
 
 Version 1.2.1 – 18.12.2026
 --------------------------
@@ -17,6 +16,8 @@ Geändert:
 - Prüfung, "Weitere Aufträge": schlichte Liste wie die Zentralen darüber
   (Auftragsnummer, Beschreibung, Stunden, Zentrale, Art, Status). Richtzeit,
   Ist, Rest und Balken stehen nur noch in "Gesamt dieser Prüfung".
+- Versionsverlauf, Anleitung und GitHub-Seite zeigen nur noch MX Check
+  ab Version 1.0.0.
 Behoben:
 - Belastungsbalken hatten bei gleicher Auslastung verschiedene Farben
   (einmal gelb, einmal grün). Jetzt überall gleich: grün bis 85 %, gelb
@@ -176,12 +177,9 @@ Hinweis:
 - Kleines Test-Update: Damit wird geprüft, ob der Update-Hinweis
   "MX Check X ist da" beim Start richtig erscheint.
 
-Version 1.0.0 – 16.12.2026 – MX Check
--------------------------------------
-Neuer Name:
-- MX FLOW heißt jetzt "MX Check" und beginnt mit Version 1.0.0. Die
-  bisherigen Versionen (bis 2.7.0) stehen weiter unten im Verlauf.
-  Version 1.0.0 gilt als neuer als 2.7.0.
+Version 1.0.0 – 16.12.2026
+--------------------------
+Erste Version von MX Check:
 - Startdatei "MX Check starten.html", Datendatei "mxcheck-daten.json",
   Feedback-Dateien "MX-Check-Feedback_<Name>_v<Version>.txt".
 Neu:
@@ -194,181 +192,8 @@ Geändert:
   "[MX Check <Version>] <Art> – <Name>".
 - Melderprüfliste (Excel und PDF) ohne Firmenlogo.
 Kompatibilität:
-- Alte MX-FLOW-Daten werden automatisch übernommen: Liegt im Ordner "daten"
-  noch "mxflow-daten.json", speichert MX Check sie beim ersten Start als
-  "mxcheck-daten.json". Das Original kommt nach "daten/sicherungen".
-- Ordner mit der alten Startdatei "MX FLOW starten.html" funktionieren
-  weiter (auch nach einem Update per Zip).
+- Datendateien aus älteren Versionen werden beim ersten Start automatisch
+  als "mxcheck-daten.json" übernommen. Das Original kommt nach
+  "daten/sicherungen".
 - Wurde der Programmordner umbenannt oder verschoben, bittet MX Check beim
   Start einmal darum, ihn neu zu wählen.
-
-Version 2.7.0 – 16.12.2026
---------------------------
-Neu:
-- "Was ist neu": Nach einem Update zeigt MX FLOW beim ersten Start einmal,
-  was sich geändert hat.
-- Unter "Daten": Versionsverlauf mit allen Änderungen und den nächsten
-  geplanten Punkten.
-- Update einspielen: Unter "Daten" die Zip-Datei einer neuen Version wählen.
-  Ersetzt werden nur die Programmdateien; Daten, Feedback, mitarbeiter.js und
-  die Startdatei bleiben. Das bisherige Programm wird vorher als Sicherung in
-  "daten/sicherungen" abgelegt.
-Geändert:
-- Prüfliste: Nur das Quartal der Prüfung (z. B. 4Q) lässt sich abhaken und
-  ausfüllen. Die anderen Quartale sind nur zum Ansehen.
-- Inspektion/Wartung: Haupt- bzw. Unterzentrale steht fett neben dem Namen
-  der Zentrale (z. B. "HZ 97 · Hauptzentrale").
-- Mitarbeiter alphabetisch sortiert; "Im Betrieb" heißt jetzt "Aktiv".
-Behoben:
-- Bildschirmfoto im Feedback zeigte eingeklappte Bereiche (z. B. "Kundendaten
-  anzeigen / bearbeiten") aufgeklappt und über der Tabelle.
-Kompatibilität:
-- Bestehende Datendateien bleiben unverändert nutzbar.
-
-Version 2.6.0 – 15.12.2026
---------------------------
-Neu:
-- Feedback per E-Mail: Knopf "Speichern & per E-Mail senden" öffnet eine
-  fertige E-Mail an mxflow.feedback@gmail.com im Mailprogramm.
-- Einheitlicher Betreff: "[MX FLOW <Version>] <Art> – <Name>"
-  (Testversion mit "Test" hinter der Versionsnummer).
-- Bildschirmfoto im Feedback: Bild der aktuellen Seite wird automatisch
-  angehängt (abwählbar). Eigenes Bild per Strg+V einfügen (z. B. nach
-  Windows+Umschalt+S) oder als Datei wählen. Das Bild wird als PNG im Ordner
-  "feedback" gespeichert und beim E-Mail-Versand in die Zwischenablage
-  gelegt (in der E-Mail mit Strg+V einfügen).
-- Unter "Daten" -> Feedback: Knopf "E-Mail" je Meldung zum erneuten Senden.
-Kompatibilität:
-- Bestehende Datendateien bleiben unverändert nutzbar.
-
-Version 2.5.1 – 15.12.2026
---------------------------
-Geändert:
-- Die vorbelegten Kollegen stehen nicht mehr im Programm, sondern in der
-  Datei "mitarbeiter.js" im Programmordner. Sie lässt sich mit dem Editor
-  ändern und gilt für neu angelegte Datendateien. Fehlt die Datei, startet
-  eine neue Datendatei ohne Mitarbeiter (im Menü "Mitarbeiter" anlegen).
-Kompatibilität:
-- Bestehende Datendateien ändern sich nicht, die Mitarbeiter darin bleiben.
-
-Version 2.5.0 – 15.12.2026
---------------------------
-Neu:
-- Programmordner: beim ersten Start einmal den MX-FLOW-Ordner wählen. Danach
-  speichert MX FLOW automatisch in den Unterordnern "daten" und "feedback",
-  ohne weitere Nachfrage. Beim nächsten Start genügt "Starten".
-- Vorhandene Daten (letzte Datendatei, vorheriger Programmordner oder Stand
-  im Browser) können beim Einrichten übernommen werden; das Original bleibt
-  unverändert.
-- Automatische Sicherungskopie in "daten/sicherungen", sobald eine
-  Datendatei aus einer anderen Programmversion geöffnet wird.
-- Feedback-Datei heißt jetzt MX-FLOW-Feedback_<Name>_v<Version>.txt
-  (eine Datei je Person und Version, Meldungen werden angehängt).
-- Feedback unter "Daten": erledigte Meldungen standardmäßig ausgeblendet,
-  Schalter "Erledigte anzeigen".
-- Jede Version liegt zusätzlich als leeres ZIP-Paket im Ordner "Versionen"
-  (zum Weitergeben an Kollegen).
-Geändert:
-- Startbildschirm vereinfacht; die bisherigen Möglichkeiten (Datendatei
-  direkt öffnen, ohne Datendatei arbeiten) unter "Weitere Möglichkeiten".
-Kompatibilität:
-- Alle bisherigen Datendateien (ab Version 1.0) lassen sich weiter öffnen.
-
-Version 2.4.0 – 15.12.2026
---------------------------
-Umsetzung des Feedbacks aus dem ersten Test (7 Meldungen):
-Neu:
-- Kunde: PLZ und Ort sind getrennte Felder (bestehende Angaben wurden
-  automatisch aufgeteilt).
-- Kunde: beliebig viele Ansprechpartner mit Name, Funktion, Telefon, E-Mail
-  (der bisherige Ansprechpartner wurde übernommen).
-- Prüfliste: "Prüfen nicht möglich" – kleiner Knopf "n.m." neben dem Kästchen
-  im aktuellen Quartal, mit Begründung (Vorschläge wie "nicht zugänglich").
-  Im Excel/PDF steht "n.m.", die Begründung kommt in die Bemerkung.
-  Zählt als erledigt, bei Inspektionen aber nicht als geprüfter Melder der Gruppe.
-- Suche mit mehreren Begriffen: "LB14 & LB16", "LB14, LB16" oder
-  "LB14 oder LB16" zeigt alles zu einem der Begriffe. "LB14" findet auch
-  "LB 14".
-- Spalte "Tausch bis" (Einbau + 10 Jahre) in Zentrale und Prüfliste: rot =
-  Austausch fällig, orange = in den nächsten 12 Monaten fällig. Übersicht
-  über fällige Melder oberhalb der Tabelle.
-- Kundenblatt/Offene Aufträge: Gesamtzeile unter den Aufträgen
-  (Richtzeit, Ist, Rest, Belastung).
-Geändert:
-- Einbaudatum für mehrere Zeilen setzen ist jetzt immer sichtbar (nicht nur
-  beim Filtern); das Einbaudatum kann weiterhin je Zeile eingetragen werden.
-Behoben:
-- Prüfliste sprang beim Abhaken an den Anfang der Liste. Die Position in
-  Tabellen bleibt jetzt erhalten.
-
-Version 2.3.0 – 14.12.2026 – ERSTE TESTVERSION
-----------------------------------------------
-Dieser Stand ist die erste offizielle Testversion. Ab hier wird jede Änderung
-mit neuer Versionsnummer hier eingetragen.
-Neu:
-- Feedback-Knopf oben rechts: Art (Fehler / Verbesserung / Frage), Text,
-  Name für Rückfragen (Pflicht, wird gemerkt). Seite, Datum, Uhrzeit und
-  Versionsnummer werden automatisch gespeichert.
-- Alle Meldungen landen gesammelt in einer Datei "MX-FLOW-Feedback.txt" und in
-  der Datendatei; Übersicht mit "erledigt"-Haken unter "Daten".
-- Versionsnummer sichtbar im Kopf, auf dem Startbildschirm und unter "Daten".
-- Diese Changelog-Datei.
-
-Version 2.2 – 14.12.2026
-------------------------
-Neu:
-- Stundenblatt wie die Excel-Stundenvorlage: pro Mitarbeiter, Zeilen = HZ, UZ1,
-  UZ2 … plus Zusatzaufträge, Spalten = Tage nach Kalenderwoche mit
-  Von / Bis / Pause / Std., Summen je Auftrag und Tag.
-- Schnelle Uhrzeit-Eingabe (7 = 07:00, 730 = 07:30, 16.15 = 16:15), Tab springt
-  weiter, Pause 30 min vorbelegt, Pfeil am Tag übernimmt die Zeiten vom Vortag.
-- Aufträge ohne Wartung (z. B. Reparatur) haben ein eigenes Stundenblatt.
-- Eigenes Feld "Haupt- / Unterzentrale" bei jeder Zentrale (vorher aus dem
-  Technischen Platz abgeleitet).
-- Eigener Testordner MX-FLOW-Test mit eigenen, getrennten Daten.
-Geändert:
-- Zeiten werden nur noch im Stundenblatt erfasst; der Auftrag zeigt Richtzeit,
-  Verbrauch, Rest und eine Übersicht.
-- Mitarbeiter-Seite ohne Spalte "Stunden gesamt".
-- Hinweis "TP = Haupt-/Unterzentrale" entfernt.
-
-Version 2.1 – 14.12.2026
-------------------------
-Neu:
-- Aufträge können auch ohne Zentrale angelegt werden.
-- Feld "Beschreibung" pro Auftrag (sichtbar in allen Auftragslisten).
-- Team pro Wartung/Inspektion: wer dabei ist, wird in der Prüfung gewählt;
-  neue Aufträge übernehmen das Team.
-Geändert:
-- Planung sitzt jetzt in der Wartung (bei Inspektionen eingeklappt), kein
-  eigener Reiter mehr.
-- Mitarbeiter-Seite ist nur noch der Gesamtstamm ("Im Betrieb").
-
-Version 2.0 – 14.12.2026
-------------------------
-Großer Umbau nach Saschas Vorgaben:
-- Hauptmenü: zuerst Kunde wählen oder neu anlegen (Suche auch nach TP).
-- Kundenblatt: Brandmeldezentralen ansehen / bearbeiten / hinzufügen, eindeutig
-  über den Technischen Platz; Aufbau aus dem Projektreport importierbar.
-- Inspektion & Wartung je Quartal (3 Inspektionen + 1 Wartung pro Jahr),
-  vergangene Jahre einsehbar. Inspektion: 1 Melder je Meldegruppe,
-  Wartung: alle Melder.
-- Aufträge mit Auftragsnummer und Richtzeit, dazu Reparatur-, Erweiterungs-
-  und sonstige Aufträge; Anzeige verbraucht / Rest / Belastung.
-- Prüfliste übernimmt Jahr, Quartal, Auftragsnummer und "Geprüft durch" aus dem
-  Auftrag. Export aller Prüflisten (Excel + PDF) und der Stundenberechnung als
-  Ordner oder ZIP.
-- Daten aus Version 1 werden automatisch übernommen.
-Behoben:
-- Führende Nullen im Technischen Platz (z. B. 012345) gingen im Export verloren.
-
-Version 1.0 – 13.12.2026
-------------------------
-Erste Fassung:
-- Läuft offline im Browser (Edge/Chrome), auch vom USB-Stick.
-- Daten in einer Datendatei; Abgleich zwischen PCs per Export/Import.
-- Kunden, Anlagen, Aufträge, Zeiterfassung der Kollegen, Planung.
-- Melderprüfliste aus dem Projektreport (FMZ 5000) erzeugen; Export exakt in
-  die vorgegebene Excel-Vorlage und als PDF.
-- Stundenberechnung als Excel nach Vorlage.
-- 12 Mitarbeiter aus der Stundenvorlage vorbelegt.

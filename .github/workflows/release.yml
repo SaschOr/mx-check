@@ -136,7 +136,7 @@ jobs:
             echo "---"
             echo "**Installation:** \`MX-Check_v$V.zip\` herunterladen, entpacken (z. B. auf den USB-Stick) und \`MX Check starten.html\` in Edge oder Chrome öffnen. Das Zip enthält keine Kunden- oder Feedbackdaten."
             echo
-            echo "**Update:** In MX Check unter *Daten → Versionsverlauf → Update einspielen* das Zip wählen (ab MX FLOW 2.7.0 möglich)."
+            echo "**Update:** In MX Check unter *Einstellungen (Zahnrad) → Update einspielen* das Zip wählen."
           } > notes.md
           if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then
             gh release create "v$V" "MX-Check_v$V.zip" \
