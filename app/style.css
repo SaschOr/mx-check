@@ -296,6 +296,9 @@ details.augruppe table.liste{margin-top:8px}
 .prsumme{background:#f6f6f7}
 .balken.knapp i{background:#eab308}
 .balken.ueber i{background:var(--rot)}
+table.liste.prtab{table-layout:fixed}
+table.liste.prtab td{overflow-wrap:anywhere}
+table.liste.prtab th.r{text-align:right}
 
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{

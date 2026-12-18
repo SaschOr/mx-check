@@ -2,6 +2,13 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.2.2 – 18.12.2026
+
+**Geändert:**
+
+- Prüfung: "Weitere Aufträge" hat jetzt dieselben Spalten wie die Zentralen darüber (Zentrale links, Auftrag in der Mitte, Art und Status rechts), genau untereinander.
+- Prüfung, beide Tabellen: Oben steht fett die Beschreibung des Auftrags (anklickbar), darunter klein Auftragsnummer und Stunden. Aufträge ohne Beschreibung zeigen oben die Nummer.
+
 ## Version 1.2.1 – 18.12.2026
 
 **Geändert:**

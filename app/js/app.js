@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei älterer Versionen
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -806,6 +806,14 @@
   };
 
   // Prüfung (Inspektion/Wartung eines Quartals)
+  // 1.2.2: beide Tabellen der Prüfung mit gleichen Spalten (exakt untereinander); Auftrag = Beschreibung fett, darunter Nummer + Stunden
+  const PR_COLS = '<colgroup><col style="width:30%"><col style="width:34%"><col style="width:20%"><col style="width:16%"></colgroup>';
+  function prZentrale(z) { return z ? '<b>' + h(z.name || zentralenArt(z)) + (z.name ? ' · ' + zentralenArt(z) : '') + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
+  function prAuftrag(a) {
+    const nr = h(a.auftragsnummer || '(ohne Nr.)'), std = zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.';
+    return a.beschreibung ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.beschreibung) + '</b></a><br><small>' + nr + ' · ' + std + '</small>'
+      : '<a href="#/auftrag/' + a.id + '"><b>' + nr + '</b></a><br><small>' + std + '</small>';
+  }
   VIEWS.pruefung = function (id) {
     const p = finde('pruefungen', id); if (!p || p.geloescht) return '<p>Prüfung nicht gefunden.</p>';
     const zs = zentralenVon(p.kundeId);
@@ -824,18 +832,18 @@
       (team.length ? '' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
       '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a></div>' +
       '<h3>Zentralen & Prüflisten</h3>' +
-      (zs.length ? '<table class="liste"><thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
+      (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
         const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art);
         const a = au.find(function (x) { return x.zentraleId === z.id; });
         const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0;
-        return '<tr><td><b>' + h(z.name || zentralenArt(z)) + (z.name ? ' · ' + zentralenArt(z) : '') + '</b><br><small>' + h(z.tp) + '</small></td>' +
-          '<td>' + (a ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b></a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '<br><small>' + zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.</small>' : '<button class="btn klein" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
+        return '<tr><td>' + prZentrale(z) + '</td>' +
+          '<td>' + (a ? prAuftrag(a) : '<button class="btn klein" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
           '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + st.ist + ' / ' + st.soll + ' ' + st.einheit + '</small></td>' +
           '<td class="r"><button class="btn primaer" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste bearbeiten</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>') +
       '<h3>Weitere Aufträge <small>(Reparatur, Erweiterung, Sonstiges)</small></h3>' +
-      (ag.zusatz.length ? '<table class="liste"><thead><tr><th>Auftrag</th><th>Zentrale</th><th>Art</th><th>Status</th></tr></thead><tbody>' + ag.zusatz.map(function (a) {
-        return '<tr><td><a href="#/auftrag/' + a.id + '"><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b></a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '<br><small>' + zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.</small></td><td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
+      (ag.zusatz.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Art</th><th class="r">Status</th></tr></thead><tbody>' + ag.zusatz.map(function (a) {
+        return '<tr><td>' + prZentrale(finde('anlagen', a.zentraleId)) + '</td><td>' + prAuftrag(a) + '</td><td>' + h(a.art) + '</td><td class="r">' + STATUS_TAG(a.status) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="leer">Keine weiteren Aufträge zu dieser ' + h(p.art) + '.</p>') +
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
       '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
