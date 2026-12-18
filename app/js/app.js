@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei älterer Versionen
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.2.3';
+  const VERSION = '1.2.4';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -933,7 +933,7 @@
 
       '<div class="leiste"><a class="btn primaer" href="#/stunden/' + (prf ? prf.id : id) + '">Zeiten im Stundenblatt erfassen</a>' + (prf ? '<span class="hinweis">Das Stundenblatt der ' + h(prf.art) + ' zeigt alle Zentralen und Zusatzaufträge zusammen.</span>' : '') + '</div>' +
 
-      (tage.length ? '<h3>Übersicht der erfassten Zeiten</h3><div class="tabwrap"><table class="liste stundengitter"><thead><tr><th>Mitarbeiter</th><th class="r">Gesamt</th>' + tage.map(function (d) { return '<th class="r">' + WT[parseIso(d).getDay()] + '<br>' + de(d).slice(0, 6) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (tage.length ? '<h3>Übersicht der erfassten Zeiten</h3><div class="tabwrap zeitwrap"><table class="liste stundengitter"><thead><tr><th>Mitarbeiter</th><th class="r">Gesamt</th>' + tage.map(function (d) { return '<th class="r">' + WT[parseIso(d).getDay()] + '<br>' + de(d).slice(0, 6) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         alle('mitarbeiter').filter(function (m) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m.id; }); }).map(function (m) {
           const zm = a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; });
           return '<tr><td><b>' + h(m.name) + '</b></td><td class="r"><b>' + zahl(zm.reduce(function (s, z) { return s + z.std; }, 0)) + '</b></td>' + tage.map(function (d) {

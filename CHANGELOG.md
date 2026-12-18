@@ -2,6 +2,12 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.2.4 – 18.12.2026
+
+**Geändert:**
+
+- Auftrag, "Übersicht der erfassten Zeiten" besser lesbar: mehr Abstand in den Zellen, Zeilen abwechselnd leicht schattiert, Tag-Spalten gleich schmal (die Tabelle ist kompakter), Spalte "Gesamt" und Zeile "Summe Tag" hervorgehoben. Hell und dunkel.
+
 ## Version 1.2.3 – 18.12.2026
 
 **Behoben:**

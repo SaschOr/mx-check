@@ -304,6 +304,14 @@ table.liste.prtab td{overflow-wrap:anywhere}
 .stundengitter td:first-child{position:sticky;left:0;z-index:1;background:#fff}
 .stundengitter th:first-child{left:0;z-index:3}
 .tabwrap table.stundengitter{overflow:visible}
+/* 1.2.4: Zeitenübersicht kompakter und besser lesbar */
+.tabwrap.zeitwrap{display:inline-block;max-width:100%;vertical-align:top}
+table.liste.stundengitter{width:auto}
+.stundengitter th,.stundengitter td{padding:7px 14px}
+.stundengitter th.r,.stundengitter td.r{min-width:52px}
+.stundengitter tbody tr:nth-child(even) td{background:#f4f6f9}
+.stundengitter tbody tr td:nth-child(2){background:#e8eef7;font-weight:700}
+.stundengitter tbody tr.summe td{background:#e3e7ee;border-top:2px solid #9aa3b0;font-weight:700}
 
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
@@ -456,4 +464,7 @@ html.dunkel .ausumme{color:#dadada}
 html.dunkel .zuordnen{background:#132133;border:1px solid #365b8a}
 html.dunkel .prsumme{background:#232325}
 html.dunkel .stundengitter td:first-child{background:#1c1c1c}
+html.dunkel .stundengitter tbody tr:nth-child(even) td{background:#1f2328}
+html.dunkel .stundengitter tbody tr td:nth-child(2){background:#212833}
+html.dunkel .stundengitter tbody tr.summe td{background:#2b2f36;border-top:2px solid #555b63}
 }
