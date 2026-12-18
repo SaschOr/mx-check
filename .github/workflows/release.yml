@@ -130,14 +130,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="${{ steps.v.outputs.version }}"
-          {
-            python3 .github/scripts/changelog.py abschnitt "$V"
-            echo
-            echo "---"
-            echo "**Installation:** \`MX-Check_v$V.zip\` herunterladen, entpacken (z. B. auf den USB-Stick) und \`MX Check starten.html\` in Edge oder Chrome öffnen. Das Zip enthält keine Kunden- oder Feedbackdaten."
-            echo
-            echo "**Update:** In MX Check unter *Einstellungen (Zahnrad) → Update einspielen* das Zip wählen."
-          } > notes.md
+          bash .github/scripts/notizen.sh "$V" > notes.md
           if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then
             gh release create "v$V" "MX-Check_v$V.zip" \
               --target "$(git rev-parse HEAD)" \
@@ -150,3 +143,15 @@ jobs:
               --title "MX Check $V" \
               --notes-file notes.md
           fi
+
+      - name: Release-Texte aktuell halten
+        # Beschreibung jedes Releases = aktueller Changelog-Abschnitt + Hinweise (z. B. nach Textänderungen im Changelog).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r TAG; do
+            V="${TAG#v}"
+            bash .github/scripts/notizen.sh "$V" > neu.md 2>/dev/null || continue
+            gh release view "$TAG" --json body --jq .body > alt.md
+            if [ "$(cat alt.md)" != "$(cat neu.md)" ]; then gh release edit "$TAG" --notes-file neu.md && echo "Text von $TAG erneuert"; fi
+          done
