@@ -4,6 +4,19 @@ _Bis Version 2.7.0 hieß das Programm „MX FLOW“._
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.2.0 – 18.12.2026
+
+**Neu:**
+
+- Kundenblatt: Die Aufträge stehen jetzt nach Prüfung sortiert in aufklappbaren Blöcken (z. B. "Inspektion 2026 Q4"). In der Kopfzeile steht die Gesamtzeit der Prüfung (Richtzeit, Ist, Rest). Aufgeklappt sieht man alle Aufträge der Prüfung, auch Reparaturen und abgeschlossene. Die laufende Prüfung ist offen, ältere sind zugeklappt. Aufträge ohne Prüfung stehen im eigenen Block "Ohne Prüfung".
+- Prüfung: neuer Bereich "Weitere Aufträge" unter den Zentralen mit Reparatur-, Erweiterungs- und sonstigen Aufträgen dieser Prüfung. Die Knöpfe dort legen neue Aufträge gleich passend zugeordnet an. Darunter die Gesamtsumme der ganzen Prüfung.
+- Neuer Reparatur-/Erweiterungsauftrag: Feld "Gehört zu Prüfung", vorbelegt mit der laufenden Prüfung des Kunden. "keine" = Extra-Auftrag mit eigenem Stundenblatt.
+- Ältere Aufträge ohne Prüfung: Im Block "Ohne Prüfung" fragt das Programm einmal nach, z. B. "1 Auftrag hat Zeiten in Q4 2026. Der Inspektion Q4 zuordnen?" [Zuordnen] / [So lassen]. Nach "So lassen" kommt die Frage nicht wieder (gilt auch nach Import auf anderen PCs).
+
+**Behoben:**
+
+- Aufträge ohne Prüfung (z. B. Reparaturen) tauchten im Stundenblatt jeder Prüfung des Kunden auf. Jetzt enthalten Stundenblatt und Stundenberechnung (Excel) einer Prüfung genau die Aufträge, die ihr zugeordnet sind, inklusive Reparaturen.
+
 ## Version 1.1.1 – 18.12.2026
 
 **Neu:**

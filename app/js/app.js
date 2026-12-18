@@ -92,7 +92,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei aus MX FLOW (bis 2.7.0)
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.1.1';
+  const VERSION = '1.2.0';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // MX Check beginnt mit 1.0.0 (vorher MX FLOW bis 2.7.0), Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -467,6 +467,7 @@
     erg.zeiten = liste.map(function (x) { return x.z; });
     erg.mitarbeiter = (lok.mitarbeiter || []).concat(fr.mitarbeiter || []).filter(function (m, i, arr) { return arr.indexOf(m) === i; });
     if (Object.keys(tomb).length) erg.zeitenGeloescht = tomb; else delete erg.zeitenGeloescht;
+    if (lok.zuordnungNein || fr.zuordnungNein) erg.zuordnungNein = true; // 1.2.0: „So lassen“ gilt auf allen Rechnern
     erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
     return erg;
   }
@@ -488,7 +489,7 @@
   function zeitEntfernen(a, i) { const z = a.zeiten[i]; if (!z) return; a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeitenGeloescht[z.id] = Date.now(); a.zeiten.splice(i, 1); }
 
   // ---------- Router ----------
-  const ui = { filter: {}, quartal: {}, jahr: {}, tag: {}, prPlan: {}, stdStart: {} };
+  const ui = { filter: {}, quartal: {}, jahr: {}, tag: {}, prPlan: {}, stdStart: {}, auOffen: {} };
   let letzteAnsicht = '';
   function route() {
     if (!D) return;
@@ -619,7 +620,7 @@
           return '<tr class="klick" data-go="#/pruefung/' + p.id + '"><td>' + p.jahr + '</td><td>Q' + p.quartal + '</td><td>' + h(p.art) + '</td><td>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</td><td>' + pruefungStand(p).text + '</td><td>' + STATUS_TAG(p.status) + '</td></tr>';
         }).join('') + '</tbody></table></details>' : '') +
 
-      '<h3>Aufträge</h3>' + auftragsTabelle(au, true) +
+      '<h3>Aufträge</h3>' + kundenAuftraege(id, au) +
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>';
   };
 
@@ -644,8 +645,74 @@
         return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
       }).join('') + '</tbody>' + (function () {
         const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
-        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + ' Aufträge)</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
+        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
       })() + '</table>';
+  }
+
+  // ---------- 1.2.0: Aufträge je Prüfung ----------
+  // Hauptaufträge = je Zentrale ein Inspektions-/Wartungsauftrag; alles andere, was einer Prüfung zugeordnet ist, sind „weitere Aufträge“.
+  function istHauptauftrag(a) { return a.art === 'Inspektion' || a.art === 'Wartung'; }
+  function pruefungVon(a) { const p = a.pruefungId && finde('pruefungen', a.pruefungId); return p && !p.geloescht ? p : null; }
+  function pruefungTitel(p) { return p.art + ' ' + p.jahr + ' Q' + p.quartal; }
+  function quartalNr(d) { const x = parseIso(d); return x.getFullYear() * 10 + Math.floor(x.getMonth() / 3) + 1; }
+  function pruefungenVon(kid) { return alle('pruefungen').filter(function (p) { return p.kundeId === kid; }).sort(function (a, b) { return (b.jahr * 10 + b.quartal) - (a.jahr * 10 + a.quartal); }); }
+  // laufende Prüfung: offene Prüfung im aktuellen Quartal, sonst die neueste offene (nicht in der Zukunft), sonst die des aktuellen Quartals
+  function laufendePruefung(kid) {
+    const pr = pruefungenVon(kid), q = quartalNr(heute());
+    const nr = function (p) { return p.jahr * 10 + p.quartal; };
+    return pr.find(function (p) { return nr(p) === q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) <= q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) === q; }) || null;
+  }
+  function auftraegeDerPruefung(p) {
+    const zs = zentralenVon(p.kundeId);
+    const zi = function (a) { const i = zs.findIndex(function (z) { return z.id === a.zentraleId; }); return i < 0 ? 99 : i; };
+    const au = alle('auftraege').filter(function (a) { return a.pruefungId === p.id; });
+    return {
+      haupt: au.filter(istHauptauftrag).sort(function (x, y) { return zi(x) - zi(y); }),
+      zusatz: au.filter(function (a) { return !istHauptauftrag(a); }).sort(function (x, y) { return (x.beginn || '').localeCompare(y.beginn || '') || String(x.auftragsnummer || '').localeCompare(String(y.auftragsnummer || '')); })
+    };
+  }
+  function summenHtml(list) {
+    const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
+    return '<span class="ausumme">Richtzeit <b>' + zahl(RZ) + '</b> · Ist <b>' + zahl(I) + '</b> · Rest <b class="' + (RZ - I < 0 ? 'rot' : '') + '">' + zahl(RZ - I) + '</b> Std.' +
+      (RZ ? ' <span class="balken mini"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></span> ' + Math.round(I / RZ * 100) + ' %' : '') + '</span>';
+  }
+  // Altaufträge ohne Prüfung: Vorschlag je Prüfung, in deren Quartal die meisten Stunden des Auftrags liegen
+  function zuordnungsVorschlaege(kid) {
+    const pr = pruefungenVon(kid); const grp = {}; const liste = [];
+    alle('auftraege').filter(function (a) { return a.kundeId === kid && !pruefungVon(a) && !a.zuordnungNein && a.zeiten.length; }).forEach(function (a) {
+      const std = {}; a.zeiten.forEach(function (z) { if (!z.datum) return; const k = quartalNr(z.datum); std[k] = (std[k] || 0) + (Number(z.std) || 0) + 1e-6; });
+      const k = Object.keys(std).sort(function (x, y) { return std[y] - std[x]; })[0]; if (!k) return;
+      const p = pr.find(function (x) { return x.jahr * 10 + x.quartal === +k; }); if (!p) return;
+      if (!grp[p.id]) { grp[p.id] = { p: p, auftraege: [] }; liste.push(grp[p.id]); }
+      grp[p.id].auftraege.push(a);
+    });
+    return liste;
+  }
+  function vorschlagHtml(v) {
+    const n = v.auftraege.length, p = v.p;
+    const ids = v.auftraege.map(function (a) { return a.id; }).join(',');
+    return '<div class="zuordnen"><span>' + (n === 1 ? '1 Auftrag hat' : n + ' Aufträge haben') + ' Zeiten in Q' + p.quartal + ' ' + p.jahr + ' (' + v.auftraege.map(function (a) { return h(a.auftragsnummer || '(ohne Nr.)'); }).join(', ') + '). ' +
+      (n === 1 ? 'Ihn' : 'Sie') + ' der ' + h(p.art) + ' Q' + p.quartal + ' zuordnen?</span> <button class="btn klein primaer" data-a="zuordnenJa" data-p="' + p.id + '" data-ids="' + ids + '">Zuordnen</button> <button class="btn klein" data-a="zuordnenNein" data-ids="' + ids + '">So lassen</button></div>';
+  }
+  function auftragsBlock(schluessel, titel, zusatzKopf, list, offenStd, inhaltVorn) {
+    const offen = ui.auOffen[schluessel] !== undefined ? ui.auOffen[schluessel] : offenStd;
+    return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + schluessel + '" data-std="' + (offenStd ? 1 : 0) + '"><summary><b>' + h(titel) + '</b> ' + zusatzKopf +
+      ' <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + (list.length ? summenHtml(list) : '') + '</summary>' + (inhaltVorn || '') + auftragsTabelle(list, true) + '</details>';
+  }
+  function kundenAuftraege(kid, au) {
+    const lauf = laufendePruefung(kid);
+    let html = '';
+    pruefungenVon(kid).forEach(function (p) {
+      const g = auftraegeDerPruefung(p); const list = g.haupt.concat(g.zusatz);
+      if (!list.length && p !== lauf) return;
+      html += auftragsBlock(kid + ':' + p.id, pruefungTitel(p), STATUS_TAG(p.status) + ' <a class="klein" href="#/pruefung/' + p.id + '">zur Prüfung</a>', list, p === lauf, '');
+    });
+    const ohne = auftraegeSortieren(au.filter(function (a) { return !pruefungVon(a); }));
+    if (ohne.length) {
+      const vs = zuordnungsVorschlaege(kid);
+      html += auftragsBlock(kid + ':ohne', 'Ohne Prüfung', '', ohne, vs.length > 0 || ohne.some(function (a) { return a.status !== 'abgeschlossen'; }), vs.map(vorschlagHtml).join(''));
+    }
+    return html || '<p class="leer">Keine Aufträge vorhanden.</p>';
   }
 
   function gruppenSchluessel(r) { if (r.gruppe !== '' && r.gruppe != null) return 'G' + r.gruppe; if (r.stgrp !== '' && r.stgrp != null) return 'S' + r.stgrp; if (r.relais !== '' && r.relais != null) return 'R' + r.modul + '-' + r.relais; return ''; }
@@ -725,7 +792,7 @@
   VIEWS.pruefung = function (id) {
     const p = finde('pruefungen', id); if (!p || p.geloescht) return '<p>Prüfung nicht gefunden.</p>';
     const zs = zentralenVon(p.kundeId);
-    const au = alle('auftraege').filter(function (a) { return a.pruefungId === id; });
+    const ag = auftraegeDerPruefung(p); const au = ag.haupt;
     const B = 'pruefung:' + id + ':';
     const pTeam = p.mitarbeiter = p.mitarbeiter || [];
     const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
@@ -749,6 +816,10 @@
           '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + st.ist + ' / ' + st.soll + ' ' + st.einheit + '</small></td>' +
           '<td class="r"><button class="btn primaer" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste bearbeiten</button></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>') +
+      '<h3>Weitere Aufträge <small>(Reparatur, Erweiterung, Sonstiges)</small></h3>' +
+      (ag.zusatz.length ? auftragsTabelle(ag.zusatz, true) : '<p class="leer">Keine weiteren Aufträge zu dieser ' + h(p.art) + '.</p>') +
+      '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
+      '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
       pruefungPlanung(p, team) +
       '<h3>Abschluss & Export</h3><div class="karte"><p>Erzeugt einen Ordner mit der Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> sowie der <b>Stundenberechnung</b> aller Aufträge dieser ' + h(p.art) + '.</p>' +
       '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn primaer" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>' +
@@ -860,10 +931,8 @@
   // ---------- Stundenblatt (wie Stundenvorlage) ----------
   function kurzZentrale(z) { if (!z) return ''; const r = zentralenArt(z); if (r === 'Hauptzentrale') return 'HZ'; const m = r.match(/^Unterzentrale (\d+)/); return m ? 'UZ' + m[1] : (z.name || 'Zentrale'); }
   function stundenZeilen(p) {
-    const zs = zentralenVon(p.kundeId);
-    const haupt = alle('auftraege').filter(function (a) { return a.pruefungId === p.id; }).sort(function (x, y) { return zs.findIndex(function (z) { return z.id === x.zentraleId; }) - zs.findIndex(function (z) { return z.id === y.zentraleId; }); });
-    const zusatz = alle('auftraege').filter(function (a) { return a.kundeId === p.kundeId && !a.pruefungId && (a.status !== 'abgeschlossen' || a.zeiten.length); });
-    return { haupt: haupt, zusatz: zusatz };
+    // 1.2.0: nur die Aufträge, die dieser Prüfung zugeordnet sind (Aufträge ohne Prüfung haben ihr eigenes Stundenblatt)
+    return auftraegeDerPruefung(p);
   }
   function zeitNorm(v) {
     v = String(v || '').trim().replace(/[.,;h ]/g, ':'); if (!v) return '';
@@ -924,7 +993,7 @@
     html += rows.haupt.map(function (a) { return zeile(a, kurzZentrale(finde('anlagen', a.zentraleId)) || a.art); }).join('');
     if (rows.zusatz.length) html += '<tr class="trenner"><td class="fix f1" colspan="3"><small>Zusatzaufträge</small></td><td colspan="' + tage.length * 4 + '"></td></tr>' + rows.zusatz.map(function (a, i) { return zeile(a, a.art === 'Sonstiges' ? 'Zusatz ' + (i + 1) : a.art); }).join('');
     html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b><br><small id="stdGesamtAlle" title="Auftrag gesamt: alle Mitarbeiter"></small></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
-    html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Zusatzaufträge (Reparatur, Erweiterung) legst du im <a href="#/kunde/' + p.kundeId + '">Kundenblatt</a> an; offene erscheinen hier automatisch.</p>');
+    html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Aufträge (Reparatur, Erweiterung) legst du in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> unter „Weitere Aufträge“ an; alle Aufträge dieser ' + h(p.art) + ' erscheinen hier automatisch.</p>');
     setTimeout(stdSummen, 0);
     return html;
   }
@@ -1500,7 +1569,7 @@
   }
   function stundenDaten(auftraege, titel) {
     const a0 = auftraege[0] || {};
-    const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: z.name || a.art || '', anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
+    const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: istHauptauftrag(a) ? (z.name || a.art || '') : (a.art || '') + (z.name ? ' – ' + z.name : ''), anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
     const zeiten = []; auftraege.forEach(function (a) { a.zeiten.forEach(function (z) { zeiten.push(Object.assign({}, z, { positionId: a.id })); }); });
     const maIds = []; zeiten.forEach(function (z) { if (maIds.indexOf(z.mitarbeiterId) < 0) maIds.push(z.mitarbeiterId); });
     const mas = alle('mitarbeiter').filter(function (m) { return maIds.indexOf(m.id) >= 0; }).map(function (m) { return { id: m.id, name: m.name }; });
@@ -1517,7 +1586,7 @@
       files.push({ name: n + '.xlsx', blob: await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen) });
       files.push({ name: n + '.pdf', blob: MXExport.prueflistePdf(d.info, d.quartale, d.zeilen) });
     }
-    const au = alle('auftraege').filter(function (a) { return a.pruefungId === p.id; });
+    const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz);
     if (au.length) files.push({ name: dateiname('Stundenberechnung_' + p.art + '_Q' + p.quartal + '_' + jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, p.art + ' Q' + p.quartal + '/' + jahr)) });
     return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files };
   }
@@ -1600,18 +1669,26 @@
   };
   AKT.auftragNeu = function (b) {
     const kid = b.dataset.kunde; const zs = zentralenVon(kid);
+    const pr = pruefungenVon(kid); const lauf = b.dataset.pruefung || (laufendePruefung(kid) || {}).id || '';
     dialog('<h3>Neuer ' + h(b.dataset.art) + 'auftrag</h3>' + feld('Auftragsnummer', '<input id="dANr" placeholder="z. B. 991234567">') + feld('Beschreibung', '<textarea id="dABe" rows="2" placeholder="Was steckt hinter der Nummer?"></textarea>') +
       feld('Zentrale', sel('', (zs.length === 1 && b.dataset.art !== 'Sonstiges') ? zs[0].id : '', zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –', 'id="dAZ"')) +
+      feld('Gehört zu Prüfung', sel('', lauf, pr.map(function (p) { return { v: p.id, t: pruefungTitel(p) + (p.status === 'abgeschlossen' ? ' (abgeschlossen)' : '') }; }), '– keine (Extra-Auftrag) –', 'id="dAP"')) +
       feld('Richtzeit (Std.)', '<input id="dARz" type="number" step="0.5" min="0">') +
       '<div class="leiste"><button class="btn primaer" value="ok">Anlegen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
-      const a = neuerAuftrag(kid, b.dataset.art, { zentraleId: $('#dAZ').value, auftragsnummer: $('#dANr').value.trim(), beschreibung: $('#dABe').value.trim(), richtzeit: $('#dARz').value });
+      const a = neuerAuftrag(kid, b.dataset.art, { zentraleId: $('#dAZ').value, pruefungId: $('#dAP').value, auftragsnummer: $('#dANr').value.trim(), beschreibung: $('#dABe').value.trim(), richtzeit: $('#dARz').value });
       location.hash = '#/auftrag/' + a.id;
     });
   };
+  AKT.zuordnenJa = function (b) {
+    const p = finde('pruefungen', b.dataset.p); if (!p) return;
+    const ids = b.dataset.ids.split(','); ids.forEach(function (i) { const a = finde('auftraege', i); if (a) { a.pruefungId = p.id; touch(a); } });
+    toast(ids.length + (ids.length === 1 ? ' Auftrag' : ' Aufträge') + ' der ' + p.art + ' Q' + p.quartal + '/' + p.jahr + ' zugeordnet.', 'ok'); neuZeichnen();
+  };
+  AKT.zuordnenNein = function (b) { b.dataset.ids.split(',').forEach(function (i) { const a = finde('auftraege', i); if (a) { a.zuordnungNein = true; touch(a); } }); neuZeichnen(); };
   AKT.prueflisteOeffnen = function (b) {
     const p = finde('pruefungen', b.dataset.id); const z = finde('anlagen', b.dataset.z);
     const jahr = String(p.jahr), q = p.quartal; const pj = pruefjahr(z, jahr); const d = pj.quartale[q] = pj.quartale[q] || {};
-    const a = alle('auftraege').find(function (x) { return x.pruefungId === p.id && x.zentraleId === z.id; });
+    const a = auftraegeDerPruefung(p).haupt.find(function (x) { return x.zentraleId === z.id; });
     if (!d.jahr) d.jahr = jahr;
     if (!d.quartal) d.quartal = String(q);
     const beg = p.beginn || (a && a.beginn), end = p.ende || (a && a.ende);
@@ -1765,7 +1842,7 @@
     const b = e.target.closest('[data-a]'); if (!b || !D) return;
     const f = AKT[b.dataset.a]; if (f) { e.preventDefault(); Promise.resolve(f(b, e)).catch(function (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }); }
   });
-  document.addEventListener('toggle', function (e) { if (!e.target.matches) return; if (e.target.matches('details[data-gw]')) ui.gwOffen = e.target.open; if (e.target.matches('details[data-stamm]')) ui.stammOffen = e.target.open; if (e.target.matches('details[data-prplan]')) ui.prPlanOffen = e.target.open; }, true);
+  document.addEventListener('toggle', function (e) { if (!e.target.matches) return; if (e.target.matches('details[data-gw]')) ui.gwOffen = e.target.open; if (e.target.matches('details[data-stamm]')) ui.stammOffen = e.target.open; if (e.target.matches('details[data-prplan]')) ui.prPlanOffen = e.target.open; if (e.target.matches('details[data-augrp]')) { const t = e.target; if (t.open === (t.dataset.std === '1')) delete ui.auOffen[t.dataset.augrp]; else ui.auOffen[t.dataset.augrp] = t.open; } }, true);
   let filterTimer = null;
   document.addEventListener('input', function (e) {
     const el = e.target;

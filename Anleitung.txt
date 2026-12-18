@@ -33,6 +33,9 @@ Ablauf
      Inspektion = 1 Melder je Meldegruppe (Melder selbst abhaken), Wartung = alle Melder.
    - Aufträge: Wartungsaufträge entstehen in der Prüfung pro Zentrale (Auftragsnummer und
      Richtzeit eintragen). Dazu Reparatur-, Erweiterungs- oder sonstige Aufträge.
+     Im Kundenblatt stehen die Aufträge nach Prüfung gruppiert (aufklappbar, mit
+     Gesamtzeit). Aufträge ohne Prüfung stehen im Block "Ohne Prüfung".
+     Beim Anlegen legt "Gehört zu Prüfung" fest, zu welcher Prüfung ein Auftrag zählt.
 3. Prüfung öffnen: oben das Team dieser Wartung/Inspektion auswählen (wer dabei ist),
    unten die Planung (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
@@ -48,7 +51,8 @@ Ablauf
    im Programmordner (mit dem Editor änderbar).
 4. Auftrag öffnen: oben Richtzeit, verbraucht, noch übrig und Belastung, unten die Übersicht der
    erfassten Zeiten. Eingetragen wird nur im Stundenblatt ("Zeiten im Stundenblatt erfassen");
-   Aufträge ohne Wartung (z. B. Reparatur) haben ein eigenes Stundenblatt.
+   Reparaturen, die zu einer Prüfung gehören, stehen in deren Stundenblatt und Export
+   ("Weitere Aufträge" in der Prüfung). Aufträge ohne Prüfung haben ein eigenes Stundenblatt.
 
 Abgleich zwischen Rechnern
 --------------------------
