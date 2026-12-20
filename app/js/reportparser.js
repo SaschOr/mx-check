@@ -52,11 +52,16 @@
     });
 
     let section = '', gruppe = null, modul = null, last = null, textX = null;
+    const nichtErkannt = []; let gaGefunden = false;
+    // Seitenkopf: „Projektdokumentation <Datum> n / m“ und darunter der Projektname – beides nie an einen Melder anhängen
+    const kopfIdx = all.findIndex(function (l) { return /^Projektdokumentation\s+\d/.test(l.t); });
+    const kopfName = kopfIdx >= 0 && all[kopfIdx + 1] && all[kopfIdx + 1].p === all[kopfIdx].p ? all[kopfIdx + 1].t : null;
     for (let i = 0; i < all.length; i++) {
       const t = all[i].t;
       if (/^Projektdokumentation\s+\d/.test(t)) continue;
+      if (kopfName && t === kopfName && i > 0 && /^Projektdokumentation\s+\d/.test(all[i - 1].t)) continue;
       // Abschnittswechsel
-      if (/^Konfiguration von Loopteilnehmern \(Gruppenaufbau\)/.test(t)) { section = 'gruppenaufbau'; continue; }
+      if (/^Konfiguration von Loopteilnehmern \(Gruppenaufbau\)/.test(t)) { section = 'gruppenaufbau'; gaGefunden = true; continue; }
       if (/^Konfiguration von Loopteilnehmern \(Gruppenmeldungen\)/.test(t)) { section = 'gruppenmeldungen'; continue; }
       if (/^Grenzwertgruppen \(Meldungen\)/.test(t)) { section = 'gruppenmeldungen'; continue; }
       if (/^Konfiguration von Loopteilnehmern|^Grenzwertgruppen|^Eingänge auf dem Loop|^Aktoren \((?!Loopübersicht)|^Relais \(|^Primärsteuerausgang \((?!Allgemeine)|^SIO-Modul|^Spannungsver|^MxNet|^Impulsventil|^Notes|^Loop-Modul|^ÜE-Modul|^Module$/.test(t)) { section = 'skip'; continue; }
@@ -70,11 +75,19 @@
         let m = t.match(/^Gruppennummer\s+(\d+)/);
         if (m) { gruppe = m[1]; last = null; continue; }
         if (/^ModulNr/.test(t)) { const h = all[i].items.find(function (it) { return /Meldertext/.test(it.s); }); if (h) textX = h.x; continue; }
-        m = t.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s+(\d{6})\s+(\S+)(?:\s+(.*?))?(?:\s+(\d+)\s+(\d+))?$/);
+        // Artikelnummer 6-stellig (907541), mit Bindestrich (58000-600, 905847-906) oder Buchstabencode (DBMH-XP9); Ausgang „Abgesetzte LED“
+        // klebt im PDF manchmal direkt an Artikelnummer und Meldertext (…907541Abgesetzte LEDRauchmelder …).
+        m = t.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s+(\d{6}(?:-\d{3})?|\d{5}-\d{3})(?:\s*(Kein|Abgesetzte LED)|\s+(\S+))(?:\s*(.*?))?(?:\s+(\d+)\s+(\d+))?$/) ||
+          // Buchstabencode nur direkt vor dem Ausgang, sonst würde z. B. „DMX95-I“ aus dem Teilnehmertext greifen
+          t.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s+([A-Z]{2,}[A-Z0-9]*-[A-Z0-9]+)\s+(Kein|Abgesetzte LED)()(?:\s*(.*?))?(?:\s+(\d+)\s+(\d+))?$/);
         if (m && gruppe) {
-          last = { gruppe: gruppe, modul: m[1], loop: m[2], adresse: m[3], melder: m[4], protokoll: m[5], teilnehmer: m[6], artikel: m[7], ausgang: m[8], text: (m[9] || '').trim() };
+          // die zwei Zahlenspalten am Zeilenende gehören nicht zum Meldertext (früher landete z. B. „4  3“ als Ort in der Liste)
+          let txt = (m[10] || '').trim(); if (m[11] == null) txt = txt.replace(/(^|\s+)\d+\s+\d+$/, '').trim();
+          last = { gruppe: gruppe, modul: m[1], loop: m[2], adresse: m[3], melder: m[4], protokoll: m[5], teilnehmer: m[6], artikel: m[7], ausgang: m[8] || m[9], text: txt };
           res.loopMelder.push(last); continue;
         }
+        // Zeile sieht wie ein Loopteilnehmer aus (Modul Loop Adresse Melder …), passt aber nicht ins Muster → merken
+        if (/^\d+\s+\d+\s+\d+\s+\d+\s+[A-Za-z]/.test(t)) { nichtErkannt.push({ seite: all[i].p, gruppe: gruppe, text: t }); last = null; continue; }
         if (last && t.length < 60 && !/^\d+\s+\d+/.test(t)) {
           all[i].items.forEach(function (it) {
             if (textX != null && it.x >= textX - 5) last.text = (last.text + ' ' + it.s.trim()).trim();
@@ -106,14 +119,16 @@
         if (m && modul) res.steuerLinien.push({ modul: modul, linie: m[1], gruppe: m[2], text: (m[5] || '').trim() });
       }
       if (section === 'aktoren') {
-        const m = t.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s+(\d{6})(?:\s+(.*))?$/);
+        const m = t.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s+(\d{6}(?:-\d{3})?|\d{5}-\d{3})(?:\s+(.*))?$/);
         if (m) res.aktoren.push({ modul: m[1], loop: m[2], position: m[3], adresse: m[4], ausgang: m[5], gruppe: m[6], teilnehmer: m[7], artikel: m[8], text: (m[9] || '').trim() });
       }
     }
     // Typ-Kurzform
     res.loopMelder.forEach(function (x) { x.typ = kurzTyp(x.teilnehmer); });
     res.aktoren.forEach(function (x) { x.typ = kurzTyp(x.teilnehmer); });
-    if (!res.loopMelder.length) res.warnungen.push('Keine Loop-Melder gefunden (Abschnitt „Gruppenaufbau“ fehlt?).');
+    res.nichtErkannt = nichtErkannt;
+    if (nichtErkannt.length) res.warnungen.push(nichtErkannt.length + ' Zeile(n) im Gruppenaufbau wurden nicht erkannt und fehlen in der Prüfliste (z. B. Seite ' + nichtErkannt[0].seite + ': „' + nichtErkannt[0].text.replace(/\s+/g, ' ').slice(0, 90) + '“).');
+    if (!res.loopMelder.length && gaGefunden) res.warnungen.push('Der Abschnitt „Gruppenaufbau“ ist im Report vorhanden, es konnten aber keine Loop-Melder gelesen werden (älteres Report-Layout?).');
     return res;
   }
 

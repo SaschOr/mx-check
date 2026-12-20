@@ -1,6 +1,28 @@
 MX Check – Changelog
 ====================
 
+Version 1.2.5 – 20.12.2026
+--------------------------
+Behoben:
+- Report-Import (FMZ 5000): Melder mit Artikelnummer mit Bindestrich
+  (z. B. Discovery 58000-600/58000-700, XP95 55000-950, Handmelder
+  59000-982) wurden bisher ohne Hinweis übersprungen und fehlten in der
+  Prüfliste. Das betraf etwa die Hälfte aller Reports. Sie werden jetzt
+  mit eingelesen, ebenso Melder mit "Abgesetzte LED" und Sondernummern
+  (z. B. 905847-906, DBMH-XP9).
+- Report-Import: Bei Meldern ohne eigenen Meldertext stand als Ort
+  manchmal "4  3" oder "0  0" (Zahlenspalten aus dem Report). Jetzt
+  steht dort der Gruppentext. Umbrochene Texte landen beim richtigen
+  Melder, der Projektname aus dem Seitenkopf nicht mehr im Meldertext.
+Neu:
+- Kann der Report-Import Zeilen im Gruppenaufbau nicht lesen, erscheint
+  danach ein Hinweisfenster (statt die Melder still wegzulassen).
+Wichtig:
+- Zentralen, deren Aufbau aus einem Report eingelesen wurde, bitte
+  einmal neu einlesen: Zentrale > Bearbeiten > "Aufbau aus Projektreport
+  (PDF) übernehmen". Einbau, Ebene, Bemerkungen und Prüfhaken bleiben
+  für gleiche Melder erhalten, fehlende Melder kommen dazu.
+
 Version 1.2.4 – 18.12.2026
 --------------------------
 Geändert:

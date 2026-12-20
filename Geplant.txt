@@ -1,3 +1,4 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Akkus und Energieversorgung (USV) je Zentrale, optionales Firmenlogo, Hilfe im Programm – wird vorher noch gemeinsam genau durchgegangen.
-- Mängelliste: Mängel direkt in der Prüfliste vermerken und mit exportieren.
+- Export in der Ordnerstruktur des Firmenservers, Report-Import für die FMZ 6000.
+- Erster Start: Name am PC + Hinweis zur Datensicherung, Mitarbeiter-Seite überarbeitet.
+- Prüfstand einfrieren: abgeschlossene Prüfungen bleiben im damaligen Stand.
