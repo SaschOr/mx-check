@@ -2,6 +2,10 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.3.3 – 20.12.2026
+
+Aufräum-Version: In der Bedienung ändert sich nichts. Das Hauptprogramm war eine einzige, sehr lange Datei (app.js) und ist jetzt auf mehrere übersichtliche Dateien im Ordner "app/js" aufgeteilt (Daten, Ansichten, Stunden, Update, Feedback, Aktionen …). Das macht künftige Änderungen einfacher und sicherer.
+
 ## Version 1.3.2 – 20.12.2026
 
 Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde nach den vielen Umbauten der letzten Tage aufgeräumt (alte, nicht mehr genutzte Programmteile entfernt, doppelte Rechnungen zusammengefasst) und gegen echte Daten geprüft.
