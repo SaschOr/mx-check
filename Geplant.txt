@@ -1,4 +1,4 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Export in der Ordnerstruktur des Firmenservers, Report-Import für die FMZ 6000.
-- Erster Start: Name am PC + Hinweis zur Datensicherung, Mitarbeiter-Seite überarbeitet.
+- Erster Start: Name am PC + Hinweis zur Datensicherung, Mitarbeiter-Seite überarbeitet, Einstellungen "Version & Update".
 - Prüfstand einfrieren: abgeschlossene Prüfungen bleiben im damaligen Stand.
+- Danach: Ereignisspeicher als Vorschlag zum Abhaken, Akkus/USV, Mängelliste.

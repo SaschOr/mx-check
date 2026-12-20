@@ -313,6 +313,11 @@ table.liste.stundengitter{width:auto}
 .stundengitter tbody tr td:nth-child(2){background:#e8eef7;font-weight:700}
 .stundengitter tbody tr.summe td{background:#e3e7ee;border-top:2px solid #9aa3b0;font-weight:700}
 
+/* 1.3.0: Rolle + Nummer/Kürzel nebeneinander, Pfad-Beispiel beim Export */
+.rollenfelder{display:flex;gap:10px;align-items:flex-end}
+.rollenfelder .feld:first-child{flex:1}
+.rollenfelder [hidden]{display:none!important}
+.pfadbsp code{font-size:12px;word-break:break-all}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}

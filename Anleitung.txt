@@ -18,13 +18,20 @@ Wurde der Programmordner umbenannt oder verschoben, beim Start einfach neu wähl
 Ablauf
 ------
 1. Hauptmenü: Kunde auswählen (Suche auch nach Technischem Platz) oder "Neuen Kunden anlegen".
-   Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden.
+   Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
+   (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
 2. Kundenblatt:
    - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
      Jede Zentrale ist eindeutig über den Technischen Platz:
-     Ob Haupt- oder Unterzentrale, wählst du im eigenen Feld "Haupt- / Unterzentrale".
+     Die Rolle wählst du im Feld "Rolle" (Hauptzentrale, Unterzentrale, Einzelzentrale
+     oder Sonstige) und daneben die Nummer. Daraus wird das Kürzel (HZ1, UZ4, EZ1), das
+     auch im Dateinamen der Prüfliste steht. Rolle = Unterordnung, nicht Funktion
+     (eine Gas-Unterzentrale bleibt UZ). Bei "Sonstige" tippst du das Kürzel selbst ein.
      Beim Anlegen/Bearbeiten kann der Projektreport für den Aufbau genutzt werden
-     (der TP steht nicht im Report und wird von Hand eingetragen).
+     (der TP steht nicht im Report und wird von Hand eingetragen). Bei der FMZ 6000
+     steht im Report, ob Einzel-, Haupt- oder Unterzentrale, und die Zentralennummer –
+     beides wird übernommen. Als Modul steht dort Schiene und Steckplatz, z. B. "S1-M5".
+     Grenzwertlinien stehen in der Prüfliste mit Loop = Liniennummer und Adresse "GW".
    - Inspektion & Wartung: pro Jahr 4 Quartale, je Quartal "+ Inspektion" oder "+ Wartung".
      Mit den Pfeilen kommt man an vergangene Jahre.
      Inspektion = 1 Melder je Meldegruppe (Melder selbst abhaken), Wartung = alle Melder.
@@ -37,8 +44,13 @@ Ablauf
    unten die Planung (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
    Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
-   Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) und der Stundenberechnung
-   als Ordner bzw. ZIP – für den USB-Stick beim Kunden und den Firmenserver.
+   Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
+   in der Ordnerstruktur des Firmenservers:
+   Ort\Kunde\Technischer Platz\01_Melderprüfliste\UZ4_Melderprüfliste_2027.xlsx (+ .pdf).
+   Als Ziel den obersten Ordner wählen (z. B. den USB-Stick), die Unterordner legt MX Check
+   an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen.
+   Die Stundenberechnung gibt es über den eigenen Knopf "Stundenberechnung (Excel)" neben
+   "Stundenblatt öffnen" (sie gehört nicht auf den Server).
    "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
@@ -84,7 +96,8 @@ Zwischenablage und wird mit Strg + V eingefügt. Unter "Daten" -> Feedback kann 
 
 Update auf eine neue Version
 ----------------------------
-Unter "Einstellungen" (Zahnrad oben rechts) -> "Update einspielen ..." die Zip-Datei der neuen Version
+Im gelben Band "MX Check X ist da" auf "Update einspielen ..." klicken (oder unter "Einstellungen",
+Zahnrad oben rechts -> "Update einspielen ...") und die Zip-Datei der neuen Version
 wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
 Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
 Programm wird vorher als Zip in "daten/sicherungen" gesichert. Danach lädt MX Check neu und

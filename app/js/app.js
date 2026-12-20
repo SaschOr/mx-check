@@ -72,10 +72,43 @@
   function tpNorm(s) { return String(s || '').trim().replace(/\s+/g, '').replace(/–/g, '-'); }
   function tpTeile(tp) { const m = tpNorm(tp).match(/^6-(\d+)(-\d+)?(-\d+)?(-\d+)?$/); return m ? { nr: m[1], bereich: m[2] || '', suffix: m[3] || '', extra: m[4] || '' } : { nr: tpNorm(tp).replace(/^6-/, ''), bereich: '', suffix: '', extra: '' }; }
   function tpUnter(tp) { const m = tpNorm(tp).match(/^6-\d{6}-\d{3}-\d{2}-(\d{3})$/); return m ? +m[1] : 0; }
-  const ROLLEN = ['Hauptzentrale', 'Unterzentrale 1', 'Unterzentrale 2', 'Unterzentrale 3', 'Unterzentrale 4', 'Unterzentrale 5', 'Unterzentrale 6', 'Unterzentrale 7', 'Unterzentrale 8', 'Unterzentrale 9', 'Unterzentrale 10', 'Sonstige'];
+  // Rolle der Zentrale (1.3.0): Art (HZ/UZ/EZ/Sonstige) und Nummer getrennt gespeichert, Kürzel daraus (HZ1, UZ4, EZ1).
+  // Rolle = Unterordnung, nicht Funktion (z. B. eine Gas-UZ bleibt UZ). Bei „Sonstige“ wird das Kürzel frei eingetippt.
+  // `rolle` (alter Text „Hauptzentrale“ / „Unterzentrale 4“ / „Sonstige“) wird weiter mitgeschrieben, damit ältere
+  // Versionen beim Datenaustausch die Zentrale richtig anzeigen.
+  const ROLLEN_ART = { HZ: 'Hauptzentrale', UZ: 'Unterzentrale', EZ: 'Einzelzentrale', SO: 'Sonstige' };
+  const ROLLEN_AUSWAHL = Object.keys(ROLLEN_ART).map(function (k) { return { v: k, t: ROLLEN_ART[k] + (k === 'SO' ? '' : ' (' + k + ')') }; });
   function rolleAusTp(tp) { const u = tpUnter(tp); return u ? 'Unterzentrale ' + u : 'Hauptzentrale'; }
-  function zentralenArt(z) { return z.rolle || 'Hauptzentrale'; }
-  function rollenIndex(z) { const i = ROLLEN.indexOf(zentralenArt(z)); return i < 0 ? 99 : i; }
+  function rolleAltText(art, nr) { return art === 'UZ' ? 'Unterzentrale ' + (nr || 1) : art === 'SO' ? 'Sonstige' : 'Hauptzentrale'; }
+  // alter Text → Art/Nummer; Hauptzentrale bekommt die Zentralennummer aus dem Report (sonst 1)
+  function rolleAusAltText(z) {
+    const r = String(z.rolle || '').trim(); const m = r.match(/^Unterzentrale\s*(\d+)/);
+    if (m) return { art: 'UZ', nr: m[1] };
+    if (r === 'Sonstige') return { art: 'SO', nr: '' };
+    const zn = z.report && z.report.projekt && String(z.report.projekt.zentralennummer || '').trim();
+    if (zn && /^\d+$/.test(zn) && +zn > 0) return { art: 'HZ', nr: String(+zn) };
+    const imNamen = String(z.name || '').match(/\bHZ\s*0*(\d+)\b/i); // ohne Report: „HZ 97“ in der Bezeichnung
+    return { art: 'HZ', nr: imNamen && +imNamen[1] > 0 ? String(+imNamen[1]) : '1' };
+  }
+  // Migration + Abgleich: fehlt die neue Rolle oder passt sie nicht mehr zum alten Text (in älterer Version geändert) → neu ableiten
+  function rolleNormalisieren(z) {
+    if (!z.rolle) z.rolle = rolleAusTp(z.tp);
+    if (z.rolleArt && ROLLEN_ART[z.rolleArt] && rolleAltText(z.rolleArt, z.rolleNr) === z.rolle) return false;
+    const r = rolleAusAltText(z); z.rolleArt = r.art; z.rolleNr = r.nr; if (z.kuerzel == null) z.kuerzel = ''; z.rolle = rolleAltText(r.art, r.nr); return true;
+  }
+  function rolleSetzen(z, art, nr, kuerzel) {
+    z.rolleArt = ROLLEN_ART[art] ? art : 'HZ'; z.rolleNr = z.rolleArt === 'SO' ? '' : String(nr || '').replace(/\D/g, '') || '1';
+    if (kuerzel != null) z.kuerzel = String(kuerzel).trim(); z.rolle = rolleAltText(z.rolleArt, z.rolleNr);
+  }
+  function rolleArt(z) { return z && ROLLEN_ART[z.rolleArt] ? z.rolleArt : rolleAusAltText(z || {}).art; }
+  function rolleNr(z) { return z && ROLLEN_ART[z.rolleArt] ? z.rolleNr : rolleAusAltText(z || {}).nr; }
+  // Kürzel für Anzeige und Dateinamen: HZ1, UZ4, EZ1 – bei Sonstige das eingetippte Kürzel (sonst die Bezeichnung)
+  function zKuerzel(z) { if (!z) return ''; const a = rolleArt(z); return a === 'SO' ? (String(z.kuerzel || '').trim() || String(z.name || '').trim() || 'Zentrale') : a + rolleNr(z); }
+  // Langtext: „Unterzentrale 4“, „Hauptzentrale 1“, „Einzelzentrale 1“, „Sonstige“
+  function zentralenArt(z) { const a = rolleArt(z); return ROLLEN_ART[a] + (a === 'SO' ? '' : ' ' + rolleNr(z)); }
+  // Sortierung: HZ, EZ, UZ1, UZ2 …, Sonstige
+  function rollenRang(z) { if (!z) return 1000; const a = rolleArt(z), n = +rolleNr(z) || 0; return a === 'HZ' ? n / 1000 : a === 'EZ' ? 0.5 + n / 1000 : a === 'UZ' ? 1 + n : 500; }
+  function rollenIndex(z) { return rollenRang(z); }
 
   const ZENTRALEN = ['Clunid FMZ6000 D04', 'Clunid FMZ6000 D14', 'Clunid FMZ6000 D21', 'Clunid FMZ6000 D40', 'FMZ 5000 / Mod S', 'FMZ 5000 / Mod 4', 'FMZ 5000 / Mod 12', 'FMZ 5000 / Mod XL 21HE', 'FMZ 5000 / Mod XL 31HE', 'FMZ 5000 / Mod XL 96', 'FMZ 5000 / Mod XL 128', 'FMZ 4100 / Gab 6', 'FMZ 4100 / Gab 24', 'FMZ 4100 / Gab 24 sub', 'FMZ 4100 / Gab 32', 'FMZ 4100 / Gab 36', 'FMZ 4100 / Gab 96', 'FMZ 4100 / Gab 128', 'FMZ 3000', 'FMZ 2001'];
   const AUFTRAGSARTEN = ['Wartung', 'Inspektion', 'Reparatur', 'Erweiterung', 'Sonstiges'];
@@ -92,7 +125,7 @@
   const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei älterer Versionen
   const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
   const AKT_SPAETER = [];
-  const VERSION = '1.2.5';
+  const VERSION = '1.3.0';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -202,7 +235,8 @@
       a.melder = a.melder || []; a.gwAnzahl = a.gwAnzahl || {}; a.pruefjahre = a.pruefjahre || {};
       if (a.tp && typeof a.tp === 'object') { const t = a.tp; a.tp = t.nr ? ('6-' + t.nr + (t.bereich && t.bereich !== '--' ? t.bereich : '') + (t.suffix || '') + (t.extra || '')) : ''; }
       a.tp = a.tp || '';
-      if (!a.rolle) a.rolle = rolleAusTp(a.tp);
+      rolleNormalisieren(a);
+      gwZeilenNachziehen(a);
     });
     const neu = [];
     d.auftraege.forEach(function (a) {
@@ -224,6 +258,15 @@
     d.meta.version = 2;
     mitarbeiterEntdoppeln(d);
     return d;
+  }
+  // 1.3.0: Grenzwertlinien in der Prüfliste mit Loop = Liniennummer und Adresse „GW“ (bisher leer). Nur leere Felder werden gefüllt.
+  function gwZeilenNachziehen(z) {
+    if (!z.report || !Array.isArray(z.report.grenzwertLinien)) return;
+    const linie = {}; z.report.grenzwertLinien.forEach(function (g) { if (linie[g.gruppe] == null) linie[g.gruppe] = g.linie; });
+    z.melder.forEach(function (r) {
+      if (r.art !== 'grenzwert' || (r.loop !== '' && r.loop != null) || (r.adresse !== '' && r.adresse != null)) return;
+      const l = linie[String(r.gruppe)]; if (l == null) return; r.loop = /^\d+$/.test(String(l)) ? Number(l) : l; r.adresse = 'GW';
+    });
   }
   // Doppelte Mitarbeiter zusammenführen (1.0.4): Jede neu angelegte Datendatei bekommt die Kollegen aus mitarbeiter.js mit
   // eigenen IDs. Beim Import einer Datei eines anderen PCs kamen so alle Kollegen doppelt. Gleicher Name = gleiche Person:
@@ -541,10 +584,10 @@
     if (!da.length) return '';
     return '<div class="hinweisbox lesen"><b>Hinweise / Besonderheiten</b>' + da.map(function (e) { return '<div class="hw"><small>' + h(e.titel) + (e.link ? ' · <a href="' + e.link + '">bearbeiten</a>' : '') + '</small><div class="hwtext">' + h(e.rec.hinweise) + '</div></div>'; }).join('') + '</div>';
   }
-  function zKurztitel(z) { return zentralenArt(z) + (z.name ? ' · ' + z.name : ''); }
+  function zKurztitel(z) { return zKuerzel(z) + (z.name && z.name !== zKuerzel(z) ? ' · ' + z.name : ''); }
   // Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
   function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
-  function zName(z) { return z ? (z.name || zentralenArt(z)) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
+  function zName(z) { return z ? (z.name || zKuerzel(z)) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
   function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
   function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
   function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
@@ -601,8 +644,8 @@
       '<div><div class="gefahr"><button class="btn rot" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></details>' +
 
       '<h3>Brandmeldezentralen</h3>' +
-      (zs.length ? '<table class="liste"><thead><tr><th>Technischer Platz</th><th>Art</th><th>Bezeichnung</th><th>Typ Zentrale</th><th class="r">Melder/Elemente</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
-        return '<tr><td><b>' + h(z.tp || '–') + '</b></td><td>' + zentralenArt(z) + '</td><td>' + h(z.name) + '</td><td>' + h(z.zentrale) + '</td><td class="r">' + z.melder.length + '</td><td class="r nowrap"><a class="btn klein" href="#/zentrale/' + z.id + '">Ansehen</a> <a class="btn klein" href="#/zentrale/' + z.id + '/bearbeiten">Bearbeiten</a></td></tr>';
+      (zs.length ? '<table class="liste"><thead><tr><th>Technischer Platz</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ Zentrale</th><th class="r">Melder/Elemente</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
+        return '<tr><td><b>' + h(z.tp || '–') + '</b></td><td title="' + h(zentralenArt(z)) + '"><b>' + h(zKuerzel(z)) + '</b></td><td>' + h(z.name) + '</td><td>' + h(z.zentrale) + '</td><td class="r">' + z.melder.length + '</td><td class="r nowrap"><a class="btn klein" href="#/zentrale/' + z.id + '">Ansehen</a> <a class="btn klein" href="#/zentrale/' + z.id + '/bearbeiten">Bearbeiten</a></td></tr>';
       }).join('') + '</tbody></table>' : '<p class="leer">Noch keine Zentrale angelegt.</p>') +
       '<div class="leiste"><button class="btn primaer" data-a="zentraleNeuDialog" data-id="' + id + '">+ Zentrale hinzufügen</button></div>' +
 
@@ -627,7 +670,6 @@
 
   // Reihenfolge (1.0.4): Aufträge aus Inspektion/Wartung zuerst (neuester Zeitraum oben), darin Hauptzentrale, UZ 1, 2, 3 …;
   // Extra-Aufträge (Reparatur, Erweiterung, Sonstiges) am Ende.
-  function rollenRang(z) { if (!z) return 1000; const r = zentralenArt(z); if (r === 'Hauptzentrale') return 0; const m = r.match(/^Unterzentrale (\d+)/); return m ? +m[1] : 500; }
   function auftraegeSortieren(list) {
     return list.slice().sort(function (a, b) {
       const ea = a.pruefungId ? 0 : 1, eb = b.pruefungId ? 0 : 1; if (ea !== eb) return ea - eb;
@@ -637,7 +679,7 @@
       return String(a.auftragsnummer || '').localeCompare(String(b.auftragsnummer || ''));
     });
   }
-  function zZelle(z) { return z ? '<b>' + h(zentralenArt(z)) + '</b>' + (z.name ? ' · ' + h(z.name) : '') + (z.tp ? '<br><small>' + h(z.tp) + '</small>' : '') : '<small>ohne Zentrale</small>'; }
+  function zZelle(z) { return z ? '<b>' + h(zKuerzel(z)) + '</b>' + (z.name ? ' · ' + h(z.name) : '') + (z.tp ? '<br><small>' + h(z.tp) + '</small>' : '') : '<small>ohne Zentrale</small>'; }
   function auftragsTabelle(list, ohneKunde) {
     if (!list.length) return '<p class="leer">Keine Aufträge vorhanden.</p>';
     return '<table class="liste"><thead><tr><th>Auftragsnr.</th>' + (ohneKunde ? '' : '<th>Kunde</th>') + '<th>Zentrale</th><th>Art</th><th>Zeitraum</th><th class="r">Richtzeit</th><th class="r">Ist</th><th class="r">Rest</th><th>Belastung</th><th>Status</th></tr></thead><tbody>' +
@@ -764,7 +806,7 @@
     const zeilen = z.melder.filter(function (r) { return filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.modul, r.bemerkung, r.einbau], f); });
     const jahre = Object.keys(z.pruefjahre).sort().reverse();
     const kopf = '<div class="kopfzeile"><a href="#/kunde/' + z.kundeId + '">← Kundenblatt</a></div>' +
-      '<h2>' + h(z.name || zentralenArt(z)) + ' <small>' + h(z.tp) + ' · ' + zentralenArt(z) + '</small></h2>' +
+      '<h2>' + h(z.name || zKuerzel(z)) + ' <small>' + h(z.tp) + ' · ' + h(zKuerzel(z)) + ' (' + h(zentralenArt(z)) + ')</small></h2>' +
       '<div class="tabs"><a class="tab ' + (bearbeiten ? '' : 'aktiv') + '" href="#/zentrale/' + id + '">Ansehen</a><a class="tab ' + (bearbeiten ? 'aktiv' : '') + '" href="#/zentrale/' + id + '/bearbeiten">Bearbeiten</a></div>' +
       hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }]) + hinweisFeld('anlage', z, 'Zentrale');
     const suche = '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="m' + id + '" value="' + h(ui.filter['m' + id] || '') + '">';
@@ -786,7 +828,7 @@
     const MZ = function (r, k, w) { return '<td><input data-m="' + id + ':' + r.id + ':' + k + '" value="' + h(r[k]) + '"' + (w ? ' style="width:' + w + '"' : '') + '></td>'; };
     return kopf + '<div class="karte"><div class="raster">' +
       feld('Technischer Platz', '<input data-tp="' + id + '" value="' + h(z.tp) + '" placeholder="6-012345-678-90">') +
-      feld('Haupt- / Unterzentrale', sel(B + 'rolle', zentralenArt(z), ROLLEN)) + feld('Bezeichnung (z. B. UZ5)', inp(B + 'name', z.name)) + feld('Typ Zentrale', sel(B + 'zentrale', z.zentrale, ZENTRALEN, '– wählen –')) +
+      rollenFelder(rolleArt(z), rolleNr(z), z.kuerzel, B) + feld('Bezeichnung', inp(B + 'name', z.name, 'text', 'placeholder="z. B. Gaslöschung, Halle 3"')) + feld('Typ Zentrale', sel(B + 'zentrale', z.zentrale, ZENTRALEN, '– wählen –')) +
       feld('Objekt', inp(B + 'objekt', z.objekt)) + feld('Installationsort', inp(B + 'installationsort', z.installationsort), 'breit') + feld('Notiz', inp(B + 'notiz', z.notiz), 'breit') +
       '</div></div>' +
       '<h3>Aufbau <small>(' + z.melder.length + ' Zeilen)</small></h3>' +
@@ -805,10 +847,14 @@
       '<div class="gefahr"><button class="btn rot" data-a="zentraleLoeschen" data-id="' + id + '">Zentrale löschen</button></div>';
   };
 
+  function exportPfadBeispiel(p) {
+    const k = finde('kunden', p.kundeId) || {}; const z = zentralenVon(p.kundeId).filter(function (x) { return x.melder.length; })[0];
+    return [ordnerName(k.ort, 'Ohne Ort'), ordnerName(k.name, 'Ohne Kundenname'), z ? ordnerName(z.tp, 'Ohne TP') : 'TP', '01_Melderprüfliste', (z ? prueflistenName(z, p.jahr) : 'HZ1_Melderprüfliste_' + p.jahr) + '.xlsx'].join('\\');
+  }
   // Prüfung (Inspektion/Wartung eines Quartals)
   // 1.2.2: beide Tabellen der Prüfung mit gleichen Spalten (exakt untereinander); Auftrag = Beschreibung fett, darunter Nummer + Stunden
   const PR_COLS = '<colgroup><col style="width:30%"><col style="width:34%"><col style="width:20%"><col style="width:16%"></colgroup>';
-  function prZentrale(z) { return z ? '<b>' + h(z.name || zentralenArt(z)) + (z.name ? ' · ' + zentralenArt(z) : '') + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
+  function prZentrale(z) { return z ? '<b>' + h(z.name || zKuerzel(z)) + (z.name ? ' · ' + h(zKuerzel(z)) : '') + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
   function prAuftrag(a) {
     const nr = h(a.auftragsnummer || '(ohne Nr.)'), std = zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.';
     return a.beschreibung ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.beschreibung) + '</b></a><br><small>' + nr + ' · ' + std + '</small>'
@@ -830,7 +876,7 @@
       '<h3>Team dieser ' + h(p.art) + '</h3><div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
       sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
       (team.length ? '' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
-      '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a></div>' +
+      '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
       '<h3>Zentralen & Prüflisten</h3>' +
       (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
         const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art);
@@ -848,7 +894,9 @@
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
       '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
       pruefungPlanung(p, team) +
-      '<h3>Abschluss & Export</h3><div class="karte"><p>Erzeugt einen Ordner mit der Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> sowie der <b>Stundenberechnung</b> aller Aufträge dieser ' + h(p.art) + '.</p>' +
+      '<h3>Abschluss & Export</h3><div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in der Ordnerstruktur des Firmenservers:</p>' +
+      '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
+      '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gibt es über den eigenen Knopf oben.</p>' +
       '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn primaer" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>' +
       '<div class="gefahr"><button class="btn rot" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button> <small class="hinweis">Die Haken in den Prüflisten bleiben erhalten.</small></div>';
   };
@@ -956,7 +1004,7 @@
   }
 
   // ---------- Stundenblatt (wie Stundenvorlage) ----------
-  function kurzZentrale(z) { if (!z) return ''; const r = zentralenArt(z); if (r === 'Hauptzentrale') return 'HZ'; const m = r.match(/^Unterzentrale (\d+)/); return m ? 'UZ' + m[1] : (z.name || 'Zentrale'); }
+  function kurzZentrale(z) { return zKuerzel(z); }
   function stundenZeilen(p) {
     // 1.2.0: nur die Aufträge, die dieser Prüfung zugeordnet sind (Aufträge ohne Prüfung haben ihr eigenes Stundenblatt)
     return auftraegeDerPruefung(p);
@@ -1242,8 +1290,14 @@
     band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
       (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
       '<a class="btn klein" href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Was ist neu?</a>' +
-      '<span class="hinweis">Danach unter „Einstellungen“ (Zahnrad oben rechts) → „Update einspielen“ die Zip-Datei wählen.</span>' +
+      // 1.3.0: Zip direkt aus dem Band einspielen (vorher nur über Einstellungen)
+      '<label class="btn klein" id="updateBandZip" title="Heruntergeladene Zip-Datei wählen – ersetzt nur die Programmdateien, Daten bleiben">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label>' +
+      '<span class="hinweis">Erst herunterladen, dann „Update einspielen“ und die Zip-Datei wählen.</span>' +
       '<button type="button" class="btn klein dezent" id="updateBandZu" title="Erst wieder bei der nächsten neuen Version anzeigen">Ausblenden</button>';
+    band.querySelector('#updateBandZip').addEventListener('click', function (e) {
+      if (ordnerHandle) return; e.preventDefault();
+      toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter „Daten“ → Programmordner wählen.', 'fehler');
+    });
     band.querySelector('#updateBandZu').onclick = function () { try { localStorage.setItem(UPD_KEY, updateInfo.version); } catch (e) { /* egal */ } band.remove(); };
   }
   function updateKarteHtml() {
@@ -1512,15 +1566,28 @@
   });
 
   // ---------- Projektreport ----------
+  // Fortschritt beim Lesen (FMZ-6000-Reports haben oft mehrere hundert Seiten)
+  function lesenFenster(name, text, prozent) {
+    let el = $('#lesenFenster');
+    if (text == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'lesenFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>Projektreport wird gelesen …</h3><p class="hinweis"></p><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
+    $('.hinweis', el).textContent = name || ''; $('.updtext', el).textContent = text; $('.balken i', el).style.width = (prozent || 0) + '%';
+  }
   async function pdfSeiten(file) {
-    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = [];
-    for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); pages.push(MXReport.itemsToLines((await pg.getTextContent()).items)); }
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; let defekt = 0;
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (i === 1 || i % 10 === 0 || i === doc.numPages) { lesenFenster(file.name, 'Seite ' + i + ' von ' + doc.numPages, Math.round(i / doc.numPages * 100)); await new Promise(function (r) { setTimeout(r, 0); }); }
+      // einzelne beschädigte Seiten (kommt bei Schaltplan-Seiten am Ende vor) überspringen statt den ganzen Import abzubrechen
+      try { const pg = await doc.getPage(i); pages.push(MXReport.itemsToLines((await pg.getTextContent()).items)); } catch (e) { pages.push([]); defekt++; }
+    }
+    pages.defekt = defekt;
     return pages;
   }
   async function reportLesen(file) {
-    toast('Projektreport wird gelesen …');
-    const res = MXReport.parseReport(await pdfSeiten(file));
-    if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine FMZ-Projektdokumentation?');
+    let res;
+    try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); if (pages.defekt) res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); }
+    finally { lesenFenster(); }
+    if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
     return res;
   }
   function zeilenId(r) {
@@ -1544,12 +1611,12 @@
     z.melder = neu.concat(z.melder.filter(function (r) { return r.art === 'manuell'; }));
   }
   function reportAnwenden(z, res, file) {
-    z.report = { loopMelder: res.loopMelder, grenzwertLinien: res.grenzwertLinien, steuerLinien: res.steuerLinien, aktoren: res.aktoren, relais: res.relais, gruppenTexte: res.gruppenTexte, projekt: res.projekt };
+    z.report = { typ: res.typ || '5000', loopMelder: res.loopMelder, grenzwertLinien: res.grenzwertLinien, steuerLinien: res.steuerLinien, aktoren: res.aktoren, relais: res.relais, gruppenTexte: res.gruppenTexte, projekt: res.projekt };
     z.gwListe = res.grenzwertLinien; z.reportName = file.name; z.reportDatum = heute();
     if (!z.name && res.projekt.anlage) z.name = res.projekt.anlage;
     if (!z.installationsort) z.installationsort = [res.projekt.strasse, res.projekt.ort].filter(Boolean).join(', ');
     melderNeuAufbauen(z); touch(z);
-    toast(res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.', 'ok');
+    toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.', 'ok');
     if (res.warnungen && res.warnungen.length) reportWarnungen(res.warnungen, file);
   }
   // Was der Report-Import nicht lesen konnte, muss sichtbar sein – sonst fehlen Melder unbemerkt in der Prüfliste (1.2.5)
@@ -1575,22 +1642,50 @@
     dlg.returnValue = ''; dlg.showModal();
     const f = dlg.querySelector('input:not([type=hidden])'); if (f) f.focus();
   }
-  function rolleVorschlag(kid) { const zs = kid ? zentralenVon(kid) : []; if (!zs.some(function (z) { return zentralenArt(z) === 'Hauptzentrale'; })) return 'Hauptzentrale'; for (let i = 1; i <= 10; i++) { if (!zs.some(function (z) { return zentralenArt(z) === 'Unterzentrale ' + i; })) return 'Unterzentrale ' + i; } return 'Sonstige'; }
+  // Vorschlag für eine neue Zentrale: erste fehlt → HZ1, sonst nächste freie UZ-Nummer
+  function rolleVorschlag(kid) {
+    const zs = kid ? zentralenVon(kid) : [];
+    if (!zs.some(function (z) { const a = rolleArt(z); return a === 'HZ' || a === 'EZ'; })) return { art: 'HZ', nr: '1' };
+    for (let i = 1; i <= 99; i++) { if (!zs.some(function (z) { return rolleArt(z) === 'UZ' && +rolleNr(z) === i; })) return { art: 'UZ', nr: String(i) }; }
+    return { art: 'SO', nr: '' };
+  }
+  // Rolle + Nummer (+ Kürzel bei Sonstige). Mit `bind` direkt an die Zentrale gebunden, sonst Dialogfelder dRolle/dRolleNr/dKuerzel
+  function rollenFelder(art, nr, kuerzel, bind) {
+    const so = art === 'SO';
+    return '<div class="rollenfelder">' + feld('Rolle', sel(bind ? bind + 'rolleArt' : '', art, ROLLEN_AUSWAHL, null, bind ? '' : 'id="dRolle"')) +
+      '<label class="feld rnr"' + (so ? ' hidden' : '') + '><span>Nummer</span><input ' + (bind ? 'data-b="' + bind + 'rolleNr"' : 'id="dRolleNr"') + ' value="' + h(nr) + '" inputmode="numeric" style="width:70px"></label>' +
+      '<label class="feld rkz"' + (so ? '' : ' hidden') + '><span>Kürzel</span><input ' + (bind ? 'data-b="' + bind + 'kuerzel"' : 'id="dKuerzel"') + ' value="' + h(kuerzel || '') + '" placeholder="z. B. GLZ1" style="width:110px"></label></div>';
+  }
+  // Rolle aus dem Report: FMZ 6000 nennt Einzel-/Haupt-/Unterzentrale + Zentralennummer, FMZ 5000 nur bei Hauptzentralen eindeutig
+  function rolleAusReport(res) {
+    const p = (res && res.projekt) || {}; const zn = String(p.zentralennummer || '').trim(); const nr = /^\d+$/.test(zn) && +zn > 0 ? String(+zn) : '1';
+    if (res && res.typ === '6000') { const t = String(p.zentralentyp || ''); if (/^Einzel/i.test(t)) return { art: 'EZ', nr: nr }; if (/^Haupt/i.test(t)) return { art: 'HZ', nr: nr }; if (/^Unter/i.test(t)) return { art: 'UZ', nr: nr }; return null; }
+    if (/^Hauptzentrale/i.test(String(p.projekttyp || ''))) return { art: 'HZ', nr: nr };
+    return null;
+  }
   function zentraleFormular(mitKunde, kid) {
     return (mitKunde ? feld('Kundenname', '<input id="dKName">') + '<div class="raster2">' + feld('Straße', '<input id="dKStr">') + feld('PLZ', '<input id="dKPlz">') + feld('Ort', '<input id="dKOrt">') + '</div><h4>Erste Brandmeldezentrale (optional)</h4>' : '') +
       feld('Technischer Platz', '<input id="dTP" placeholder="6-012345-678-90">') +
-      feld('Haupt- / Unterzentrale', sel('', rolleVorschlag(kid), ROLLEN, null, 'id="dRolle"')) +
-      feld('Bezeichnung (z. B. UZ5)', '<input id="dName">') +
-      feld('Projektreport (PDF) für den Aufbau – optional', '<input type="file" id="dPdf" accept=".pdf">') +
+      rollenFelder(rolleVorschlag(kid).art, rolleVorschlag(kid).nr, '') +
+      feld('Bezeichnung', '<input id="dName" placeholder="z. B. Gaslöschung, Halle 3">') +
+      feld('Projektreport (PDF) für den Aufbau – optional (FMZ 5000 oder FMZ 6000)', '<input type="file" id="dPdf" accept=".pdf">') +
+      '<p class="hinweis">Steht im Report die Rolle (FMZ 6000: Einzel-/Haupt-/Unterzentrale, FMZ 5000: Hauptzentrale), wird sie samt Zentralennummer übernommen.</p>' +
       (mitKunde ? '<p class="hinweis">Ohne Kundennamen werden Name und Adresse aus dem Report übernommen.</p>' : '');
   }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'dRolle') return; const box = e.target.closest('.rollenfelder'); const so = e.target.value === 'SO';
+    box.querySelector('.rnr').hidden = so; box.querySelector('.rkz').hidden = !so;
+  });
+  function dialogRolle() { const r = $('#dRolle'); return r ? { art: r.value, nr: ($('#dRolleNr') || {}).value, kuerzel: ($('#dKuerzel') || {}).value } : null; }
   async function zentraleAnlegen(kid, tp, name, file, res, rolle) {
     tp = tpNorm(tp);
     if (tp && !TP_RE.test(tp) && !confirm('„' + tp + '“ sieht nicht wie ein Technischer Platz aus (6-012345-678-90 oder 6-012345-678-90-001). Trotzdem verwenden?')) return null;
     const dop = tpVergeben(tp); if (dop) { toast('Technischer Platz ' + tp + ' gibt es schon bei ' + kundeName(dop.kundeId) + '.', 'fehler'); return null; }
     if (file && !res) res = await reportLesen(file);
     const k = finde('kunden', kid);
-    const z = { id: uid(), kundeId: kid, tp: tp, rolle: rolle || rolleVorschlag(kid), name: name || '', objekt: k ? k.name : '', installationsort: k ? [k.strasse, kundeOrt(k)].filter(Boolean).join(', ') : '', zentrale: '', notiz: '', melder: [], gwAnzahl: {}, pruefjahre: {}, geaendert: Date.now() };
+    const vor = rolle || rolleVorschlag(kid); const ausReport = rolleAusReport(res);
+    const z = { id: uid(), kundeId: kid, tp: tp, rolle: '', kuerzel: '', name: name || '', objekt: k ? k.name : '', installationsort: k ? [k.strasse, kundeOrt(k)].filter(Boolean).join(', ') : '', zentrale: '', notiz: '', melder: [], gwAnzahl: {}, pruefjahre: {}, geaendert: Date.now() };
+    if (ausReport) rolleSetzen(z, ausReport.art, ausReport.nr, ''); else rolleSetzen(z, vor.art, vor.nr, vor.kuerzel);
     D.anlagen.push(z);
     if (res) reportAnwenden(z, res, file); else touch(z);
     return z;
@@ -1618,17 +1713,27 @@
     const tage = arbeitstage(beginn, ende); zeiten.forEach(function (z) { if (tage.indexOf(z.datum) < 0) tage.push(z.datum); }); tage.sort();
     return { objekt: kundeName(a0.kundeId), art: titel || a0.art, beginn: beginn, ende: ende, positionen: pos, mitarbeiter: mas, zeiten: zeiten, tage: tage };
   }
+  // Ordner-/Dateinamen wie auf dem Firmenserver: Leerzeichen und Umlaute bleiben, nur in Windows verbotene Zeichen werden ersetzt
+  function ordnerName(s, ersatz) { const t = String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 100); return t || ersatz; }
+  function prueflistenName(z, jahr) { return ordnerName(zKuerzel(z), 'Zentrale') + '_Melderprüfliste_' + jahr; }
+  // 1.3.0: Export der Prüfung in der Serverstruktur Ort\Kunde\TP\01_Melderprüfliste\Kürzel_Melderprüfliste_Jahr (.xlsx + .pdf).
+  // Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gehört nicht dazu (eigener Knopf).
   async function pruefungDateien(p) {
-    const files = []; const jahr = String(p.jahr);
+    const files = []; const jahr = String(p.jahr); const k = finde('kunden', p.kundeId) || {};
+    const basisPfad = [ordnerName(k.ort, 'Ohne Ort'), ordnerName(k.name, 'Ohne Kundenname')];
+    const ohne = [];
     for (const z of zentralenVon(p.kundeId)) {
-      if (!z.melder.length) continue;
-      const d = prueflistenDaten(z, jahr); const n = dateiname((z.tp || z.name) + '_Melderpruefliste_' + jahr);
-      files.push({ name: n + '.xlsx', blob: await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen) });
-      files.push({ name: n + '.pdf', blob: MXExport.prueflistePdf(d.info, d.quartale, d.zeilen) });
+      if (!z.melder.length) { ohne.push(zKuerzel(z)); continue; }
+      const d = prueflistenDaten(z, jahr); const n = prueflistenName(z, jahr);
+      const pfad = basisPfad.concat([ordnerName(z.tp, 'Ohne TP ' + ordnerName(zKuerzel(z), '')), '01_Melderprüfliste']);
+      files.push({ pfad: pfad, name: n + '.xlsx', blob: await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen) });
+      files.push({ pfad: pfad, name: n + '.pdf', blob: MXExport.prueflistePdf(d.info, d.quartale, d.zeilen) });
     }
-    const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz);
-    if (au.length) files.push({ name: dateiname('Stundenberechnung_' + p.art + '_Q' + p.quartal + '_' + jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, p.art + ' Q' + p.quartal + '/' + jahr)) });
-    return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files };
+    return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files, ohneMelder: ohne };
+  }
+  async function stundenPruefungBlob(p) {
+    const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz); if (!au.length) return null;
+    return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, p.art + ' Q' + p.quartal + '/' + p.jahr)) };
   }
 
   // ---------- Aktionen ----------
@@ -1658,14 +1763,14 @@
       if (dop && !confirm('Es gibt bereits einen Kunden „' + dop.name + '“. Trotzdem einen weiteren anlegen?')) { location.hash = '#/kunde/' + dop.id; return; }
       const po = plzOrt(ko || (res && res.projekt.ort) || ''); const k = { id: uid(), name: name, strasse: ks || (res && res.projekt.strasse) || '', plz: kp || po.plz, ort: po.ort, kontakte: [], geaendert: Date.now() };
       D.kunden.push(k); speichern();
-      if (tp || file || zn) await zentraleAnlegen(k.id, tp, zn, file, res, $('#dRolle').value);
+      if (tp || file || zn) await zentraleAnlegen(k.id, tp, zn, file, res, dialogRolle());
       location.hash = '#/kunde/' + k.id;
     });
   };
   AKT.zentraleNeuDialog = function (b) {
     const kid = b.dataset.id;
     dialog('<h3>Brandmeldezentrale hinzufügen</h3>' + zentraleFormular(false, kid) + '<div class="leiste"><button class="btn primaer" value="ok">Hinzufügen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', async function () {
-      const z = await zentraleAnlegen(kid, $('#dTP').value, $('#dName').value.trim(), $('#dPdf').files[0], null, $('#dRolle').value);
+      const z = await zentraleAnlegen(kid, $('#dTP').value, $('#dName').value.trim(), $('#dPdf').files[0], null, dialogRolle());
       if (z) location.hash = '#/zentrale/' + z.id + '/bearbeiten';
     });
   };
@@ -1764,18 +1869,32 @@
     z.melder.forEach(function (r) { if (!filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau], f)) return; const hk = pj.haken[r.id] = pj.haken[r.id] || {}; if (an) { if (!hk[q]) hk[q] = true; } else delete hk[q]; });
     touch(z); neuZeichnen();
   };
-  AKT.exportPLxlsx = async function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), dateiname((z.tp || z.name) + '_Melderpruefliste_' + b.dataset.j) + '.xlsx'); };
-  AKT.exportPLpdf = function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), dateiname((z.tp || z.name) + '_Melderpruefliste_' + b.dataset.j) + '.pdf'); };
+  AKT.exportPLxlsx = async function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };
+  AKT.exportPLpdf = function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.pdf'); };
+  function exportHinweis(r) { return r.ohneMelder.length ? ' ' + r.ohneMelder.join(', ') + ' ohne Melder übersprungen.' : ''; }
   AKT.exportOrdner = async function (b) {
     const p = finde('pruefungen', b.dataset.id);
     try {
       const dir = await window.showDirectoryPicker({ mode: 'readwrite' }); const r = await pruefungDateien(p);
-      const sub = await dir.getDirectoryHandle(r.basis, { create: true });
-      for (const f of r.files) { const fh = await sub.getFileHandle(f.name, { create: true }); const w = await fh.createWritable(); await w.write(f.blob); await w.close(); }
-      toast(r.files.length + ' Dateien im Ordner „' + r.basis + '“ gespeichert', 'ok');
+      if (!r.files.length) return toast('Keine Zentrale mit Meldern – nichts zu exportieren.', 'fehler');
+      const ziele = [];
+      for (const f of r.files) {
+        let d = dir; for (const teil of f.pfad) d = await d.getDirectoryHandle(teil, { create: true });
+        let da = false; try { await d.getFileHandle(f.name); da = true; } catch (e) { /* neu */ }
+        ziele.push({ d: d, f: f, da: da });
+      }
+      const vorhanden = ziele.filter(function (x) { return x.da; });
+      if (vorhanden.length && !confirm(vorhanden.length + ' Datei(en) gibt es dort schon, z. B. „' + vorhanden[0].f.pfad.concat(vorhanden[0].f.name).join('\\') + '“.\n\nMit dem aktuellen Stand überschreiben?')) return;
+      for (const x of ziele) { const fh = await x.d.getFileHandle(x.f.name, { create: true }); const w = await fh.createWritable(); await w.write(x.f.blob); await w.close(); }
+      toast(r.files.length + ' Dateien gespeichert unter „' + (dir.name ? dir.name + '\\' : '') + r.files[0].pfad.slice(0, 2).join('\\') + '“.' + exportHinweis(r), 'ok');
     } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Export fehlgeschlagen: ' + e.message, 'fehler'); } }
   };
-  AKT.exportZip = async function (b) { const r = await pruefungDateien(finde('pruefungen', b.dataset.id)); const zip = new JSZip(); const f = zip.folder(r.basis); r.files.forEach(function (x) { f.file(x.name, x.blob); }); download(await zip.generateAsync({ type: 'blob' }), r.basis + '.zip'); };
+  AKT.exportZip = async function (b) {
+    const r = await pruefungDateien(finde('pruefungen', b.dataset.id)); if (!r.files.length) return toast('Keine Zentrale mit Meldern – nichts zu exportieren.', 'fehler');
+    const zip = new JSZip(); r.files.forEach(function (x) { zip.file(x.pfad.concat(x.name).join('/'), x.blob); });
+    download(await zip.generateAsync({ type: 'blob' }), r.basis + '.zip'); if (r.ohneMelder.length) toast(exportHinweis(r).trim());
+  };
+  AKT.exportStundenPruefung = async function (b) { const x = await stundenPruefungBlob(finde('pruefungen', b.dataset.id)); if (!x) return toast('Diese Prüfung hat noch keine Aufträge.', 'fehler'); download(x.blob, x.name); };
   AKT.exportStunden = async function (b) { const a = finde('auftraege', b.dataset.id); download(await MXExport.stundenXlsx(stundenDaten([a])), dateiname('Stundenberechnung_' + (a.auftragsnummer || kundeName(a.kundeId))) + '.xlsx'); };
   AKT.abschliessen = function (b) { const a = finde('auftraege', b.dataset.id); a.status = 'abgeschlossen'; touch(a); neuZeichnen(); };
   AKT.auftragLoeschen = function (b) { if (!confirm('Auftrag mit allen erfassten Zeiten löschen?')) return; const a = finde('auftraege', b.dataset.id); a.geloescht = true; touch(a); location.hash = '#/kunde/' + a.kundeId; };
@@ -1915,7 +2034,9 @@
         const p = el.dataset.b.split(':'); const typ = p[0];
         const coll = { kunde: 'kunden', anlage: 'anlagen', auftrag: 'auftraege', pruefung: 'pruefungen', ma: 'mitarbeiter', feedback: 'feedback' }[typ];
         const rec = coll && finde(coll, p[1]); if (!rec) return;
-        setzePfad(rec, p[2], val); touch(rec);
+        setzePfad(rec, p[2], val);
+        if (typ === 'anlage' && /^(rolleArt|rolleNr|kuerzel)$/.test(p[2])) { rolleSetzen(rec, rec.rolleArt, rec.rolleNr, rec.kuerzel); touch(rec); return neuZeichnen(); }
+        touch(rec);
         if (typ === 'kunde' && p[2] === 'name') kundeImKopf(['kunde', rec.id]);
         if (typ === 'auftrag' || typ === 'pruefung') return neuZeichnen();
         return;

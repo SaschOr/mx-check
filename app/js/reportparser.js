@@ -1,4 +1,4 @@
-/* MX Check – Parser für Minimax-Projektdokumentation (FMZ 5000) */
+/* MX Check – Parser für Minimax-Projektdokumentation (FMZ 5000 und FMZ 6000, Typ wird automatisch erkannt) */
 (function (root) {
   // pdf.js-Textelemente einer Seite -> Zeilen (Strings, Spalten durch 2+ Leerzeichen getrennt)
   function itemsToLines(items) {
@@ -32,9 +32,22 @@
     return r;
   }
 
+  // FMZ 6000: Artikel „Multisensor Detector OWMX SA-I“ → „OWMX SA-I“, Zusätze in Klammern/Anführungszeichen weg
+  function kurzTyp6000(t) {
+    t = String(t || '').trim().replace(/""/g, '"').replace(/^"(.*)"$/, '$1').replace(/"[^"]*"/g, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const m = t.match(/^(?:Multisensor|Optical Smoke|Heat|Ionisation Smoke) Detector\s+(.+)$/);
+    return m ? m[1] : t;
+  }
+  function istReport6000(pages) {
+    const p1 = (pages[0] || []).map(function (l) { return l.text.trim(); });
+    if (p1.indexOf('Zentralentyp:') >= 0 && p1.indexOf('Zentralenname:') >= 0) return true;
+    return pages.some(function (lines) { return lines[0] && lines[0].text.trim() === 'Loopaufbau'; });
+  }
+
   // pages: Array von Arrays mit Zeilenobjekten (siehe itemsToLines)
   function parseReport(pages) {
-    const res = { projekt: {}, loopMelder: [], grenzwertLinien: [], steuerLinien: [], relais: [], aktoren: [], gruppenTexte: {}, warnungen: [] };
+    if (istReport6000(pages)) return parseReport6000(pages);
+    const res = { typ: '5000', projekt: {}, loopMelder: [], grenzwertLinien: [], steuerLinien: [], relais: [], aktoren: [], gruppenTexte: {}, warnungen: [] };
     const all = [];
     pages.forEach(function (lines, pi) { lines.forEach(function (l) { all.push({ p: pi + 1, t: l.text.trim(), raw: l.text, x0: l.x0, items: l.items || [] }); }); });
 
@@ -132,17 +145,132 @@
     return res;
   }
 
+  // ---------- FMZ 6000 (1.3.0) ----------
+  // Aufbau: Seite 1 Kopf (Zentralenname/-nummer/-typ, Netzteil), „Module“ (je Modul eine Seite: Grenzwert-Linien,
+  // Steuergruppen SG1–6, Relais 1–8), „Gruppen“, „Loopaufbau“ (je Loopteilnehmer: Position, Adresse, Artikel und
+  // Komponenten Melder/Input/Aktor mit Gruppe). Hardwarezuordnung = Schiene, Modul (Steckplatz), Stich 1A/1B = Loop 1,
+  // 2A/2B = Loop 2, Position, Adresse. In der Prüfliste steht als Modul „S1-M5“ (Schiene 1, Steckplatz 5).
+  const SEKTIONEN_6000 = ['Zentralenname:', 'Netzwerkteilnehmer', 'Externe Geräte', 'Module', 'Bereichsbedienfeld', 'Gruppen', 'Loopaufbau', 'Schaltplan', 'Wochenschaltuhr', 'Gas-LB-Bausteine'];
+  function modul6000(schiene, modul) { return 'S' + schiene + '-M' + modul; }
+  function parseReport6000(pages) {
+    const res = { typ: '6000', projekt: {}, loopMelder: [], grenzwertLinien: [], steuerLinien: [], relais: [], aktoren: [], gruppenTexte: {}, warnungen: [], teilnehmer: 0 };
+    const p1 = (pages[0] || []).map(function (l) { return l.text.trim(); });
+    const wert = function (k) { const i = p1.indexOf(k); return i >= 0 && p1[i + 1] != null && !/:$/.test(p1[i + 1]) ? p1[i + 1] : ''; };
+    res.projekt = { kunde: '', anlage: wert('Zentralenname:'), strasse: '', ort: '', ersteller: '', zentralennummer: wert('Zentralennummer:'), zentralentyp: wert('Zentralentyp:'), netzteil: wert('Netzteil:') };
+    res.projekt.projekttyp = res.projekt.zentralentyp ? 'FMZ 6000 – ' + res.projekt.zentralentyp : 'FMZ 6000';
+    const all = [];
+    pages.forEach(function (lines, pi) { lines.forEach(function (l, li) { all.push({ p: pi + 1, erste: li === 0, t: l.text.trim(), y: l.y, items: l.items || [] }); }); });
+    const fuss = function (t) { return /^Projektdokumentation\s/.test(t); };
+    const nurText = function (t) { return t.replace(/\s+/g, ' ').trim(); };
+
+    // --- Module: Grenzwert, Steuergruppe, Relais
+    let section = '', mod = null, puffer = [], eintrag = null;
+    function abschluss() { if (eintrag && mod) { eintrag.text = nurText(puffer.join(' ')); mod.liste.push(eintrag); } eintrag = null; puffer = []; }
+    // Loopaufbau-Zustand
+    let schiene = null, modNr = null, loop = null, tn = null, erwartet = '', block = null;
+    function blockAbschluss() {
+      if (!block) return;
+      const b = block; block = null; if (!tn) return;
+      const spalte = function (x) { let k = null; b.kopf.forEach(function (c) { if (c.x <= x + 3) k = c.n; }); return k; };
+      const zeilen = []; // Zeilen mit Gruppennummer = eine Zuordnung
+      const rest = [];
+      b.zeilen.forEach(function (l) {
+        const z = { y: l.y, w: {} };
+        l.items.forEach(function (it) { const k = spalte(it.x); if (!k) return; z.w[k] = ((z.w[k] || '') + ' ' + it.s).trim(); });
+        if (z.w['Gruppe:'] && /^\d+$/.test(z.w['Gruppe:'])) zeilen.push(z); else rest.push(z);
+      });
+      if (!zeilen.length) return;
+      rest.forEach(function (r) { // umbrochene Texte gehören zur nächstgelegenen Zeile
+        let best = zeilen[0]; zeilen.forEach(function (z) { if (Math.abs(z.y - r.y) < Math.abs(best.y - r.y)) best = z; });
+        Object.keys(r.w).forEach(function (k) { if (k === 'Gruppe:' || k === 'LB:') return; best.w[k] = best.w[k] ? (r.y > best.y ? r.w[k] + ' ' + best.w[k] : best.w[k] + ' ' + r.w[k]) : r.w[k]; });
+      });
+      zeilen.forEach(function (z) {
+        const g = z.w['Gruppe:'], gt = nurText(z.w['Gruppentext:'] || '');
+        if (gt && !res.gruppenTexte[g]) res.gruppenTexte[g] = gt;
+        const basis = { gruppe: g, modul: modul6000(tn.schiene, tn.modul), schiene: tn.schiene, steckplatz: tn.modul, loop: tn.loop, position: tn.position, adresse: tn.adresse, artikel: tn.artikelnr, teilnehmer: tn.artikel };
+        if (b.art === 'Aktor') res.aktoren.push(Object.assign(basis, { ausgang: z.w['Anschluss:'] || '', text: gt }));
+        else {
+          const nr = b.art === 'Input' ? z.w['Input:'] : z.w['Melder:'];
+          const txt = nurText(b.art === 'Input' ? z.w['Inputtext:'] || '' : z.w['Meldertext:'] || '');
+          res.loopMelder.push(Object.assign(basis, { melder: /^\d+$/.test(nr || '') ? nr : '', text: txt || gt, komponente: b.art }));
+        }
+      });
+    }
+    for (let i = 0; i < all.length; i++) {
+      const l = all[i], t = l.t;
+      if (fuss(t)) continue;
+      if (l.erste && SEKTIONEN_6000.indexOf(t) >= 0) { abschluss(); blockAbschluss(); if (t !== section) { section = t; mod = null; } continue; }
+      if (section === 'Module') {
+        if (/^Technologie:?\s/.test(t)) {
+          abschluss();
+          const typ = (all[i + 1] && all[i + 1].t) || ''; const zahlen = [];
+          for (let k = i + 2; k < Math.min(all.length, i + 6) && zahlen.length < 2; k++) { if (/^\d+$/.test(all[k].t)) zahlen.push(all[k].t); else break; }
+          const art = /^Grenzwert/.test(typ) ? 'gw' : /^Steuergruppe/.test(typ) ? 'sg' : /^Relais/.test(typ) ? 'rel' : '';
+          mod = art && zahlen.length === 2 ? { art: art, modul: modul6000(zahlen[1], zahlen[0]), liste: art === 'gw' ? res.grenzwertLinien : art === 'sg' ? res.steuerLinien : res.relais } : null;
+          if (mod) i += 1 + zahlen.length;
+          continue;
+        }
+        if (!mod) continue;
+        if (/^Spannungsquelle:|^Netzteil-Ausgang$/.test(t)) continue;
+        let r = t;
+        const ende = mod.art === 'gw' ? /^Linie\d+-$/.test(r) : mod.art === 'sg' ? /^\+\s+SG\d+-$/.test(r) : /^Common \d+$/.test(r);
+        if (ende) { abschluss(); continue; }
+        r = r.replace(/^Linie\d+\+\s*/, '').replace(/^SG\d+$/, '').replace(/^N\.[CO]\.\s*\d+\s*/, '');
+        const m = r.match(/(?:^|\s)(\d+)\s+Gruppe\s+(\d+)(?:\s+\/\s+LB\s+\d+)?\s*$/) || r.match(/^(\d+)\s+Gruppe\s+(\d+)(?:\s+\/\s+LB\s+\d+)?/);
+        if (m) {
+          const nr = m[1], g = m[2];
+          eintrag = mod.art === 'gw' ? { modul: mod.modul, linie: nr, gruppe: g } : mod.art === 'sg' ? { modul: mod.modul, linie: nr, gruppe: g } : { modul: mod.modul, relais: nr, gruppe: g };
+          r = r.replace(m[0], ' ');
+        }
+        r = r.trim().replace(/^\d+$/, ''); // nur die Nummer der Linie/SG/Relais
+        if (r.trim()) puffer.push(r.trim());
+        continue;
+      }
+      if (section === 'Gruppen') {
+        const m = t.match(/^Gruppe\s+(\d+)$/);
+        if (m && i > 0 && !all[i - 1].erste && !fuss(all[i - 1].t) && !/:/.test(all[i - 1].t) && !res.gruppenTexte[m[1]]) res.gruppenTexte[m[1]] = all[i - 1].t.replace(/\s+/g, ' ');
+        continue;
+      }
+      if (section === 'Loopaufbau') {
+        let m = t.match(/^Hardwarezuordnung:\s+(\d+)\s+(\d+)(?:\s+Kommentar.*)?$/);
+        if (m) { blockAbschluss(); schiene = m[1]; modNr = m[2]; loop = null; tn = null; continue; }
+        if (t === 'Loopaufbau' && l.erste) continue;
+        m = t.match(/(?:^|\s)([12])A\/\1B(?:\s|$)/); // Stich 1A/1B = Loop 1, 2A/2B = Loop 2 (steht mal unter „Klemmen:“, mal hinter „Anfang:“)
+        if (m && !block) { loop = m[1]; tn = null; continue; }
+        if (/^Position:/.test(t)) { blockAbschluss(); tn = null; erwartet = 'pos'; continue; }
+        if (/^Adresse:\s+Artikel:/.test(t)) { erwartet = 'adr'; continue; }
+        if (erwartet === 'pos') { erwartet = ''; m = t.match(/^(\d+)\s+(\S+)/); if (m && schiene) tn = { schiene: schiene, modul: modNr, loop: loop || '', position: m[1], artikelnr: m[2] }; continue; }
+        if (erwartet === 'adr') { erwartet = ''; m = t.match(/^(\d+)\s+(.*)$/); if (m && tn) { tn.adresse = m[1]; tn.artikel = m[2].trim(); res.teilnehmer++; } continue; }
+        if (/^Komponenten eines Teilnehmers/.test(t)) continue;
+        m = t.match(/^Komponente\s+(\S+):/);
+        if (m) { blockAbschluss(); block = { art: m[1], kopf: null, zeilen: [] }; continue; }
+        if (/^LB:\s/.test(t)) {
+          if (block && block.kopf) { const art = block.art; blockAbschluss(); block = { art: art, kopf: null, zeilen: [] }; }
+          if (block) block.kopf = l.items.map(function (it) { return { x: it.x, n: it.s.trim() }; });
+          continue;
+        }
+        if (/^Klemmen:|^Anfang:|^Ende:|^Anschluss:/.test(t)) { blockAbschluss(); continue; }
+        if (block && block.kopf) block.zeilen.push(l);
+      }
+    }
+    abschluss(); blockAbschluss();
+    res.loopMelder.forEach(function (x) { x.typ = kurzTyp6000(x.teilnehmer); });
+    res.aktoren.forEach(function (x) { x.typ = kurzTyp6000(x.teilnehmer); });
+    if (!res.loopMelder.length && res.teilnehmer) res.warnungen.push('Im Abschnitt „Loopaufbau“ stehen ' + res.teilnehmer + ' Teilnehmer, es konnte aber kein Melder einer Gruppe zugeordnet werden.');
+    return res;
+  }
+
   // Ergebnis -> Prüflistenzeilen
   function toRows(res, grenzwertAnzahl) {
     grenzwertAnzahl = grenzwertAnzahl || {};
     const rows = [];
-    const num = function (v) { return v === '' || v == null ? '' : Number(v); };
+    const num = function (v) { return v === '' || v == null ? '' : (/^-?\d+(?:\.\d+)?$/.test(String(v).trim()) ? Number(v) : String(v)); };
     res.loopMelder.forEach(function (m) {
       rows.push({ art: 'loop', relais: '', stgrp: '', gruppe: num(m.gruppe), melder: num(m.melder), typ: m.typ, einbau: '', ebene: '', ort: m.text || res.gruppenTexte[m.gruppe] || '', modul: num(m.modul), loop: num(m.loop), adresse: num(m.adresse), bemerkung: '' });
     });
     res.grenzwertLinien.forEach(function (g) {
       const n = grenzwertAnzahl[g.gruppe] != null ? grenzwertAnzahl[g.gruppe] : 1;
-      for (let k = 1; k <= n; k++) rows.push({ art: 'grenzwert', relais: '', stgrp: '', gruppe: num(g.gruppe), melder: k, typ: '', einbau: '', ebene: '', ort: g.text || res.gruppenTexte[g.gruppe] || '', modul: num(g.modul), loop: '', adresse: '', bemerkung: '' });
+      for (let k = 1; k <= n; k++) rows.push({ art: 'grenzwert', relais: '', stgrp: '', gruppe: num(g.gruppe), melder: k, typ: '', einbau: '', ebene: '', ort: g.text || res.gruppenTexte[g.gruppe] || '', modul: num(g.modul), loop: num(g.linie), adresse: 'GW', bemerkung: '' });
     });
     res.steuerLinien.forEach(function (s) {
       rows.push({ art: 'steuer', relais: '', stgrp: num(s.gruppe), gruppe: '', melder: '', typ: 'StLi ' + s.linie, einbau: '', ebene: '', ort: s.text, modul: num(s.modul), loop: '', adresse: '', bemerkung: '' });
@@ -156,6 +284,6 @@
     return rows;
   }
 
-  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, kurzTyp: kurzTyp };
+  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, kurzTyp: kurzTyp, kurzTyp6000: kurzTyp6000, istReport6000: istReport6000 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MXReport = api;
 })(this);
