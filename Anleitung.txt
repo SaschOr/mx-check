@@ -45,12 +45,11 @@ Ablauf
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
    Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
    Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
-   in der Ordnerstruktur des Firmenservers:
-   Ort\Kunde\Technischer Platz\01_Melderprüfliste\UZ4_Melderprüfliste_2027.xlsx (+ .pdf).
-   Als Ziel den obersten Ordner wählen (z. B. den USB-Stick), die Unterordner legt MX Check
-   an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen.
+   in einer festen Ordnerstruktur je Kunde und Zentrale (Dateiname z. B.
+   UZ4_Melderprüfliste_2027.xlsx). Als Ziel den obersten Ordner wählen (z. B. den USB-Stick),
+   die Unterordner legt MX Check an. Zentralen ohne Melder werden übersprungen.
    Die Stundenberechnung gibt es über den eigenen Knopf "Stundenberechnung (Excel)" neben
-   "Stundenblatt öffnen" (sie gehört nicht auf den Server).
+   "Stundenblatt öffnen".
    "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.

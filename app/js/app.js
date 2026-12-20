@@ -903,7 +903,7 @@
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
       '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
       pruefungPlanung(p, team) +
-      '<h3>Prüflisten exportieren</h3><div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in der Ordnerstruktur des Firmenservers:</p>' +
+      '<h3>Prüflisten exportieren</h3><div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in einer festen Ordnerstruktur je Kunde und Zentrale, z. B.:</p>' +
       '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
       '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gibt es über den eigenen Knopf oben.</p>' +
       '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn primaer" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>' +
@@ -1723,10 +1723,10 @@
     const tage = arbeitstage(beginn, ende); zeiten.forEach(function (z) { if (tage.indexOf(z.datum) < 0) tage.push(z.datum); }); tage.sort();
     return { objekt: kundeName(a0.kundeId), art: titel || a0.art, beginn: beginn, ende: ende, positionen: pos, mitarbeiter: mas, zeiten: zeiten, tage: tage };
   }
-  // Ordner-/Dateinamen wie auf dem Firmenserver: Leerzeichen und Umlaute bleiben, nur in Windows verbotene Zeichen werden ersetzt
+  // Ordner-/Dateinamen: Leerzeichen und Umlaute bleiben, nur in Windows verbotene Zeichen werden ersetzt
   function ordnerName(s, ersatz) { const t = String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 100); return t || ersatz; }
   function prueflistenName(z, jahr) { return ordnerName(zKuerzel(z), 'Zentrale') + '_Melderprüfliste_' + jahr; }
-  // 1.3.0: Export der Prüfung in der Serverstruktur Ort\Kunde\TP\01_Melderprüfliste\Kürzel_Melderprüfliste_Jahr (.xlsx + .pdf).
+  // 1.3.0: Export der Prüfung in fester Ordnerstruktur je Kunde und Zentrale, Dateiname Kürzel_Melderprüfliste_Jahr (.xlsx + .pdf).
   // Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gehört nicht dazu (eigener Knopf).
   async function pruefungDateien(p) {
     const files = []; const jahr = String(p.jahr); const k = finde('kunden', p.kundeId) || {};

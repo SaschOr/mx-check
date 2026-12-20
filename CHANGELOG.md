@@ -8,7 +8,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 - Report-Import für die FMZ 6000. MX Check erkennt selbst, ob ein Report von einer FMZ 5000 oder FMZ 6000 stammt. Bei der FMZ 6000 steht als Modul Schiene und Steckplatz, z. B. "S1-M5", Loop 1/2 kommt aus dem Stich (1A/1B bzw. 2A/2B). Grenzwertlinien, Steuergruppen, Relais und Loop-Aktoren werden mit eingelesen. Große Reports zeigen beim Lesen den Fortschritt (Seite x von y).
 - Rolle der Zentrale mit Nummer: Hauptzentrale, Unterzentrale, Einzelzentrale oder Sonstige, daneben die Nummer. Daraus wird das Kürzel HZ1, UZ4, EZ1 (bei Sonstige frei eintippbar). Steht die Rolle im Report (FMZ 6000 immer, FMZ 5000 bei Hauptzentralen), wird sie mit der Zentralennummer übernommen.
-- Export der Prüfung in der Ordnerstruktur des Firmenservers: Ort\Kunde\Technischer Platz\01_Melderprüfliste\ UZ4_Melderprüfliste_2027.xlsx (+ .pdf). Gibt es die Dateien dort schon, fragt MX Check vor dem Überschreiben. Zentralen ohne Melder werden übersprungen.
+- Export der Prüfung: Die Prüflisten werden in einer festen Ordnerstruktur je Kunde und Zentrale abgelegt, der Dateiname enthält das Kürzel der Zentrale (z. B. UZ4_Melderprüfliste_2027). Vorhandene Dateien werden nur nach Rückfrage überschrieben. Zentralen ohne Melder werden übersprungen.
 - Im Band "MX Check X ist da" gibt es den Knopf "Update einspielen …", der direkt die Zip-Auswahl öffnet.
 - Zentrale ansehen: Unter "Umfang" steht die Aufteilung nach Zeilenart, z. B. "173 Loop · 10 GW · 23 StLi · 3 Relais · 37 Aktoren".
 - Report-Import belegt "Typ Zentrale" mit "FMZ 5000" bzw. "FMZ 6000" vor, wenn dort noch nichts gewählt ist. Das genaue Modell wählst du wie bisher selbst.
@@ -19,7 +19,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Grenzwertlinien in Prüfliste und Export: Loop = Liniennummer, Adresse = "GW" (bisher leer).
 - Die Stundenberechnung ist nicht mehr Teil des Prüfungs-Exports. Es gibt sie über den eigenen Knopf "Stundenberechnung (Excel)" neben "Stundenblatt öffnen".
 - Prüfung: Der Bereich "Abschluss & Export" heißt jetzt "Prüflisten exportieren".
-- Einzelne Prüflisten heißen jetzt wie auf dem Server, z. B. "UZ4_Melderprüfliste_2027.xlsx" (bisher Technischer Platz).
+- Einzelne Prüflisten heißen jetzt nach dem Kürzel der Zentrale, z. B. "UZ4_Melderprüfliste_2027.xlsx" (bisher Technischer Platz).
 
 **Wichtig:**
 
