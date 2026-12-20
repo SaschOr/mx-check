@@ -7,6 +7,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 **Behoben:**
 
 - Report-Import: Manche Projektreports (PDF) ließen sich nicht einlesen und brachen mit einem Lesefehler ab. Die eingebaute PDF-Bibliothek ist jetzt auf einem neueren Stand (pdf.js 4.10) und liest diese Dateien. Bei allen bisher getesteten Reports kommt dasselbe Ergebnis wie vorher heraus.
+- Report-Import: Sind nur Schaltplan-Seiten am Ende des PDFs beschädigt, erscheint kein Warnfenster mehr, sondern ein kurzer Hinweis "Melderdaten vollständig". Fehlen Seiten mitten im Report, kommt weiter die Warnung.
 
 ## Version 1.3.0 – 20.12.2026
 

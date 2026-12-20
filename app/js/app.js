@@ -58,7 +58,7 @@
   function dateiname(s) { return String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_').slice(0, 80); }
   function toast(msg, typ) {
     const t = document.createElement('div'); t.className = 'toast ' + (typ || ''); t.textContent = msg;
-    document.body.appendChild(t); setTimeout(function () { t.classList.add('weg'); }, 2800); setTimeout(function () { t.remove(); }, 3400);
+    document.body.appendChild(t); const ms = msg && msg.length > 120 ? 6000 : 2800; setTimeout(function () { t.classList.add('weg'); }, ms); setTimeout(function () { t.remove(); }, ms + 600);
   }
   function download(blob, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1583,18 +1583,24 @@
     $('.hinweis', el).textContent = name || ''; $('.updtext', el).textContent = text; $('.balken i', el).style.width = (prozent || 0) + '%';
   }
   async function pdfSeiten(file) {
-    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; let defekt = 0;
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; let defekt = 0; const kaputt = [];
     for (let i = 1; i <= doc.numPages; i++) {
       if (i === 1 || i % 10 === 0 || i === doc.numPages) { lesenFenster(file.name, 'Seite ' + i + ' von ' + doc.numPages, Math.round(i / doc.numPages * 100)); await new Promise(function (r) { setTimeout(r, 0); }); }
       // einzelne beschädigte Seiten (kommt bei Schaltplan-Seiten am Ende vor) überspringen statt den ganzen Import abzubrechen
-      try { const pg = await doc.getPage(i); pages.push(MXReport.itemsToLines((await pg.getTextContent()).items)); } catch (e) { pages.push([]); defekt++; }
+      try { const pg = await doc.getPage(i); pages.push(MXReport.itemsToLines((await pg.getTextContent()).items)); } catch (e) { pages.push([]); defekt++; kaputt.push(i); }
     }
-    pages.defekt = defekt;
+    pages.defekt = defekt; pages.kaputt = kaputt;
     return pages;
+  }
+  // Kaputte Seiten nur hinter den Schaltplänen (FMZ-6000-Reports enden damit) → kein Melder fehlt, nur milder Hinweis (1.3.1)
+  function nurSchaltplanAmEnde(pages) {
+    const k = pages.kaputt || []; if (!k.length) return false;
+    const erste = Math.min.apply(null, k); if (erste <= 1 || k.length !== pages.length - erste + 1) return false; // nur ein zusammenhängender Block bis zur letzten Seite
+    const vorher = pages[erste - 2] || []; return vorher.some(function (l) { return /^Schaltplan\b/.test(String(l.text || '').trim()); });
   }
   async function reportLesen(file) {
     let res;
-    try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); if (pages.defekt) res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); }
+    try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); if (pages.defekt) { if (nurSchaltplanAmEnde(pages)) res.hinweis = pages.defekt + ' beschädigte Schaltplan-Seite(n) am Ende des PDFs übersprungen – Melderdaten vollständig.'; else res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); } }
     finally { lesenFenster(); }
     if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
     return res;
@@ -1626,7 +1632,7 @@
     if (!z.zentrale) z.zentrale = res.typ === '6000' ? 'FMZ 6000' : 'FMZ 5000'; // von Hand gewählter Typ bleibt
     if (!z.installationsort) z.installationsort = [res.projekt.strasse, res.projekt.ort].filter(Boolean).join(', ');
     melderNeuAufbauen(z); touch(z);
-    toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.', 'ok');
+    toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.' + (res.hinweis ? ' ' + res.hinweis : ''), 'ok');
     if (res.warnungen && res.warnungen.length) reportWarnungen(res.warnungen, file);
   }
   // Was der Report-Import nicht lesen konnte, muss sichtbar sein – sonst fehlen Melder unbemerkt in der Prüfliste (1.2.5)
