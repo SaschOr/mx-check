@@ -584,6 +584,14 @@
     if (!da.length) return '';
     return '<div class="hinweisbox lesen"><b>Hinweise / Besonderheiten</b>' + da.map(function (e) { return '<div class="hw"><small>' + h(e.titel) + (e.link ? ' · <a href="' + e.link + '">bearbeiten</a>' : '') + '</small><div class="hwtext">' + h(e.rec.hinweise) + '</div></div>'; }).join('') + '</div>';
   }
+  // Suche in Aufbau/Prüfliste: 1.3.0 auch Modul, Loop und Adresse (z. B. „GW“, „S1-M7“)
+  function melderSuchfelder(r, mitBem) { return [r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau, r.modul, r.loop, r.adresse].concat(mitBem ? [r.bemerkung] : []); }
+  // Umfang nach Zeilenart, z. B. „173 Loop · 10 GW · 23 StLi · 3 Relais · 37 Aktoren“
+  function umfangText(z) {
+    const n = {}; z.melder.forEach(function (r) { const k = r.art === 'steuer' ? 'stli' : r.art; n[k] = (n[k] || 0) + 1; });
+    const t = [['loop', 'Loop'], ['grenzwert', 'GW'], ['stli', 'StLi'], ['relais', 'Relais'], ['aktor', 'Aktoren'], ['manuell', 'von Hand']].filter(function (x) { return n[x[0]]; }).map(function (x) { return n[x[0]] + ' ' + x[1]; });
+    return t.join(' · ');
+  }
   function zKurztitel(z) { return zKuerzel(z) + (z.name && z.name !== zKuerzel(z) ? ' · ' + z.name : ''); }
   // Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
   function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
@@ -803,7 +811,7 @@
     const z = finde('anlagen', id); if (!z || z.geloescht) return '<p>Zentrale nicht gefunden.</p>';
     const bearbeiten = modusZ === 'bearbeiten';
     const f = (ui.filter['m' + id] || '').toLowerCase();
-    const zeilen = z.melder.filter(function (r) { return filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.modul, r.bemerkung, r.einbau], f); });
+    const zeilen = z.melder.filter(function (r) { return filterPasst(melderSuchfelder(r, true), f); });
     const jahre = Object.keys(z.pruefjahre).sort().reverse();
     const kopf = '<div class="kopfzeile"><a href="#/kunde/' + z.kundeId + '">← Kundenblatt</a></div>' +
       '<h2>' + h(z.name || zKuerzel(z)) + ' <small>' + h(z.tp) + ' · ' + h(zKuerzel(z)) + ' (' + h(zentralenArt(z)) + ')</small></h2>' +
@@ -814,7 +822,7 @@
       const gruppen = new Set(z.melder.map(gruppenSchluessel).filter(Boolean)).size;
       return kopf + '<div class="karte"><div class="infoliste">' +
         '<div><span>Technischer Platz</span><b>' + h(z.tp || '–') + '</b></div><div><span>Bezeichnung</span><b>' + h(z.name || '–') + '</b></div><div><span>Typ Zentrale</span><b>' + h(z.zentrale || '–') + '</b></div>' +
-        '<div><span>Installationsort</span><b>' + h(z.installationsort || '–') + '</b></div><div><span>Objekt</span><b>' + h(z.objekt || '–') + '</b></div><div><span>Umfang</span><b>' + z.melder.length + ' Zeilen · ' + gruppen + ' Gruppen</b></div>' +
+        '<div><span>Installationsort</span><b>' + h(z.installationsort || '–') + '</b></div><div><span>Objekt</span><b>' + h(z.objekt || '–') + '</b></div><div><span>Umfang</span><b>' + z.melder.length + ' Zeilen · ' + gruppen + ' Gruppen</b>' + (z.melder.length ? '<small class="hinweis umfang">' + h(umfangText(z)) + '</small>' : '') + '</div>' +
         (z.reportName ? '<div><span>Aufbau aus Report</span><b>' + h(z.reportName) + (z.reportDatum ? ' (' + de(z.reportDatum) + ')' : '') + '</b></div>' : '') +
         (z.notiz ? '<div><span>Notiz</span><b>' + h(z.notiz) + '</b></div>' : '') + '</div></div>' +
         (jahre.length ? '<div class="leiste"><span>Prüflisten:</span>' + jahre.map(function (j) { return '<a class="btn" href="#/pruefliste/' + id + '/' + j + '">' + j + '</a>'; }).join('') + '</div>' : '') +
@@ -894,7 +902,7 @@
       '<div class="leiste"><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Reparatur">+ Reparaturauftrag</button><button class="btn" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Erweiterung">+ Erweiterungsauftrag</button><button class="btn dezent" data-a="auftragNeu" data-kunde="' + p.kundeId + '" data-pruefung="' + id + '" data-art="Sonstiges">+ Sonstiger Auftrag</button></div>' +
       '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + (ag.haupt.length + ag.zusatz.length) + (ag.haupt.length + ag.zusatz.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + summenHtml(ag.haupt.concat(ag.zusatz)) + '</div>' +
       pruefungPlanung(p, team) +
-      '<h3>Abschluss & Export</h3><div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in der Ordnerstruktur des Firmenservers:</p>' +
+      '<h3>Prüflisten exportieren</h3><div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in der Ordnerstruktur des Firmenservers:</p>' +
       '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
       '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gibt es über den eigenen Knopf oben.</p>' +
       '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn primaer" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>' +
@@ -916,7 +924,7 @@
     const nurOffen = ui.filter['po' + id];
     const gs = gruppenStand(z, pj, aq); const gruppeOk = {}; Object.keys(gs).forEach(function (k) { if (gs[k].erledigt) gruppeOk[k] = true; });
     const zeilen = z.melder.filter(function (r) {
-      if (!filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau], f)) return false;
+      if (!filterPasst(melderSuchfelder(r), f)) return false;
       if (nurOffen) { if (art === 'Inspektion') return !gruppeOk[gruppenSchluessel(r)]; return !(pj.haken[r.id] || {})[aq]; }
       return true;
     });
@@ -1787,7 +1795,7 @@
   AKT.bulkSetzen = function (b) {
     const z = finde('anlagen', b.dataset.id); const f = (ui.filter['m' + z.id] || '').toLowerCase();
     const e = $('#bulkEinbau').value.trim(), eb = $('#bulkEbene').value.trim(); let n = 0;
-    z.melder.forEach(function (r) { if (!filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.modul, r.bemerkung, r.einbau], f)) return; if (e) r.einbau = e; if (eb) r.ebene = eb; n++; });
+    z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r, true), f)) return; if (e) r.einbau = e; if (eb) r.ebene = eb; n++; });
     touch(z); neuZeichnen(); toast(n + ' Zeilen aktualisiert', 'ok');
   };
   AKT.jahrWechsel = function (b) { ui.jahr[b.dataset.id] = (ui.jahr[b.dataset.id] || aktJahr()) + Number(b.dataset.v); neuZeichnen(); };
@@ -1866,7 +1874,7 @@
     const z = finde('anlagen', b.dataset.id); const pj = pruefjahr(z, b.dataset.j); const q = +b.dataset.q || ui.quartal[z.id] || aktQuartal();
     const f = (ui.filter['p' + z.id] || '').toLowerCase(); const an = b.dataset.v === '1';
     if (!an && !confirm('Haken in ' + q + 'Q für alle angezeigten Zeilen entfernen?')) return;
-    z.melder.forEach(function (r) { if (!filterPasst([r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau], f)) return; const hk = pj.haken[r.id] = pj.haken[r.id] || {}; if (an) { if (!hk[q]) hk[q] = true; } else delete hk[q]; });
+    z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r), f)) return; const hk = pj.haken[r.id] = pj.haken[r.id] || {}; if (an) { if (!hk[q]) hk[q] = true; } else delete hk[q]; });
     touch(z); neuZeichnen();
   };
   AKT.exportPLxlsx = async function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };

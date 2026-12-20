@@ -10,11 +10,14 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Rolle der Zentrale mit Nummer: Hauptzentrale, Unterzentrale, Einzelzentrale oder Sonstige, daneben die Nummer. Daraus wird das Kürzel HZ1, UZ4, EZ1 (bei Sonstige frei eintippbar). Steht die Rolle im Report (FMZ 6000 immer, FMZ 5000 bei Hauptzentralen), wird sie mit der Zentralennummer übernommen.
 - Export der Prüfung in der Ordnerstruktur des Firmenservers: Ort\Kunde\Technischer Platz\01_Melderprüfliste\ UZ4_Melderprüfliste_2027.xlsx (+ .pdf). Gibt es die Dateien dort schon, fragt MX Check vor dem Überschreiben. Zentralen ohne Melder werden übersprungen.
 - Im Band "MX Check X ist da" gibt es den Knopf "Update einspielen …", der direkt die Zip-Auswahl öffnet.
+- Zentrale ansehen: Unter "Umfang" steht die Aufteilung nach Zeilenart, z. B. "173 Loop · 10 GW · 23 StLi · 3 Relais · 37 Aktoren".
+- Suche in Aufbau und Prüfliste findet auch Modul, Loop und Adresse (z. B. "GW" für alle Grenzwertlinien oder "S1-M7").
 
 **Geändert:**
 
 - Grenzwertlinien in Prüfliste und Export: Loop = Liniennummer, Adresse = "GW" (bisher leer).
 - Die Stundenberechnung ist nicht mehr Teil des Prüfungs-Exports. Es gibt sie über den eigenen Knopf "Stundenberechnung (Excel)" neben "Stundenblatt öffnen".
+- Prüfung: Der Bereich "Abschluss & Export" heißt jetzt "Prüflisten exportieren".
 - Einzelne Prüflisten heißen jetzt wie auf dem Server, z. B. "UZ4_Melderprüfliste_2027.xlsx" (bisher Technischer Platz).
 
 **Wichtig:**

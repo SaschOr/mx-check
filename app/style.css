@@ -318,6 +318,7 @@ table.liste.stundengitter{width:auto}
 .rollenfelder .feld:first-child{flex:1}
 .rollenfelder [hidden]{display:none!important}
 .pfadbsp code{font-size:12px;word-break:break-all}
+.infoliste .umfang{display:block;margin-top:2px}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}

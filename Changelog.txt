@@ -22,12 +22,18 @@ Neu:
   übersprungen.
 - Im Band "MX Check X ist da" gibt es den Knopf "Update einspielen …",
   der direkt die Zip-Auswahl öffnet.
+- Zentrale ansehen: Unter "Umfang" steht die Aufteilung nach Zeilenart,
+  z. B. "173 Loop · 10 GW · 23 StLi · 3 Relais · 37 Aktoren".
+- Suche in Aufbau und Prüfliste findet auch Modul, Loop und Adresse
+  (z. B. "GW" für alle Grenzwertlinien oder "S1-M7").
 Geändert:
 - Grenzwertlinien in Prüfliste und Export: Loop = Liniennummer,
   Adresse = "GW" (bisher leer).
 - Die Stundenberechnung ist nicht mehr Teil des Prüfungs-Exports. Es
   gibt sie über den eigenen Knopf "Stundenberechnung (Excel)" neben
   "Stundenblatt öffnen".
+- Prüfung: Der Bereich "Abschluss & Export" heißt jetzt "Prüflisten
+  exportieren".
 - Einzelne Prüflisten heißen jetzt wie auf dem Server, z. B.
   "UZ4_Melderprüfliste_2027.xlsx" (bisher Technischer Platz).
 Wichtig:
