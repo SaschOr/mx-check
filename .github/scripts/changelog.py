@@ -87,9 +87,6 @@ def bloecke(zeilen):
     return out
 
 
-FRUEHER = ["2.7.0", "2.6.0", "2.5.1", "2.5.0", "2.4.0", "2.3.0", "2.2", "2.1", "2.0", "1.0"]
-
-
 def js(changelog, geplant):
     teile = abschnitte(changelog.read_text(encoding="utf-8-sig"))
     daten = [{"version": t["version"], "titel": t["titel"], "bloecke": bloecke(t["zeilen"])} for t in teile]
@@ -100,9 +97,7 @@ def js(changelog, geplant):
                 plan.append(z[2:].strip())
     return ("// Automatisch erzeugt aus Changelog.txt und Geplant.txt - nicht von Hand bearbeiten.\n"
             "window.MXCHECK_CHANGELOG = [\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in daten) + "\n];\n"
-            "window.MXCHECK_GEPLANT = " + json.dumps(plan, ensure_ascii=False) + ";\n"
-            "// Frühere Versionsnummern (vor 1.0.0, neueste zuerst): nur für den Versionsvergleich beim Update, werden nicht angezeigt.\n"
-            "window.MXCHECK_FRUEHER = [" + ", ".join('{"version": "%s"}' % v for v in FRUEHER) + "];\n")
+            "window.MXCHECK_GEPLANT = " + json.dumps(plan, ensure_ascii=False) + ";\n")
 
 
 def main():

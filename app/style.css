@@ -60,9 +60,6 @@ table.liste{width:100%;border-collapse:collapse;background:#fff;border:1px solid
 .gefahr{margin-top:40px;border-top:1px dashed var(--rand);padding-top:12px}
 .tag{padding:2px 8px;border-radius:10px;font-size:12px;background:#eee}
 .tag.geplant{background:#e0ecff}.tag.inArbeit{background:#fff3c4}.tag.abgeschlossen{background:#dcfce7}
-.kacheln{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px}
-.kachel{background:#fff;border:1px solid var(--rand);border-left:4px solid var(--rot);border-radius:8px;padding:14px;text-decoration:none;color:#555}
-.kachel b{display:block;font-size:26px;color:var(--text)}
 .kennzahlen{display:flex;gap:12px;margin:4px 0 12px}
 .kennzahlen>div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:8px 16px;font-size:12px;color:#666;min-width:120px}
 .kennzahlen b{display:block;font-size:20px;color:var(--text)}
@@ -70,10 +67,6 @@ table.liste{width:100%;border-collapse:collapse;background:#fff;border:1px solid
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--rand);margin-bottom:12px}
 .tab{padding:8px 16px;text-decoration:none;color:#555;border-bottom:3px solid transparent;margin-bottom:-2px}
 .tab.aktiv{color:var(--text);font-weight:600;border-bottom-color:var(--rot)}
-.ma-wahl{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0}
-.tag-block{margin-bottom:10px}
-.tagkopf{font-weight:600;padding:4px 2px}
-.tagkopf small{font-weight:400;color:#666;margin-left:6px}
 /* Melderliste */
 tr.art-grenzwert td{background:#fffbea}
 tr.art-steuer td,tr.art-aktor td{background:#eef5ff}
@@ -164,13 +157,8 @@ dialog .feld input,dialog .feld select{width:100%}
 .fortschritt{display:flex;align-items:center;gap:12px;margin:6px 0}
 .liste.pruef tr.gstart td{border-top:2px solid #c9ccd2}
 .liste.pruef tr.gruppeok td{background:#f1f1f1;color:#999}
-.tz td{vertical-align:middle}
-.tz input[type=time]{width:110px}
-.tz tr.vorhanden td{background:#f0fdf4}
 .stundengitter th,.stundengitter td{white-space:nowrap}
 .stundengitter tr.summe td{font-weight:600;background:#f6f6f7}
-.klickbar{cursor:pointer}
-.stundengitter td.klickbar:hover{background:#fff5f5}
 textarea{font:inherit;padding:5px 7px;border:1px solid var(--rand);border-radius:5px;background:#fff;color:var(--text);width:100%;resize:vertical;font-size:14px}
 textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
 dialog .feld textarea{width:100%}
@@ -357,10 +345,8 @@ html.dunkel .tag{background:#2b2b2b}
 html.dunkel .tag.geplant{background:#17263d}
 html.dunkel .tag.inArbeit{background:#4f451e}
 html.dunkel .tag.abgeschlossen{background:#1c3e28}
-html.dunkel .kachel{background:#1c1c1c;color:#d0d0d0}
 html.dunkel .kennzahlen>div{background:#1c1c1c;color:#c7c7c7}
 html.dunkel .tab{color:#d0d0d0}
-html.dunkel .tagkopf small{color:#c7c7c7}
 html.dunkel tr.art-grenzwert td{background:#363015}
 html.dunkel tr.art-steuer td,html.dunkel tr.art-aktor td{background:#142134}
 html.dunkel tr.art-relais td{background:#1d2e20}
@@ -403,9 +389,7 @@ html.dunkel .chip{background:#21272e}
 html.dunkel .infoliste span{color:#c7c7c7}
 html.dunkel .liste.pruef tr.gstart td{border-top:2px solid #66696f}
 html.dunkel .liste.pruef tr.gruppeok td{background:#292929;color:#ababab}
-html.dunkel .tz tr.vorhanden td{background:#17301f}
 html.dunkel .stundengitter tr.summe td{background:#232325}
-html.dunkel .stundengitter td.klickbar:hover{background:#2f1212}
 html.dunkel textarea{background:#1c1c1c}
 html.dunkel textarea:focus{outline:2px solid #275991;border-color:#285690}
 html.dunkel small.beschr{color:#d0d0d0}

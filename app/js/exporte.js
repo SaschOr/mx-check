@@ -11,7 +11,6 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function colToNum(c) { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
   // "05/2019" oder "2019-05" -> Excel-Seriennummer (1. des Monats)
   function einbauSerial(v) {
     if (!v) return null;

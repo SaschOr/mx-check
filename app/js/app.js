@@ -108,25 +108,24 @@
   function zentralenArt(z) { const a = rolleArt(z); return ROLLEN_ART[a] + (a === 'SO' ? '' : ' ' + rolleNr(z)); }
   // Sortierung: HZ, EZ, UZ1, UZ2 …, Sonstige
   function rollenRang(z) { if (!z) return 1000; const a = rolleArt(z), n = +rolleNr(z) || 0; return a === 'HZ' ? n / 1000 : a === 'EZ' ? 0.5 + n / 1000 : a === 'UZ' ? 1 + n : 500; }
-  function rollenIndex(z) { return rollenRang(z); }
 
   // „FMZ 6000“ / „FMZ 5000“ ohne Modell: Vorbelegung aus dem Report-Import (1.3.0), genaues Modell bleibt Handauswahl
   const ZENTRALEN = ['FMZ 6000', 'Clunid FMZ6000 D04', 'Clunid FMZ6000 D14', 'Clunid FMZ6000 D21', 'Clunid FMZ6000 D40', 'FMZ 5000', 'FMZ 5000 / Mod S', 'FMZ 5000 / Mod 4', 'FMZ 5000 / Mod 12', 'FMZ 5000 / Mod XL 21HE', 'FMZ 5000 / Mod XL 31HE', 'FMZ 5000 / Mod XL 96', 'FMZ 5000 / Mod XL 128', 'FMZ 4100 / Gab 6', 'FMZ 4100 / Gab 24', 'FMZ 4100 / Gab 24 sub', 'FMZ 4100 / Gab 32', 'FMZ 4100 / Gab 36', 'FMZ 4100 / Gab 96', 'FMZ 4100 / Gab 128', 'FMZ 3000', 'FMZ 2001'];
   const AUFTRAGSARTEN = ['Wartung', 'Inspektion', 'Reparatur', 'Erweiterung', 'Sonstiges'];
   const STATUS = ['geplant', 'in Arbeit', 'abgeschlossen'];
   const KATEGORIEN = { auftrag: 'Auftrag', tuev: 'TÜV', urlaub: 'Urlaub', krank: 'Krank', schulung: 'Schulung', buero: 'Büro', sonst: 'Sonstiges' };
-  // Einstellungen aus Startdatei / mitarbeiter.js: neue Namen MXCHECK_*, alte Namen aus früheren Versionen gelten weiter
-  function CFG(n) { const a = window['MXCHECK_' + n]; return a !== undefined ? a : window['MXFLOW_' + n]; }
+  // Einstellungen aus Startdatei / mitarbeiter.js (window.MXCHECK_*)
+  function CFG(n) { return window['MXCHECK_' + n]; }
   const START_MA = Array.isArray(CFG('MITARBEITER')) ? CFG('MITARBEITER').map(function (n) { return String(n).trim(); }).filter(Boolean) : []; // Vorbelegung neuer Datendateien aus mitarbeiter.js im Programmordner (fehlt sie: leer)
   const PROFIL = CFG('PROFIL') ? '|' + CFG('PROFIL') : '';
   // Interne Speicher-Schlüssel im Browser behalten bewusst den alten Namen (mxflow-…), damit vorhandene Stände weiter gefunden werden.
   const LS_KEY = 'mxflow-daten-sicherung' + PROFIL;
   const HANDLE_KEY = 'handle' + PROFIL;
   const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
-  const ALT_DATEINAMEN = [DATEINAME.replace(/^mxcheck/i, 'mxflow'), 'mxflow-daten.json'].filter(function (n, i, a) { return n !== DATEINAME && a.indexOf(n) === i; }); // Datendatei älterer Versionen
-  const STARTDATEIEN = ['MX Check starten.html', 'MX FLOW starten.html'];
-  const AKT_SPAETER = [];
-  const VERSION = '1.3.1';
+  const STARTDATEI = 'MX Check starten.html';
+  // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
+  const AKT = {};
+  const VERSION = '1.3.2';
   const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
   const NAME = 'MX Check';
   document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
@@ -169,7 +168,7 @@
     const t = Date.now();
     return { meta: { version: 2, erstellt: new Date().toISOString(), gespeichert: null }, mitarbeiter: START_MA.map(function (n) { return { id: uid(), name: n, aktiv: true, geaendert: t }; }), kunden: [], anlagen: [], pruefungen: [], auftraege: [], planung: [] };
   }
-  let D = null, fileHandle = null, modus = null, saveTimer = null, saving = false, dirty = false;
+  let D = null, fileHandle = null, modus = null, saveTimer = null, saving = false, dirty = false, lsFehlerGemeldet = false;
 
   const alle = function (k) { return (D[k] || []).filter(function (x) { return !x.geloescht; }); };
   const finde = function (k, id) { return (D[k] || []).find(function (x) { return x.id === id; }); };
@@ -179,11 +178,14 @@
     if (saving) { saveTimer = setTimeout(jetztSpeichern, 300); return; }
     saving = true; D.meta.gespeichert = new Date().toISOString();
     const json = JSON.stringify(D); zuletztGesehen = json;
-    try { localStorage.setItem(LS_KEY, json); } catch (e) { /* ignorieren */ }
+    // Kopie im Browser: mit Datendatei nur Zweitkopie. Ohne Datendatei ist sie der einzige Speicherort – scheitert sie
+    // (Browser-Speicher voll, etwa 5–10 MB), muss das sichtbar sein (1.3.2).
+    let lsOk = true; try { localStorage.setItem(LS_KEY, json); } catch (e) { lsOk = false; console.warn('Kopie im Browser nicht gespeichert', e); }
     if (modus === 'datei' && fileHandle) {
       try { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); dirty = false; }
       catch (e) { console.error(e); toast('Speichern in die Datendatei fehlgeschlagen: ' + e.message, 'fehler'); }
-    } else dirty = false;
+    } else if (lsOk) dirty = false;
+    else if (!lsFehlerGemeldet) { lsFehlerGemeldet = true; toast('Speichern im Browser nicht möglich (Speicher voll). Bitte jetzt unter „Daten“ eine Datendatei verbinden oder die Daten exportieren – sonst gehen Änderungen verloren.', 'fehler'); }
     saving = false; statusAnzeigen();
   }
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -222,18 +224,27 @@
   const fsOk = typeof window.showOpenFilePicker === 'function';
   const JSON_TYP = [{ description: 'MX Check Daten', accept: { 'application/json': ['.json'] } }];
 
-  // Daten vereinheitlichen + Übernahme aus Version 1
+  // ---------- Daten vereinheitlichen + Umstellungen älterer Datendateien ----------
+  // Läuft bei jedem Laden und bei jedem Import (auch für alte Sicherungen/Exporte). Alle Schritte sind harmlos, wenn die
+  // Daten schon aktuell sind – deshalb bleiben sie dauerhaft drin. Übersicht (Version, in der die Umstellung kam):
+  //   MX FLOW 1       Aufträge mit mehreren Anlagen („positionen“) → je Zentrale ein Auftrag
+  //   MX FLOW 2.x     Technischer Platz als Objekt → Text „6-…“; PLZ im Ort → eigenes Feld; Ansprechpartner → Liste „kontakte“
+  //   1.0.4           doppelte Mitarbeiter zusammenführen (mitarbeiterEntdoppeln)
+  //   1.1.0           Export-Erinnerung: Zählbeginn setzen, wenn noch nie exportiert
+  //   1.3.0           Rolle HZ/UZ/EZ/Sonstige + Nummer (rolleNormalisieren); Grenzwertlinien mit Loop/„GW“ (gwZeilenNachziehen)
   function normalisieren(d) {
     KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
     d.meta = d.meta || {};
     // 1.1.0: Datum des letzten Exports steht in der Datendatei (übersteht Updates). Fehlt es, zählt die Erinnerung ab jetzt.
     if (!d.meta.letzterExport && !d.meta.exportZaehlungAb) d.meta.exportZaehlungAb = new Date().toISOString();
     d.kunden.forEach(function (k) {
+      // MX FLOW 2.x: PLZ aus dem Ort lösen, Ansprechpartner als Liste
       if (!k.plz && k.ort) { const m = String(k.ort).trim().match(/^(\d{4,5})\s+(.+)$/); if (m) { k.plz = m[1]; k.ort = m[2]; } }
       if (!Array.isArray(k.kontakte)) { k.kontakte = (k.ansprechpartner || k.telefon) ? [{ id: 'k1', name: k.ansprechpartner || '', funktion: '', telefon: k.telefon || '', email: '' }] : []; }
     });
     d.anlagen.forEach(function (a) {
       a.melder = a.melder || []; a.gwAnzahl = a.gwAnzahl || {}; a.pruefjahre = a.pruefjahre || {};
+      // MX FLOW 2.x: Technischer Platz als Text; 1.3.0: Rolle und GW-Zeilen
       if (a.tp && typeof a.tp === 'object') { const t = a.tp; a.tp = t.nr ? ('6-' + t.nr + (t.bereich && t.bereich !== '--' ? t.bereich : '') + (t.suffix || '') + (t.extra || '')) : ''; }
       a.tp = a.tp || '';
       rolleNormalisieren(a);
@@ -257,7 +268,7 @@
     });
     d.auftraege = neu;
     d.meta.version = 2;
-    mitarbeiterEntdoppeln(d);
+    mitarbeiterEntdoppeln(d); // 1.0.4
     return d;
   }
   // 1.3.0: Grenzwertlinien in der Prüfliste mit Loop = Liniennummer und Adresse „GW“ (bisher leer). Nur leere Felder werden gefüllt.
@@ -331,24 +342,11 @@
     wasIstNeu(vorherV); exportBandZeigen(); taeglicheSicherung(false);
   }
   async function istProgrammordner(dir) {
-    for (const n of STARTDATEIEN) { try { await dir.getFileHandle(n); return true; } catch (e) { /* weiter */ } }
-    return false;
+    try { await dir.getFileHandle(STARTDATEI); return true; } catch (e) { return false; }
   }
-  // Datendatei im Ordner "daten" suchen. Liegt dort nur die Datei einer älteren Version,
-  // wird sie einmalig unter dem neuen Namen gespeichert; das Original kommt nach "daten/sicherungen".
+  // Datendatei im Ordner "daten" (null, wenn es noch keine gibt)
   async function datendateiImOrdner(dd) {
-    try { return await dd.getFileHandle(DATEINAME); } catch (e) { /* nicht da */ }
-    for (const alt of ALT_DATEINAMEN) {
-      let ah = null; try { ah = await dd.getFileHandle(alt); } catch (e) { continue; }
-      const txt = await (await ah.getFile()).text();
-      const neu = await dateiSchreiben(dd, DATEINAME, txt);
-      if ((await (await neu.getFile()).text()) !== txt) throw new Error('Umstellung der Datendatei „' + alt + '“ fehlgeschlagen. Die alte Datei ist unverändert.');
-      try { const sd = await dd.getDirectoryHandle('sicherungen', { create: true }); await dateiSchreiben(sd, alt.replace(/\.json$/i, '') + '_vor-MX-Check_' + zeitstempel() + '.json', txt); await dd.removeEntry(alt); }
-      catch (e) { console.warn('Alte Datendatei bleibt liegen', e); }
-      toast('Ältere Datendatei übernommen: ' + alt + ' → ' + DATEINAME + ' (Original in daten/sicherungen)', 'ok');
-      return neu;
-    }
-    return null;
+    try { return await dd.getFileHandle(DATEINAME); } catch (e) { return null; }
   }
   async function ordnerVorhanden(dir) { try { for await (const k of dir.keys()) { break; } return true; } catch (e) { return e.name !== 'NotFoundError'; } }
   async function ordnerOeffnen(dir, quelle) {
@@ -386,7 +384,7 @@
       if (o.ordner) {
         if ((await o.ordner.requestPermission({ mode: 'read' })) !== 'granted') return toast('Kein Zugriff auf den alten Ordner.', 'fehler');
         const od = await o.ordner.getDirectoryHandle('daten'); let f = null;
-        for await (const eintrag of od.values()) { if (eintrag.kind === 'file' && /\.json$/i.test(eintrag.name) && (!f || eintrag.name === DATEINAME || (f.name !== DATEINAME && ALT_DATEINAMEN.indexOf(eintrag.name) >= 0))) f = eintrag; }
+        for await (const eintrag of od.values()) { if (eintrag.kind === 'file' && /\.json$/i.test(eintrag.name) && (!f || eintrag.name === DATEINAME)) f = eintrag; }
         if (!f) return toast('Im alten Ordner wurde keine Datendatei gefunden.', 'fehler'); text = await (await f.getFile()).text();
       }
       await neuAnlegen(text); toast('Daten übernommen. Das Original wurde nicht verändert.', 'ok');
@@ -423,7 +421,6 @@
         else if (b.dataset.s === 'ordnerNeu') { await ordnerWaehlen(); }
         else if (b.dataset.s === 'letzte') { if (await letzter.requestPermission({ mode: 'readwrite' }) !== 'granted') return toast('Zugriff wurde nicht erlaubt.', 'fehler'); await dateiLaden(letzter); }
         else if (b.dataset.s === 'oeffnen') { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) !== 'granted') return; await dateiLaden(hd); }
-        else if (b.dataset.s === 'neu') { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); const w = await hd.createWritable(); await w.write(''); await w.close(); await dateiLaden(hd); }
         else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); wasIstNeu(roh && (roh.meta || {}).appVersion); exportBandZeigen(); }
       } catch (err) { if (err.name !== 'AbortError') { console.error(err); toast('Fehler: ' + err.message, 'fehler'); } }
     };
@@ -433,6 +430,12 @@
     if (modus === 'datei') el.innerHTML = (dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
     else if (modus === 'lokal') el.innerHTML = '<span class="punkt rot"></span>nur in diesem Browser · <a href="#/daten">Datendatei verbinden</a>';
     if (D && modus) el.innerHTML += '<br><a href="#/daten" class="exportinfo" title="Daten exportieren (Abgleich/Sicherung)">' + exportText() + '</a>';
+  }
+  // Hinweisband direkt unter dem Kopf (Export-Erinnerung, Update)
+  function bandAnlegen(id) {
+    const band = document.createElement('div'); band.id = id; const hd = document.querySelector('header');
+    if (hd && hd.parentNode) hd.parentNode.insertBefore(band, hd.nextSibling); else document.body.prepend(band);
+    return band;
   }
   // ---------- Export-Erinnerung (1.1.0) ----------
   const EXPORT_HINWEIS = { woche: { t: 'Wöchentlich', stufen: [7, 14, 30] }, monat: { t: 'Monatlich', stufen: [30, 45, 60] }, aus: { t: 'Aus', stufen: null } };
@@ -454,7 +457,7 @@
     const stufe = D && modus ? exportStufe() : 0;
     let weg = null; try { weg = localStorage.getItem(EXP_WEG_KEY); } catch (e) { /* egal */ }
     if (!stufe || (stufe === 1 && weg === heute())) { if (band) band.remove(); return; }
-    if (!band) { band = document.createElement('div'); band.id = 'exportBand'; const hd = document.querySelector('header'); if (hd && hd.parentNode) hd.parentNode.insertBefore(band, hd.nextSibling); else document.body.prepend(band); }
+    if (!band) band = bandAnlegen('exportBand');
     band.className = 'stufe' + stufe;
     const t = exportTage();
     band.innerHTML = (stufe === 1 ? '<span>Tipp: ' : '<b>') + (D.meta.letzterExport ? 'Seit ' + t + ' Tagen keine Daten exportiert.' : 'Noch kein Export dieser Daten (seit ' + t + ' Tagen).') + (stufe === 1 ? '</span>' : '</b>') +
@@ -533,7 +536,7 @@
   function zeitEntfernen(a, i) { const z = a.zeiten[i]; if (!z) return; a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeitenGeloescht[z.id] = Date.now(); a.zeiten.splice(i, 1); }
 
   // ---------- Router ----------
-  const ui = { filter: {}, quartal: {}, jahr: {}, tag: {}, prPlan: {}, stdStart: {}, auOffen: {} };
+  const ui = { filter: {}, quartal: {}, jahr: {}, prPlan: {}, stdStart: {}, auOffen: {} };
   let letzteAnsicht = '';
   function route() {
     if (!D) return;
@@ -600,8 +603,16 @@
   function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
   function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
   function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
-  function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(function (a, b) { return (rollenIndex(a) - rollenIndex(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }); }
-  function ist(a) { return a.zeiten.reduce(function (s, z) { return s + (z.std || 0); }, 0); }
+  function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(function (a, b) { return (rollenRang(a) - rollenRang(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }); }
+  // Summe der Stunden einer Liste von Zeiteinträgen (fehlende Werte zählen 0)
+  function stdSumme(zeiten) { return zeiten.reduce(function (s, z) { return s + (Number(z.std) || 0); }, 0); }
+  function stdVonMa(a, maId) { return stdSumme(a.zeiten.filter(function (z) { return z.mitarbeiterId === maId; })); }
+  function ist(a) { return stdSumme(a.zeiten); }
+  // Richtzeit, Ist und Belastung (in %) einer Liste von Aufträgen
+  function summen(list) {
+    const rz = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), i = list.reduce(function (t, a) { return t + ist(a); }, 0);
+    return { rz: rz, ist: i, prozent: rz ? Math.round(i / rz * 100) : 0 };
+  }
   function belastungKlasse(p) { return p > 100 ? 'ueber' : p > 85 ? 'knapp' : ''; } // gleiche Farben für Auftrag und Summen (1.2.1)
   function belastungsBalken(a) {
     const r = Number(a.richtzeit) || 0, i = ist(a); const p = r ? Math.round(i / r * 100) : 0;
@@ -627,7 +638,7 @@
       (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
         const zs = zentralenVon(k.id);
         const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
-        const pr = alle('pruefungen').filter(function (p) { return p.kundeId === k.id; }).sort(function (a, b) { return (b.jahr * 10 + b.quartal) - (a.jahr * 10 + a.quartal); })[0];
+        const pr = pruefungenVon(k.id)[0];
         return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><b>' + h(k.name) + '</b>' + '<span>' + h(kundeOrt(k)) + '</span>' +
           '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] ? ' · ' + h(zs[0].tp) : '') + '</small>' +
           '<small>' + (pr ? 'Zuletzt: ' + h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr : 'noch keine Prüfung') + (of ? ' · <span class="rot">' + of + ' offene Aufträge</span>' : '') + '</small></a>';
@@ -669,7 +680,7 @@
           '<div class="balken breit"><i style="width:' + st.prozent + '%"></i></div><small>' + st.text + '</small>' + (p.beginn ? '<small>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</small>' : '') + '</a>';
       }).join('') + '</div>' +
       (jahreMit.length ? '<details class="karte"><summary><b>Vergangene / andere Jahre</b> (' + jahreMit.join(', ') + ')</summary><table class="liste kompakt" style="margin-top:8px"><thead><tr><th>Jahr</th><th>Quartal</th><th>Art</th><th>Zeitraum</th><th>Stand</th><th>Status</th></tr></thead><tbody>' +
-        pr.filter(function (p) { return p.jahr !== jahr; }).sort(function (a, b) { return (b.jahr * 10 + b.quartal) - (a.jahr * 10 + a.quartal); }).map(function (p) {
+        pr.filter(function (p) { return p.jahr !== jahr; }).sort(neuestePruefungZuerst).map(function (p) {
           return '<tr class="klick" data-go="#/pruefung/' + p.id + '"><td>' + p.jahr + '</td><td>Q' + p.quartal + '</td><td>' + h(p.art) + '</td><td>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</td><td>' + pruefungStand(p).text + '</td><td>' + STATUS_TAG(p.status) + '</td></tr>';
         }).join('') + '</tbody></table></details>' : '') +
 
@@ -696,8 +707,8 @@
         const i = ist(a), r = Number(a.richtzeit) || 0;
         return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><b>' + h(a.auftragsnummer || '(ohne Nr.)') + '</b>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
       }).join('') + '</tbody>' + (function () {
-        const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
-        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(Math.round(I / RZ * 100)) + '"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></div><small>' + Math.round(I / RZ * 100) + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
+        const S = summen(list), RZ = S.rz, I = S.ist;
+        return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></div><small>' + S.prozent + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
       })() + '</table>';
   }
 
@@ -705,14 +716,15 @@
   // Hauptaufträge = je Zentrale ein Inspektions-/Wartungsauftrag; alles andere, was einer Prüfung zugeordnet ist, sind „weitere Aufträge“.
   function istHauptauftrag(a) { return a.art === 'Inspektion' || a.art === 'Wartung'; }
   function pruefungVon(a) { const p = a.pruefungId && finde('pruefungen', a.pruefungId); return p && !p.geloescht ? p : null; }
+  function prNr(p) { return p.jahr * 10 + p.quartal; } // 20264 = 4. Quartal 2026
+  function neuestePruefungZuerst(a, b) { return prNr(b) - prNr(a); }
   function pruefungTitel(p) { return p.art + ' ' + p.jahr + ' Q' + p.quartal; }
   function quartalNr(d) { const x = parseIso(d); return x.getFullYear() * 10 + Math.floor(x.getMonth() / 3) + 1; }
-  function pruefungenVon(kid) { return alle('pruefungen').filter(function (p) { return p.kundeId === kid; }).sort(function (a, b) { return (b.jahr * 10 + b.quartal) - (a.jahr * 10 + a.quartal); }); }
+  function pruefungenVon(kid) { return alle('pruefungen').filter(function (p) { return p.kundeId === kid; }).sort(neuestePruefungZuerst); }
   // laufende Prüfung: offene Prüfung im aktuellen Quartal, sonst die neueste offene (nicht in der Zukunft); abgeschlossene nie (1.2.1)
   function laufendePruefung(kid) {
     const pr = pruefungenVon(kid), q = quartalNr(heute());
-    const nr = function (p) { return p.jahr * 10 + p.quartal; };
-    return pr.find(function (p) { return nr(p) === q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return nr(p) <= q && p.status !== 'abgeschlossen'; }) || null;
+    return pr.find(function (p) { return prNr(p) === q && p.status !== 'abgeschlossen'; }) || pr.find(function (p) { return prNr(p) <= q && p.status !== 'abgeschlossen'; }) || null;
   }
   function auftraegeDerPruefung(p) {
     const zs = zentralenVon(p.kundeId);
@@ -740,9 +752,9 @@
     el.value = el.dataset.wert || ''; el.focus();
   }, true);
   function summenHtml(list) {
-    const RZ = list.reduce(function (t, a) { return t + (Number(a.richtzeit) || 0); }, 0), I = list.reduce(function (t, a) { return t + ist(a); }, 0);
+    const S = summen(list), RZ = S.rz, I = S.ist;
     return '<span class="ausumme">Richtzeit <b>' + zahl(RZ) + '</b> · Ist <b>' + zahl(I) + '</b> · Rest <b class="' + (RZ - I < 0 ? 'rot' : '') + '">' + zahl(RZ - I) + '</b> Std.' +
-      (RZ ? ' <span class="balken mini ' + belastungKlasse(Math.round(I / RZ * 100)) + '"><i style="width:' + Math.min(100, Math.round(I / RZ * 100)) + '%"></i></span> ' + Math.round(I / RZ * 100) + ' %' : '') + '</span>';
+      (RZ ? ' <span class="balken mini ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></span> ' + S.prozent + ' %' : '') + '</span>';
   }
   // Altaufträge ohne Prüfung: Vorschlag je Prüfung, in deren Quartal die meisten Stunden des Auftrags liegen
   function zuordnungsVorschlaege(kid) {
@@ -750,7 +762,7 @@
     alle('auftraege').filter(function (a) { return a.kundeId === kid && !pruefungVon(a) && !a.zuordnungNein && a.zeiten.length; }).forEach(function (a) {
       const std = {}; a.zeiten.forEach(function (z) { if (!z.datum) return; const k = quartalNr(z.datum); std[k] = (std[k] || 0) + (Number(z.std) || 0) + 1e-6; });
       const k = Object.keys(std).sort(function (x, y) { return std[y] - std[x]; })[0]; if (!k) return;
-      const p = pr.find(function (x) { return x.jahr * 10 + x.quartal === +k; }); if (!p) return;
+      const p = pr.find(function (x) { return prNr(x) === +k; }); if (!p) return;
       if (!grp[p.id]) { grp[p.id] = { p: p, auftraege: [] }; liste.push(grp[p.id]); }
       grp[p.id].auftraege.push(a);
     });
@@ -967,13 +979,10 @@
     const a = finde('auftraege', id); if (!a || a.geloescht) return '<p>Auftrag nicht gefunden.</p>';
     const B = 'auftrag:' + id + ':';
     const zs = zentralenVon(a.kundeId);
-    const pr = alle('pruefungen').filter(function (p) { return p.kundeId === a.kundeId; }).sort(function (x, y) { return (y.jahr * 10 + y.quartal) - (x.jahr * 10 + x.quartal); });
     const i = ist(a), r = Number(a.richtzeit) || 0;
-    const tag = ui.tag[id] || (ui.tag[id] = vorschlagTag(a));
     const mas = a.mitarbeiter.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
     const tage = Array.from(new Set(a.zeiten.map(function (z) { return z.datum; }))).sort();
     const prf = a.pruefungId && finde('pruefungen', a.pruefungId);
-    const tagHatZeiten = a.zeiten.some(function (z) { return z.datum === tag; });
     return '<div class="kopfzeile"><a href="#/kunde/' + a.kundeId + '">← Kundenblatt</a>' + (prf ? ' · <a href="#/pruefung/' + prf.id + '">' + h(prf.art) + ' Q' + prf.quartal + '/' + prf.jahr + '</a>' : '') + '</div>' +
       '<h2>Auftrag ' + h(a.auftragsnummer || '(ohne Nummer)') + ' <small>' + h(a.art) + ' · ' + h(zName(finde('anlagen', a.zentraleId))) + '</small></h2>' + (a.beschreibung ? '<p class="beschrKopf">' + h(a.beschreibung) + '</p>' : '') +
       '<div class="kennzahlen"><div><b>' + zahl(r) + '</b>Richtzeit (Std.)</div><div><b>' + zahl(i) + '</b>verbraucht</div><div class="' + (r - i < 0 ? 'rot' : '') + '"><b>' + zahl(r - i) + '</b>noch übrig</div><div style="min-width:220px"><b>' + (r ? Math.round(i / r * 100) + ' %' : '–') + '</b>Belastung' + belastungsBalken(a) + '</div></div>' +
@@ -993,12 +1002,12 @@
       (tage.length ? '<h3>Übersicht der erfassten Zeiten</h3><div class="tabwrap zeitwrap"><table class="liste stundengitter"><thead><tr><th>Mitarbeiter</th><th class="r">Gesamt</th>' + tage.map(function (d) { return '<th class="r">' + WT[parseIso(d).getDay()] + '<br>' + de(d).slice(0, 6) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         alle('mitarbeiter').filter(function (m) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m.id; }); }).map(function (m) {
           const zm = a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; });
-          return '<tr><td><b>' + h(m.name) + '</b></td><td class="r"><b>' + zahl(zm.reduce(function (s, z) { return s + z.std; }, 0)) + '</b></td>' + tage.map(function (d) {
+          return '<tr><td><b>' + h(m.name) + '</b></td><td class="r"><b>' + zahl(stdSumme(zm)) + '</b></td>' + tage.map(function (d) {
             const e = zm.find(function (z) { return z.datum === d; });
             return '<td class="r" title="' + (e ? h(e.von + '–' + e.bis + ', Pause ' + e.pauseMin + ' min') : '') + '">' + (e ? zahl(e.std) : '') + '</td>';
           }).join('') + '</tr>';
         }).join('') +
-        '<tr class="summe"><td>Summe Tag</td><td class="r">' + zahl(i) + '</td>' + tage.map(function (d) { return '<td class="r">' + zahl(a.zeiten.filter(function (z) { return z.datum === d; }).reduce(function (s, z) { return s + z.std; }, 0)) + '</td>'; }).join('') + '</tr>' +
+        '<tr class="summe"><td>Summe Tag</td><td class="r">' + zahl(i) + '</td>' + tage.map(function (d) { return '<td class="r">' + zahl(stdSumme(a.zeiten.filter(function (z) { return z.datum === d; }))) + '</td>'; }).join('') + '</tr>' +
         '</tbody></table></div>' : '') +
 
       '<div class="leiste"><button class="btn" data-a="exportStunden" data-id="' + id + '">Stundenberechnung (Excel)</button><button class="btn" data-a="inPlanung" data-id="' + id + '">Mitarbeiter in Planung eintragen (Beginn–Ende)</button>' + (a.status !== 'abgeschlossen' ? '<button class="btn" data-a="abschliessen" data-id="' + id + '">Auftrag abschließen</button>' : '') + '</div>' +
@@ -1013,11 +1022,6 @@
   }
 
   // ---------- Stundenblatt (wie Stundenvorlage) ----------
-  function kurzZentrale(z) { return zKuerzel(z); }
-  function stundenZeilen(p) {
-    // 1.2.0: nur die Aufträge, die dieser Prüfung zugeordnet sind (Aufträge ohne Prüfung haben ihr eigenes Stundenblatt)
-    return auftraegeDerPruefung(p);
-  }
   function zeitNorm(v) {
     v = String(v || '').trim().replace(/[.,;h ]/g, ':'); if (!v) return '';
     let m = v.match(/^(\d{1,2}):(\d{1,2})$/); if (m) return ('0' + m[1]).slice(-2) + ':' + ('0' + m[2]).slice(-2);
@@ -1031,7 +1035,7 @@
     if (!p || p.geloescht) { au = finde('auftraege', pid); if (!au || au.geloescht) return '<p>Nicht gefunden.</p>'; }
     const teamIds = p ? (p.mitarbeiter || []) : au.mitarbeiter;
     const team = teamIds.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
-    const rows = p ? stundenZeilen(p) : { haupt: [au], zusatz: [] }; const alleA = rows.haupt.concat(rows.zusatz);
+    const rows = p ? auftraegeDerPruefung(p) : { haupt: [au], zusatz: [] }; const alleA = rows.haupt.concat(rows.zusatz);
     if (!p) p = { id: au.id, kundeId: au.kundeId, beginn: au.beginn, ende: au.ende, art: 'Auftrag', nurAuftrag: true };
     // Mitarbeiter mit Zeiten auch zeigen
     alleA.forEach(function (a) { a.zeiten.forEach(function (z) { if (!team.some(function (m) { return m.id === z.mitarbeiterId; })) { const m = finde('mitarbeiter', z.mitarbeiterId); if (m) team.push(m); } }); });
@@ -1051,7 +1055,7 @@
     for (let i = 0; i < wochen * 7; i++) { const d = new Date(startD); d.setDate(d.getDate() + i); const t = iso(d); const we = d.getDay() === 0 || d.getDay() === 6;
       if (!we || ui.stdWE || alleA.some(function (a) { return a.zeiten.some(function (z) { return z.datum === t && z.mitarbeiterId === ma.id; }); })) tage.push(t); }
     html += '<div class="leiste mareiter">' + team.map(function (m) {
-      const s = alleA.reduce(function (t, a) { return t + a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; }).reduce(function (x, z) { return x + z.std; }, 0); }, 0);
+      const s = alleA.reduce(function (t, a) { return t + stdVonMa(a, m.id); }, 0);
       return '<a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>'; }).join('') + maZu + '</div>' +
       '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
       [1, 2, 3, 4].map(function (n) { return '<button class="btn ' + (wochen === n ? 'aktivbtn' : 'dezent') + '" data-a="stdWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') +
@@ -1065,7 +1069,7 @@
       '<tr>' + tage.map(function () { return '<th class="sub t0">Von</th><th class="sub">Bis</th><th class="sub">Pause</th><th class="sub std">Std.</th>'; }).join('') + '</tr></thead><tbody>';
     const zeile = function (a, label) {
       const z = finde('anlagen', a.zentraleId);
-      const sum = a.zeiten.filter(function (x) { return x.mitarbeiterId === ma.id; }).reduce(function (s, x) { return s + x.std; }, 0);
+      const sum = stdVonMa(a, ma.id);
       return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(a.auftragsnummer || '(ohne Nr.)') + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b><br><small class="agsum" title="Auftrag gesamt: alle Mitarbeiter">alle: ' + zahl(ist(a)) + '</small></td>' +
         tage.map(function (t) {
           const e = a.zeiten.find(function (x) { return x.datum === t && x.mitarbeiterId === ma.id; });
@@ -1074,7 +1078,7 @@
             '<td class="std" data-std="' + t + '">' + (e ? zahl(e.std) : '') + '</td>';
         }).join('') + '</tr>';
     };
-    html += rows.haupt.map(function (a) { return zeile(a, kurzZentrale(finde('anlagen', a.zentraleId)) || a.art); }).join('');
+    html += rows.haupt.map(function (a) { return zeile(a, zKuerzel(finde('anlagen', a.zentraleId)) || a.art); }).join('');
     if (rows.zusatz.length) html += '<tr class="trenner"><td class="fix f1" colspan="3"><small>Zusatzaufträge</small></td><td colspan="' + tage.length * 4 + '"></td></tr>' + rows.zusatz.map(function (a, i) { return zeile(a, a.art === 'Sonstiges' ? 'Zusatz ' + (i + 1) : a.art); }).join('');
     html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b><br><small id="stdGesamtAlle" title="Auftrag gesamt: alle Mitarbeiter"></small></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
     html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Aufträge (Reparatur, Erweiterung) legst du in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> unter „Weitere Aufträge“ an; alle Aufträge dieser ' + h(p.art) + ' erscheinen hier automatisch.</p>');
@@ -1086,13 +1090,13 @@
     $$('tr[data-auf]', tb).forEach(function (tr) {
       $$('td[data-std]', tr).forEach(function (td) { const v = parseFloat((td.textContent || '0').replace(',', '.')) || 0; ts[td.dataset.std] = (ts[td.dataset.std] || 0) + v; });
       const a = finde('auftraege', tr.dataset.auf); // Gesamt = alle Tage dieses Mitarbeiters, auch außerhalb der angezeigten Wochen
-      const s = a ? a.zeiten.filter(function (z) { return z.mitarbeiterId === tb.dataset.ma; }).reduce(function (x, z) { return x + (z.std || 0); }, 0) : 0;
+      const s = a ? stdVonMa(a, tb.dataset.ma) : 0;
       $('.zsum', tr).textContent = zahl(s); g += s;
       const ag = $('.agsum', tr); if (ag && a) { ag.textContent = 'alle: ' + zahl(ist(a)); ga += ist(a); } });
     const gea = $('#stdGesamtAlle'); if (gea) gea.textContent = 'alle: ' + zahl(ga);
     $$('td[data-tsum]', tb).forEach(function (td) { const v = ts[td.dataset.tsum] || 0; td.textContent = v ? zahl(v) : ''; });
     const ge = $('#stdGesamt'); if (ge) ge.textContent = zahl(g);
-    const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + x.zeiten.filter(function (z) { return z.mitarbeiterId === maId; }).reduce(function (y, z) { return y + z.std; }, 0); }, 0)) + ' h'; }
+    const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + stdVonMa(x, maId); }, 0)) + ' h'; }
   }
   function stdZelleSpeichern(tr, d, maId, quelleFeld) {
     const a = finde('auftraege', tr.dataset.auf);
@@ -1115,15 +1119,6 @@
       if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
     } else stdTd.textContent = '';
     stdSummen();
-  }
-  function naechsterArbeitstag(d) { const x = parseIso(d); do { x.setDate(x.getDate() + 1); } while (x.getDay() === 0 || x.getDay() === 6); return iso(x); }
-  function vorschlagTag(a) {
-    const t = heute();
-    if (a.beginn && (t < a.beginn || (a.ende && t > a.ende))) {
-      const d = Array.from(new Set(a.zeiten.map(function (z) { return z.datum; }))).sort();
-      return d.length ? naechsterArbeitstag(d[d.length - 1]) : a.beginn;
-    }
-    return t;
   }
 
   // Planung
@@ -1206,13 +1201,11 @@
     const el = $('#sicherungInfo'); if (!el || !ordnerHandle) return;
     try { const l = await sicherungenListe(); const t = l.filter(function (n) { return /_taeglich_/.test(n); }); el.textContent = l.length ? l.length + ' Sicherungen im Ordner, davon ' + t.length + ' tägliche. Neueste: ' + l[0] : 'Noch keine Sicherung im Ordner.'; } catch (e) { el.textContent = ''; }
   }
-  AKT_SPAETER.push(function () {
-    AKT.jetztSichern = async function () {
-      await jetztSpeichern(); const txt = JSON.stringify(D);
-      if (ordnerHandle) { const n = await sicherungAnlegen(txt, 'manuell'); if (n) { toast('Gesichert: daten/sicherungen/' + n, 'ok'); return sicherungInfoZeigen(); } toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler'); }
-      const n2 = DATEINAME.replace(/\.json$/i, '') + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
-    };
-  });
+  AKT.jetztSichern = async function () {
+    await jetztSpeichern(); const txt = JSON.stringify(D);
+    if (ordnerHandle) { const n = await sicherungAnlegen(txt, 'manuell'); if (n) { toast('Gesichert: daten/sicherungen/' + n, 'ok'); return sicherungInfoZeigen(); } toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler'); }
+    const n2 = DATEINAME.replace(/\.json$/i, '') + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
+  };
   document.addEventListener('change', function (e) {
     const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('dialog')) return;
     const k = el.dataset.einst;
@@ -1225,15 +1218,13 @@
 
   // ---------- Versionen: Was ist neu, Versionsverlauf, Update ----------
   const CHANGELOG = Array.isArray(CFG('CHANGELOG')) ? CFG('CHANGELOG') : [];
-  // Reihenfolge für den Versionsvergleich: angezeigter Verlauf + frühere Nummern (vor 1.0.0, nicht angezeigt)
-  const VERGLEICH = CHANGELOG.concat(Array.isArray(window.MXCHECK_FRUEHER) ? window.MXCHECK_FRUEHER : []);
   const GEPLANT = Array.isArray(CFG('GEPLANT')) ? CFG('GEPLANT') : [];
   const NEU_KEY = 'mxflow-zuletzt-gesehen' + PROFIL;
   function versionNr(v) { return String(v || '').replace(/^\D+/, '').trim(); }
   // neuer = weiter oben im Changelog (funktioniert auch, wenn die Nummer später neu beginnt); sonst Zahlenvergleich
   function versionVergleich(a, b) {
     a = versionNr(a); b = versionNr(b); if (a === b) return 0;
-    const ia = VERGLEICH.findIndex(function (c) { return c.version === a; }), ib = VERGLEICH.findIndex(function (c) { return c.version === b; });
+    const ia = CHANGELOG.findIndex(function (c) { return c.version === a; }), ib = CHANGELOG.findIndex(function (c) { return c.version === b; });
     if (ia >= 0 && ib >= 0) return ia < ib ? 1 : -1;
     const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
     for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1; }
@@ -1295,7 +1286,7 @@
     let band = document.getElementById('updateBand');
     let weg = null; try { weg = localStorage.getItem(UPD_KEY); } catch (e) { /* egal */ }
     if (!updateNeuer() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
-    if (!band) { band = document.createElement('div'); band.id = 'updateBand'; const hd = document.querySelector('header'); if (hd && hd.parentNode) hd.parentNode.insertBefore(band, hd.nextSibling); else document.body.prepend(band); }
+    if (!band) band = bandAnlegen('updateBand');
     band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
       (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
       '<a class="btn klein" href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Was ist neu?</a>' +
@@ -1317,7 +1308,7 @@
     else t = '<p>Du hast die neueste Version (' + h(VERSION) + ').</p>';
     return '<h4>Online nach Updates suchen</h4>' + t + '<div class="leiste"><button class="btn" data-a="updatePruefen">Jetzt prüfen</button>' + (updateInfo && updateInfo.geprueft ? '<small class="hinweis">zuletzt geprüft ' + updateInfo.geprueft.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '</small>' : '') + '</div>';
   }
-  AKT_SPAETER.push(function () { AKT.updatePruefen = async function () { toast('Suche nach Updates …'); const i = await updatePruefen(true); if (i && i.fehler) toast('Update-Prüfung nicht möglich: ' + i.fehler, 'fehler'); else if (!updateNeuer()) toast('Du hast die neueste Version.', 'ok'); }; });
+  AKT.updatePruefen = async function () { toast('Suche nach Updates …'); const i = await updatePruefen(true); if (i && i.fehler) toast('Update-Prüfung nicht möglich: ' + i.fehler, 'fehler'); else if (!updateNeuer()) toast('Du hast die neueste Version.', 'ok'); };
   document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { updatePruefen(false); }, 1500); });
   // Fortschrittsfenster beim Update (1.0.3). Während des Updates warnt der Browser beim Schließen.
   let updateLaeuft = false;
@@ -1363,7 +1354,7 @@
     const alt = new JSZip();
     async function sichern(dir, pfad) { for await (const e of dir.values()) { if (e.kind === 'file') alt.file(pfad + e.name, await e.getFile()); else await sichern(e, pfad + e.name + '/'); } }
     await sichern(await ordnerHandle.getDirectoryHandle('app'), 'app/');
-    for (const n of ['Anleitung.txt', 'Changelog.txt'].concat(STARTDATEIEN)) { try { alt.file(n, await (await ordnerHandle.getFileHandle(n)).getFile()); } catch (e) { /* fehlt */ } }
+    for (const n of ['Anleitung.txt', 'Changelog.txt', STARTDATEI]) { try { alt.file(n, await (await ordnerHandle.getFileHandle(n)).getFile()); } catch (e) { /* fehlt */ } }
     const sd = await (await unterordner('daten')).getDirectoryHandle('sicherungen', { create: true });
     const sichName = 'programm_v' + VERSION + '_' + zeitstempel() + '.zip';
     await dateiSchreiben(sd, sichName, await alt.generateAsync({ type: 'blob' }));
@@ -1500,79 +1491,77 @@
         return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
       '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
   }
-  AKT_SPAETER.push(function () {
-    AKT.feedback = function () {
-      const offen = $('#dialog') && $('#dialog').open ? $('#dialog h3') : null; // 1.1.1: Feedback auch aus einem offenen Fenster
-      const titel = (($('#main h2') ? $('#main h2').textContent : '') + (offen ? ' › Fenster „' + offen.textContent + '“' : '')).replace(/\s+/g, ' ').trim();
-      let bild = null, bildUrl = null, bildArt = 'seite'; const fotoProm = seitenfoto();
-      function bildZeigen() {
-        const box = $('#fbBildBox'); if (!box) return;
-        if (bildUrl) URL.revokeObjectURL(bildUrl); bildUrl = bild ? URL.createObjectURL(bild) : null;
-        box.innerHTML = bild ? '<img src="' + bildUrl + '" alt="Bildschirmfoto" class="fbbild"><div class="leiste"><small>' + (bildArt === 'seite' ? 'Bild der aktuellen Seite' : 'Eigenes Bild') + '</small><button type="button" class="btn klein dezent" id="fbBildWeg">Bild entfernen</button></div>' : '<p class="hinweis">Kein Bild angehängt.</p>';
-        const w = $('#fbBildWeg'); if (w) w.onclick = function () { bild = null; bildZeigen(); };
-      }
-      function eigenesBild(b) { if (!b) return; bild = b; bildArt = 'eigen'; bildZeigen(); toast('Bild übernommen', 'ok'); }
-      const onOk = async function (dlg, wert) {
-        const text = $('#fbText').value.trim(); if (!text) return toast('Kein Text eingegeben, nichts gespeichert.', 'fehler');
-        const name = $('#fbName').value.trim(); if (!name) return toast('Bitte deinen Namen eintragen, damit Rückfragen möglich sind. Nichts gespeichert.', 'fehler');
-        try { localStorage.setItem('mxflow-fbname', name); } catch (e) { /* ignorieren */ }
-        const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
-        const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
-        const jetzt = new Date();
-        const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
-        const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
-        D.feedback.push(fbNeu); speichern();
-        let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
-        if (wert === 'eml') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } const en = await fbEmlOeffnen(fbNeu, b); emlHinweis(en); }
-        else if (wert === 'mail') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } fbMailOeffnen(fbNeu, fbBildHinweis(ort, inAblage)); toast('Feedback gespeichert, E-Mail wird geöffnet' + (inAblage ? ' – Bild mit Strg+V einfügen' : ''), 'ok'); }
-        else toast('Danke! Feedback gespeichert' + (n ? ' (auch in ' + n + ')' : '') + (ort ? ', Bild: ' + ort : ''), 'ok');
-      };
-      onOk.werte = ['mail', 'eml'];
-      dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
-        '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
-        feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h(localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
-        feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
-        feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
-        '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
-        '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
-        '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
-        '<div class="leiste"><button class="btn primaer" value="eml" title="Speichert das Feedback und erstellt einen fertigen Outlook-Entwurf an ' + FB_MAIL + ' – Bildschirmfoto als Anhang">Speichern &amp; Outlook-Mail erstellen</button><button class="btn" value="mail" title="Öffnet das Standard-Mailprogramm. Das Bild liegt in der Zwischenablage und muss mit Strg+V eingefügt werden.">Per E-Mail-Link</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' +
-        '<p class="hinweis klein">Outlook-Mail: Die Datei (.eml) erscheint im Download-Bereich des Browsers – anklicken, Outlook öffnet die fertige Mail mit Bild im Anhang. E-Mail-Link: Bild ist in der Zwischenablage, in der Mail mit <b>Strg + V</b> einfügen.</p>', onOk, fbDialogEl());
-      const dlg = fbDialogEl();
-      const kb = $('#fbAdrKopieren'); if (kb) kb.onclick = function () {
-        const ok = function () { toast('Adresse kopiert: ' + FB_MAIL, 'ok'); };
-        const alt = function () { const r = document.createRange(); r.selectNodeContents($('#fbAdr')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (e) { toast('Adresse markiert – mit Strg+C kopieren'); } };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(FB_MAIL).then(ok, alt); else alt();
-      };
-      dlg.onpaste = function (e) { const it = Array.from((e.clipboardData || {}).items || []).find(function (i) { return i.type.indexOf('image/') === 0; }); if (it) { e.preventDefault(); eigenesBild(it.getAsFile()); } };
-      const fi = $('#fbBildDatei'); if (fi) fi.onchange = function () { if (fi.files[0]) eigenesBild(fi.files[0]); };
-      fotoProm.then(function (b) { if (!bild && b) { bild = b; bildArt = 'seite'; } if ($('#fbBildBox')) bildZeigen(); });
-      setTimeout(function () { const t = $('#fbName') && !$('#fbName').value ? $('#fbName') : $('#fbText'); if (t) t.focus(); }, 50);
+  AKT.feedback = function () {
+    const offen = $('#dialog') && $('#dialog').open ? $('#dialog h3') : null; // 1.1.1: Feedback auch aus einem offenen Fenster
+    const titel = (($('#main h2') ? $('#main h2').textContent : '') + (offen ? ' › Fenster „' + offen.textContent + '“' : '')).replace(/\s+/g, ' ').trim();
+    let bild = null, bildUrl = null, bildArt = 'seite'; const fotoProm = seitenfoto();
+    function bildZeigen() {
+      const box = $('#fbBildBox'); if (!box) return;
+      if (bildUrl) URL.revokeObjectURL(bildUrl); bildUrl = bild ? URL.createObjectURL(bild) : null;
+      box.innerHTML = bild ? '<img src="' + bildUrl + '" alt="Bildschirmfoto" class="fbbild"><div class="leiste"><small>' + (bildArt === 'seite' ? 'Bild der aktuellen Seite' : 'Eigenes Bild') + '</small><button type="button" class="btn klein dezent" id="fbBildWeg">Bild entfernen</button></div>' : '<p class="hinweis">Kein Bild angehängt.</p>';
+      const w = $('#fbBildWeg'); if (w) w.onclick = function () { bild = null; bildZeigen(); };
+    }
+    function eigenesBild(b) { if (!b) return; bild = b; bildArt = 'eigen'; bildZeigen(); toast('Bild übernommen', 'ok'); }
+    const onOk = async function (dlg, wert) {
+      const text = $('#fbText').value.trim(); if (!text) return toast('Kein Text eingegeben, nichts gespeichert.', 'fehler');
+      const name = $('#fbName').value.trim(); if (!name) return toast('Bitte deinen Namen eintragen, damit Rückfragen möglich sind. Nichts gespeichert.', 'fehler');
+      try { localStorage.setItem('mxflow-fbname', name); } catch (e) { /* ignorieren */ }
+      const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
+      const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
+      const jetzt = new Date();
+      const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
+      const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
+      D.feedback.push(fbNeu); speichern();
+      let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
+      if (wert === 'eml') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } const en = await fbEmlOeffnen(fbNeu, b); emlHinweis(en); }
+      else if (wert === 'mail') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } fbMailOeffnen(fbNeu, fbBildHinweis(ort, inAblage)); toast('Feedback gespeichert, E-Mail wird geöffnet' + (inAblage ? ' – Bild mit Strg+V einfügen' : ''), 'ok'); }
+      else toast('Danke! Feedback gespeichert' + (n ? ' (auch in ' + n + ')' : '') + (ort ? ', Bild: ' + ort : ''), 'ok');
     };
-    AKT.feedbackEml = async function (b) {
-      const f = finde('feedback', b.dataset.id); if (!f) return;
-      const datei = await fbBildLaden(f); const n = await fbEmlOeffnen(f, datei ? new Blob([await datei.arrayBuffer()], { type: 'image/png' }) : null); emlHinweis(n);
+    onOk.werte = ['mail', 'eml'];
+    dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
+      '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
+      feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h(localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
+      feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
+      feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
+      '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
+      '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
+      '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
+      '<div class="leiste"><button class="btn primaer" value="eml" title="Speichert das Feedback und erstellt einen fertigen Outlook-Entwurf an ' + FB_MAIL + ' – Bildschirmfoto als Anhang">Speichern &amp; Outlook-Mail erstellen</button><button class="btn" value="mail" title="Öffnet das Standard-Mailprogramm. Das Bild liegt in der Zwischenablage und muss mit Strg+V eingefügt werden.">Per E-Mail-Link</button><button class="btn" value="ok">Nur speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' +
+      '<p class="hinweis klein">Outlook-Mail: Die Datei (.eml) erscheint im Download-Bereich des Browsers – anklicken, Outlook öffnet die fertige Mail mit Bild im Anhang. E-Mail-Link: Bild ist in der Zwischenablage, in der Mail mit <b>Strg + V</b> einfügen.</p>', onOk, fbDialogEl());
+    const dlg = fbDialogEl();
+    const kb = $('#fbAdrKopieren'); if (kb) kb.onclick = function () {
+      const ok = function () { toast('Adresse kopiert: ' + FB_MAIL, 'ok'); };
+      const alt = function () { const r = document.createRange(); r.selectNodeContents($('#fbAdr')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (e) { toast('Adresse markiert – mit Strg+C kopieren'); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(FB_MAIL).then(ok, alt); else alt();
     };
-    AKT.feedbackMail = async function (b) {
-      const f = finde('feedback', b.dataset.id); if (!f) return;
-      const datei = await fbBildLaden(f); const inAblage = datei ? await bildInZwischenablage(new Blob([await datei.arrayBuffer()], { type: 'image/png' })) : false;
-      fbMailOeffnen(f, fbBildHinweis(f.bild, inAblage));
-    };
-    AKT.feedbackDatei = async function () { try { const n = await feedbackDateiSchreiben(true); toast('Gespeichert in ' + n, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
-    AKT.ordnerVerbinden = async function () {
-      try {
-        const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
-        if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return;
-        const dd = await dir.getDirectoryHandle('daten', { create: true }); await dir.getDirectoryHandle('feedback', { create: true });
-        const fh = await datendateiImOrdner(dd);
-        const vorher = ordnerHandle; ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir); if (vorher) await kvSet(ORDNER_GLOBAL + '_vorher', vorher);
-        if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await jetztSpeichern(); return dateiLaden(fh); }
-        await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); neuZeichnen();
-        toast('Daten in „' + dir.name + '/daten“ übernommen. Ab jetzt wird dort gespeichert.', 'ok');
-      } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); }
-    };
-    AKT.feedbackDownload = function () { download(new Blob(['\ufeff' + feedbackText()], { type: 'text/plain' }), 'MX-Check-Feedback_' + heute() + '.txt'); };
-  });
+    dlg.onpaste = function (e) { const it = Array.from((e.clipboardData || {}).items || []).find(function (i) { return i.type.indexOf('image/') === 0; }); if (it) { e.preventDefault(); eigenesBild(it.getAsFile()); } };
+    const fi = $('#fbBildDatei'); if (fi) fi.onchange = function () { if (fi.files[0]) eigenesBild(fi.files[0]); };
+    fotoProm.then(function (b) { if (!bild && b) { bild = b; bildArt = 'seite'; } if ($('#fbBildBox')) bildZeigen(); });
+    setTimeout(function () { const t = $('#fbName') && !$('#fbName').value ? $('#fbName') : $('#fbText'); if (t) t.focus(); }, 50);
+  };
+  AKT.feedbackEml = async function (b) {
+    const f = finde('feedback', b.dataset.id); if (!f) return;
+    const datei = await fbBildLaden(f); const n = await fbEmlOeffnen(f, datei ? new Blob([await datei.arrayBuffer()], { type: 'image/png' }) : null); emlHinweis(n);
+  };
+  AKT.feedbackMail = async function (b) {
+    const f = finde('feedback', b.dataset.id); if (!f) return;
+    const datei = await fbBildLaden(f); const inAblage = datei ? await bildInZwischenablage(new Blob([await datei.arrayBuffer()], { type: 'image/png' })) : false;
+    fbMailOeffnen(f, fbBildHinweis(f.bild, inAblage));
+  };
+  AKT.feedbackDatei = async function () { try { const n = await feedbackDateiSchreiben(true); toast('Gespeichert in ' + n, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
+  AKT.ordnerVerbinden = async function () {
+    try {
+      const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
+      if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return;
+      const dd = await dir.getDirectoryHandle('daten', { create: true }); await dir.getDirectoryHandle('feedback', { create: true });
+      const fh = await datendateiImOrdner(dd);
+      const vorher = ordnerHandle; ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir); if (vorher) await kvSet(ORDNER_GLOBAL + '_vorher', vorher);
+      if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await jetztSpeichern(); return dateiLaden(fh); }
+      await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); neuZeichnen();
+      toast('Daten in „' + dir.name + '/daten“ übernommen. Ab jetzt wird dort gespeichert.', 'ok');
+    } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); }
+  };
+  AKT.feedbackDownload = function () { download(new Blob(['\ufeff' + feedbackText()], { type: 'text/plain' }), 'MX-Check-Feedback_' + heute() + '.txt'); };
 
   // ---------- Projektreport ----------
   // Fortschritt beim Lesen (FMZ-6000-Reports haben oft mehrere hundert Seiten)
@@ -1753,8 +1742,6 @@
   }
 
   // ---------- Aktionen ----------
-  const AKT = {};
-  AKT_SPAETER.forEach(function (f) { f(); });
   AKT.stdWoche = function (b) { const p = finde('pruefungen', b.dataset.id) || finde('auftraege', b.dataset.id); const v = +b.dataset.v; if (!v) delete ui.stdStart[p.id]; else { const d = new Date(ui.stdStart[p.id] || montag(p.beginn ? parseIso(p.beginn) : new Date())); d.setDate(d.getDate() + v); ui.stdStart[p.id] = d; } neuZeichnen(); };
   AKT.stdWochen = function (b) { ui.stdWochen = +b.dataset.v; neuZeichnen(); };
   AKT.stdVortag = function (b) {
@@ -1848,7 +1835,8 @@
   AKT.zuordnenNein = function (b) { b.dataset.ids.split(',').forEach(function (i) { const a = finde('auftraege', i); if (a) { a.zuordnungNein = true; touch(a); } }); neuZeichnen(); };
   AKT.prueflisteOeffnen = function (b) {
     const p = finde('pruefungen', b.dataset.id); const z = finde('anlagen', b.dataset.z);
-    const jahr = String(p.jahr), q = p.quartal; const pj = pruefjahr(z, jahr); const d = pj.quartale[q] = pj.quartale[q] || {};
+    const jahr = String(p.jahr), q = p.quartal; const vorher = JSON.stringify(z.pruefjahre[jahr]);
+    const pj = pruefjahr(z, jahr); const d = pj.quartale[q] = pj.quartale[q] || {};
     const a = auftraegeDerPruefung(p).haupt.find(function (x) { return x.zentraleId === z.id; });
     if (!d.jahr) d.jahr = jahr;
     if (!d.quartal) d.quartal = String(q);
@@ -1856,7 +1844,9 @@
     if (!d.zeitraum && beg) d.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
     if (!d.arbeitsauftrag && a && a.auftragsnummer) d.arbeitsauftrag = a.auftragsnummer;
     if (!d.geprueft && a) { const n = alle('mitarbeiter').filter(function (m) { return a.zeiten.some(function (zz) { return zz.mitarbeiterId === m.id; }) || a.mitarbeiter.indexOf(m.id) >= 0; }).map(function (m) { return m.name.split(' ').slice(-1)[0]; }); if (n.length) d.geprueft = n.join(', '); }
-    ui.quartal[z.id] = q; touch(z);
+    ui.quartal[z.id] = q;
+    // 1.3.2: nur als geändert markieren, wenn der Kopf wirklich ergänzt wurde (sonst gewinnt beim Import ein bloßes Öffnen gegen echte Haken)
+    if (JSON.stringify(z.pruefjahre[jahr]) !== vorher) touch(z);
     location.hash = '#/pruefliste/' + z.id + '/' + jahr + '/' + p.id;
   };
   AKT.quartal = function (b) { ui.quartal[b.dataset.id] = +b.dataset.q; neuZeichnen(); };
@@ -1923,35 +1913,6 @@
   AKT.teamUebernehmen = function (b) { const a = finde('auftraege', b.dataset.id); const p = finde('pruefungen', a.pruefungId); (p.mitarbeiter || []).forEach(function (m) { if (a.mitarbeiter.indexOf(m) < 0) a.mitarbeiter.push(m); }); touch(a); neuZeichnen(); };
   AKT.kontaktNeu = function (b) { const k = finde('kunden', b.dataset.id); k.kontakte = k.kontakte || []; k.kontakte.push({ id: uid(), name: '', funktion: '', telefon: '', email: '' }); ui.stammOffen = true; touch(k); neuZeichnen(); const f = $$('[data-kontakt$=":name"]').pop(); if (f) f.focus(); };
   AKT.kontaktWeg = function (b) { const k = finde('kunden', b.dataset.id); const c = k.kontakte[+b.dataset.i]; if (c && (c.name || c.telefon) && !confirm('Ansprechpartner „' + (c.name || c.telefon) + '“ entfernen?')) return; k.kontakte.splice(+b.dataset.i, 1); touch(k); neuZeichnen(); };
-  AKT.tagWechsel = function (b) { const id = b.dataset.id; const d = parseIso(ui.tag[id]); do { d.setDate(d.getDate() + Number(b.dataset.v)); } while (d.getDay() === 0 || d.getDay() === 6); ui.tag[id] = iso(d); neuZeichnen(); };
-  AKT.tagWaehlen = function (b) { ui.tag[b.dataset.id] = b.dataset.d; neuZeichnen(); const t = $('.tageserfassung'); if (t) t.scrollIntoView({ behavior: 'smooth' }); };
-  function zeileRechnen(tr) { tr.querySelector('.tzStd').textContent = zahl(stdBerechnen(tr.querySelector('.tzVon').value, tr.querySelector('.tzBis').value, tr.querySelector('.tzPause').value)); }
-  AKT.pausePlus = function (b) {
-    const tr = b.closest('tr'); const inpP = tr.querySelector('.tzPause');
-    inpP.value = b.dataset.v === '0' ? 0 : (Number(inpP.value) || 0) + Number(b.dataset.v);
-    tr.querySelector('.tzPauseText').textContent = inpP.value + ' min'; zeileRechnen(tr);
-  };
-  AKT.zeitenAngleichen = function () {
-    const rows = $$('tr[data-tz]'); if (!rows.length) return; const r0 = rows[0];
-    rows.slice(1).forEach(function (tr) { tr.querySelector('.tzVon').value = r0.querySelector('.tzVon').value; tr.querySelector('.tzBis').value = r0.querySelector('.tzBis').value; tr.querySelector('.tzPause').value = r0.querySelector('.tzPause').value; tr.querySelector('.tzPauseText').textContent = r0.querySelector('.tzPause').value + ' min'; zeileRechnen(tr); });
-  };
-  AKT.tagSpeichern = function (b) {
-    const a = finde('auftraege', b.dataset.id); const tag = ui.tag[a.id]; let n = 0;
-    $$('tr[data-tz]').forEach(function (tr) {
-      const mid = tr.dataset.tz; const dabei = tr.querySelector('.tzDabei').checked;
-      const i = a.zeiten.findIndex(function (z) { return z.datum === tag && z.mitarbeiterId === mid; });
-      if (!dabei) { if (i >= 0) zeitEntfernen(a, i); return; }
-      const von = tr.querySelector('.tzVon').value, bis = tr.querySelector('.tzBis').value, pause = Number(tr.querySelector('.tzPause').value) || 0;
-      if (minuten(von) == null || minuten(bis) == null) return;
-      const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: tag, mitarbeiterId: mid, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: tr.querySelector('.tzNotiz').value };
-      zeitSetzen(a, i, e); n++;
-      ui.vorlage = { von: von, bis: bis, pauseMin: pause };
-    });
-    if (a.status === 'geplant' && n) a.status = 'in Arbeit';
-    if (n && (!a.beginn || tag < a.beginn)) a.beginn = tag;
-    touch(a); ui.tag[a.id] = naechsterArbeitstag(tag); neuZeichnen();
-    toast(n + ' Mitarbeiter für ' + de(tag) + ' gespeichert', 'ok');
-  };
   AKT.inPlanung = function (b) {
     const a = finde('auftraege', b.dataset.id);
     if (!a.beginn) return toast('Bitte zuerst Beginn eintragen.', 'fehler'); if (!a.mitarbeiter.length) return toast('Bitte zuerst Mitarbeiter hinzufügen.', 'fehler');
@@ -2022,7 +1983,6 @@
   document.addEventListener('input', function (e) {
     const el = e.target;
     if (el.dataset.filter != null) { ui.filter[el.dataset.filter] = el.value; clearTimeout(filterTimer); filterTimer = setTimeout(function () { neuZeichnen(); const n = $('[data-filter="' + el.dataset.filter + '"]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }
-    const tr = el.closest && el.closest('tr[data-tz]'); if (tr) zeileRechnen(tr);
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches && e.target.matches('.suche[data-filter="kunden"]')) { const k = $('.kundenkarte'); if (k) location.hash = k.getAttribute('href'); } });
   function setzePfad(obj, pfad, wert) { const p = pfad.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = wert; }
@@ -2037,7 +1997,6 @@
       if (el.dataset.filterchk === 'stdWE') { ui.stdWE = el.checked; return neuZeichnen(); }
       if (el.dataset.filterchk === 'fbErledigte') { ui.fbErledigte = el.checked; return neuZeichnen(); }
       if (el.dataset.filterchk) { ui.filter[el.dataset.filterchk] = el.checked; return neuZeichnen(); }
-      if (el.dataset.tag) { ui.tag[el.dataset.tag] = el.value || heute(); return neuZeichnen(); }
       if (el.dataset.mazu) { const a = finde('auftraege', el.dataset.mazu); if (val && a.mitarbeiter.indexOf(val) < 0) { a.mitarbeiter.push(val); touch(a); const pp = a.pruefungId && finde('pruefungen', a.pruefungId); if (pp) { pp.mitarbeiter = pp.mitarbeiter || []; if (pp.mitarbeiter.indexOf(val) < 0) { pp.mitarbeiter.push(val); touch(pp); } } } return neuZeichnen(); }
       if (el.dataset.prma) { const pp = finde('pruefungen', el.dataset.prma); pp.mitarbeiter = pp.mitarbeiter || []; if (val && pp.mitarbeiter.indexOf(val) < 0) { pp.mitarbeiter.push(val); touch(pp); } return neuZeichnen(); }
       if (el.dataset.tp) {
@@ -2070,7 +2029,10 @@
       if (el.dataset.updatezip != null) { const file = el.files[0]; el.value = ''; if (file) await updateEinspielen(file); return; }
       if (el.dataset.datenimport != null) {
         const file = el.files[0]; el.value = ''; if (!file) return;
-        const st = zusammenfuehren(JSON.parse(await file.text())); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : ''), 'ok');
+        const fremd = JSON.parse(await file.text());
+        // 1.3.2: vor dem Zusammenführen den bisherigen Stand sichern (daten/sicherungen, …_vor-import_…)
+        const sich = await sicherungAnlegen(JSON.stringify(D), 'vor-import');
+        const st = zusammenfuehren(fremd); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : '') + (sich ? '. Stand vorher gesichert: daten/sicherungen/' + sich : ''), 'ok');
       }
     } catch (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }
   });

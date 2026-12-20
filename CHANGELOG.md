@@ -2,6 +2,20 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.3.2 – 20.12.2026
+
+Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde nach den vielen Umbauten der letzten Tage aufgeräumt (alte, nicht mehr genutzte Programmteile entfernt, doppelte Rechnungen zusammengefasst) und gegen echte Daten geprüft.
+
+**Sicherer:**
+
+- Daten importieren: Vorher wird der bisherige Stand automatisch in "daten/sicherungen" gesichert (Datei mit "vor-import" im Namen).
+- Import: Das bloße Öffnen einer Prüfliste über "Prüfliste bearbeiten" zählt nicht mehr als Änderung. Vorher konnte so ein geöffneter, aber unveränderter Stand beim Abgleich die Haken eines Kollegen verdrängen.
+- Ohne Datendatei: Ist der Speicher im Browser voll, erscheint jetzt eine Warnung, statt dass Änderungen unbemerkt nicht gespeichert werden.
+
+**Entfernt:**
+
+- Unterstützung für Ordner und Dateien der Vorgängerversion MX FLOW (alte Startdatei, alte Datendatei). Alte Sicherungen und Exporte lassen sich weiterhin importieren.
+
 ## Version 1.3.1 – 20.12.2026
 
 **Behoben:**
