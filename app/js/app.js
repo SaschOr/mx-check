@@ -110,7 +110,8 @@
   function rollenRang(z) { if (!z) return 1000; const a = rolleArt(z), n = +rolleNr(z) || 0; return a === 'HZ' ? n / 1000 : a === 'EZ' ? 0.5 + n / 1000 : a === 'UZ' ? 1 + n : 500; }
   function rollenIndex(z) { return rollenRang(z); }
 
-  const ZENTRALEN = ['Clunid FMZ6000 D04', 'Clunid FMZ6000 D14', 'Clunid FMZ6000 D21', 'Clunid FMZ6000 D40', 'FMZ 5000 / Mod S', 'FMZ 5000 / Mod 4', 'FMZ 5000 / Mod 12', 'FMZ 5000 / Mod XL 21HE', 'FMZ 5000 / Mod XL 31HE', 'FMZ 5000 / Mod XL 96', 'FMZ 5000 / Mod XL 128', 'FMZ 4100 / Gab 6', 'FMZ 4100 / Gab 24', 'FMZ 4100 / Gab 24 sub', 'FMZ 4100 / Gab 32', 'FMZ 4100 / Gab 36', 'FMZ 4100 / Gab 96', 'FMZ 4100 / Gab 128', 'FMZ 3000', 'FMZ 2001'];
+  // „FMZ 6000“ / „FMZ 5000“ ohne Modell: Vorbelegung aus dem Report-Import (1.3.0), genaues Modell bleibt Handauswahl
+  const ZENTRALEN = ['FMZ 6000', 'Clunid FMZ6000 D04', 'Clunid FMZ6000 D14', 'Clunid FMZ6000 D21', 'Clunid FMZ6000 D40', 'FMZ 5000', 'FMZ 5000 / Mod S', 'FMZ 5000 / Mod 4', 'FMZ 5000 / Mod 12', 'FMZ 5000 / Mod XL 21HE', 'FMZ 5000 / Mod XL 31HE', 'FMZ 5000 / Mod XL 96', 'FMZ 5000 / Mod XL 128', 'FMZ 4100 / Gab 6', 'FMZ 4100 / Gab 24', 'FMZ 4100 / Gab 24 sub', 'FMZ 4100 / Gab 32', 'FMZ 4100 / Gab 36', 'FMZ 4100 / Gab 96', 'FMZ 4100 / Gab 128', 'FMZ 3000', 'FMZ 2001'];
   const AUFTRAGSARTEN = ['Wartung', 'Inspektion', 'Reparatur', 'Erweiterung', 'Sonstiges'];
   const STATUS = ['geplant', 'in Arbeit', 'abgeschlossen'];
   const KATEGORIEN = { auftrag: 'Auftrag', tuev: 'TÜV', urlaub: 'Urlaub', krank: 'Krank', schulung: 'Schulung', buero: 'Büro', sonst: 'Sonstiges' };
@@ -1622,6 +1623,7 @@
     z.report = { typ: res.typ || '5000', loopMelder: res.loopMelder, grenzwertLinien: res.grenzwertLinien, steuerLinien: res.steuerLinien, aktoren: res.aktoren, relais: res.relais, gruppenTexte: res.gruppenTexte, projekt: res.projekt };
     z.gwListe = res.grenzwertLinien; z.reportName = file.name; z.reportDatum = heute();
     if (!z.name && res.projekt.anlage) z.name = res.projekt.anlage;
+    if (!z.zentrale) z.zentrale = res.typ === '6000' ? 'FMZ 6000' : 'FMZ 5000'; // von Hand gewählter Typ bleibt
     if (!z.installationsort) z.installationsort = [res.projekt.strasse, res.projekt.ort].filter(Boolean).join(', ');
     melderNeuAufbauen(z); touch(z);
     toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.', 'ok');
