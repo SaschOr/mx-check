@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.5.0 – Prüfstand – Vorabversion 2, 21.12.2026
-------------------------------------------------------
+Version 1.5.0 – Prüfstand – 21.12.2026
+--------------------------------------
 Neu:
 - Prüfung abschließen: Auf der Seite einer Prüfung gibt es den Knopf "Prüfung
   abschließen ...". Dabei wird der Stand eingefroren: Melderliste, Haken und

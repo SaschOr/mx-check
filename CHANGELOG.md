@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.5.0 – Prüfstand – Vorabversion 2, 21.12.2026
+## Version 1.5.0 – Prüfstand – 21.12.2026
 
 **Neu:**
 
