@@ -14,13 +14,13 @@ const { ok, ende } = H.zaehler(); const warte = ms => new Promise(r => setTimeou
   const profil = await page.evaluate(() => window.MXCHECK_PROFIL);
   // --- B: ohne Datendatei, alter Stand in localStorage → IndexedDB
   await page.evaluate(([k, t]) => localStorage.setItem(k, t), ['mxflow-daten-sicherung|' + profil, daten]);
-  await page.goto(base); await page.$eval('[data-s="lokal"]', b => b.click()); await warte(800); await zu();
+  await page.goto(base); await H.lokalKlick(page); await warte(800); await zu();
   const st = await page.evaluate(async () => ({ ls: localStorage.getItem(LS_KEY), idb: !!(await MXApp._test.kvGet(IDB_DATEN)), kunden: MXApp.daten.kunden.length }));
   ok(st.ls === null && st.idb && st.kunden > 0, 'Browser-Kopie nach IndexedDB umgezogen, localStorage frei (' + st.kunden + ' Kunden)');
   const band = await page.textContent('#lokalBand').catch(() => ''); ok(/Daten liegen nur in diesem Browser/.test(band) && /Datendatei anlegen/.test(band) && /Exportieren/.test(band), 'Warnband ohne Datendatei: ' + band);
   await page.screenshot({ path: path.join(OUT, 'band_ohne_datendatei.png') });
   await page.evaluate(() => { MXApp.daten.kunden[0].name += ' X'; speichern(); }); await warte(900);
-  await page.goto(base); const startText = await page.textContent('[data-s="lokal"]'); await page.$eval('[data-s="lokal"]', b => b.click()); await warte(800); await zu();
+  await page.goto(base); const startText = await page.textContent('[data-s="lokal"]'); await H.lokalKlick(page); await warte(800); await zu();
   ok(/letzter Stand im Browser/.test(startText) && await page.evaluate(() => / X$/.test(MXApp.daten.kunden[0].name)), 'Neustart lädt Stand aus IndexedDB');
   // --- A: Meldungen
   await page.evaluate(() => { toast('Normal eins'); toast('Fehler rot', 'fehler'); toast('Gelb Hinweis', 'hinweis'); toast('Normal eins'); });
