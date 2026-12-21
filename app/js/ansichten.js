@@ -131,7 +131,7 @@ function umfangText(z) {
   return t.join(' · ');
 }
 function zKurztitel(z) { return zKuerzel(z) + (z.name && z.name !== zKuerzel(z) ? ' · ' + z.name : ''); }
-// Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
+// Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Lager / Versand (6-…)“ (1.0.3)
 function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
 // 1.4.0: überall gleich „UZ4 · Name“, Technischer Platz in Klammern dahinter bzw. klein darunter
 function zName(z) { return z ? zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }

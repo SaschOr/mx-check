@@ -278,7 +278,7 @@ Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde n
 
 **Geändert:**
 
-- Auftragsliste (Kundenblatt / Offene Aufträge): In der Spalte "Zentrale" steht wie im Auswahlmenü zuerst die Rolle, z. B. "Unterzentrale 3 · Meldebereiche / Schredder", der Technische Platz klein darunter.
+- Auftragsliste (Kundenblatt / Offene Aufträge): In der Spalte "Zentrale" steht wie im Auswahlmenü zuerst die Rolle, z. B. "Unterzentrale 3 · Lager / Versand", der Technische Platz klein darunter.
 - Kundenblatt: Aufträge sortiert nach Hauptzentrale, Unterzentrale 1, 2, 3 …; Extra-Aufträge (Reparatur, Erweiterung, Sonstiges) am Ende.
 
 **Kompatibilität:**
@@ -297,7 +297,7 @@ Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde n
 **Geändert:**
 
 - Inspektion: Eine Gruppe zählt als erledigt, wenn alle ihre Melder auf "n.m." (Prüfen nicht möglich) stehen. Gilt für den Fortschritt in der Prüfliste, den Prüfstand und den Filter "nur Gruppen ohne geprüften Melder". Der Export bleibt gleich.
-- Auswahl der Zentrale (Auftrag anlegen / Auftragsseite): Die Rolle steht vorne, z. B. "Unterzentrale 3 · Meldebereiche / Schredder".
+- Auswahl der Zentrale (Auftrag anlegen / Auftragsseite): Die Rolle steht vorne, z. B. "Unterzentrale 3 · Lager / Versand".
 
 **Behoben:**
 
