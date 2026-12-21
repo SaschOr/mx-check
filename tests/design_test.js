@@ -50,6 +50,10 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   await page.click('[data-bereich="kunde:auftraege"] [data-a="bereichHoch"]'); await warte();
   ok(await bereiche() === 'auftraege pruefungen zentralen daten', 'Bereich nach oben: ' + await bereiche());
   ok((await fokus()).a === 'bereichRunter', 'Oben angekommen: Fokus auf dem anderen Pfeil');
+  const meldung = () => page.$$eval('#toastStapel .toast:not(.weg)', l => l.filter(t => /Reihenfolge geändert/.test(t.textContent)).length), folge0 = await bereiche();
+  ok(await meldung() === 1, 'Erstes Verschieben: Meldung mit „Zurücksetzen“');
+  await page.click('#toastStapel .toast button'); await warte(600); ok(await bereiche() !== folge0 && await meldung() === 0, '„Zurücksetzen“ stellt die Reihenfolge wieder her');
+  await page.click('[data-bereich="kunde:auftraege"] [data-a="bereichHoch"]'); await warte(); ok(await bereiche() === folge0 && await meldung() === 0, 'Zweites Verschieben: keine Meldung mehr');
   await page.focus('[data-k="kunde:zentralen"]'); await page.keyboard.press('Enter'); await warte();
   ok(!(await page.$('[data-bereich="kunde:zentralen"] table')) && (await fokus()).a === 'bereichAuf', 'Bereich per Tastatur eingeklappt, Fokus bleibt');
   await warte(700); await page.reload(); await H.lokalKlick(page); await page.waitForFunction(() => window.MXApp && MXApp.daten); await warte(400); await H.fensterZu(page);
@@ -96,6 +100,27 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   const hoehe = await page.evaluate(() => ['.nmknopf', 'button.haken'].map(s => document.querySelector(s).getBoundingClientRect().height)); ok(hoehe[0] === hoehe[1], '„n.m.“ so hoch wie das Kästchen: ' + hoehe.join(' / '));
   const rid = await page.$eval('button.haken:not(.an):not(.nm)', b => b.dataset.r); await page.focus('button.haken[data-r="' + rid + '"]'); await page.keyboard.press('Space'); await warte();
   f = await fokus(); ok(f.r === rid && await page.$('button.haken.an[data-r="' + rid + '"]') !== null, 'Haken per Leertaste, Fokus bleibt auf dem Kästchen');
+
+  // ---- 1.6.0-vorab.2: Pfeiltasten, Startreihenfolge, Startseite, Darstellung im Feedback ----
+  const kasten = () => page.evaluate(() => { const a = document.activeElement, tr = a.closest('tr'); return { i: tr ? [...tr.parentNode.children].indexOf(tr) : -1, q: a.dataset.q, haken: a.matches('button.haken'), frei: a.getBoundingClientRect().top - document.querySelector('table.pruef th').getBoundingClientRect().bottom }; });
+  await page.focus('table.pruef tbody tr:nth-child(1) button.haken'); const k0 = await kasten();
+  await page.keyboard.press('ArrowUp'); ok((await kasten()).i === 0, 'Pfeil hoch in der ersten Zeile bleibt stehen');
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowDown'); let kx = await kasten(); ok(kx.i === 40 && kx.haken && kx.q === k0.q, 'Pfeil runter: 40 Zeilen weiter, gleiche Quartalsspalte');
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowUp'); kx = await kasten(); ok(kx.i === 10 && kx.frei >= 0, 'Pfeil hoch: Zeile 11, nicht unter dem festen Tabellenkopf versteckt (' + Math.round(kx.frei) + ' px)');
+  await kopf('adresse'); ok(await page.$('.sorthinweis') !== null, 'Nach Adresse sortiert'); const plHash = await page.evaluate(() => location.hash);
+  await geh('#/pruefung/' + X.p); await geh(plHash); ok(await page.$('.sorthinweis') === null && JSON.stringify(await gruppen()) === JSON.stringify(normal), 'Neu geöffnet: wieder normale Reihenfolge');
+  const s6 = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(MXApp.daten)), z = d.anlagen.find(a => a.report && a.report.typ === '6000' && a.melder.length > 5); if (!z) return null; const soll = JSON.stringify(z.melder); z.melder.sort((a, b) => a.id < b.id ? 1 : -1); const manuell = { id: 'M-x', art: 'manuell', gruppe: 1, melder: 1 }; z.melder.unshift(manuell); const n = MXApp.normalisieren(d).anlagen.find(a => a.id === z.id).melder; const l = n.filter(r => r.art === 'loop'); return { l: JSON.stringify(l) === JSON.stringify(JSON.parse(soll).filter(r => r.art === 'loop')), m: n.findIndex(r => r.id === 'M-x') > l.length - 1, n: n.length === JSON.parse(soll).length + 1 }; });
+  ok(s6 && s6.l && s6.m && s6.n, 'Alte Daten einer FMZ 6000 stehen nach dem Laden nach Gruppe/Melder ' + JSON.stringify(s6));
+  await geh('#/pruefung/' + X.p); ok(await page.$eval('.btn.abschluss', b => !!b.querySelector('svg') && /Prüfung abschließen …/.test(b.textContent)), '„Prüfung abschließen …“ grün mit Haken');
+  await page.evaluate(() => { const d = MXApp.daten, neu = (id, name, ort) => d.kunden.push({ id, name, plz: '', ort, kontakte: [], geaendert: 1 }), jahr = new Date().getFullYear(); neu('kt1', 'Testkunde ohne Ort', ''); neu('kt2', 'Testkunde Zukunft', 'Erfundingen'); d.anlagen.push({ id: 'zt1', kundeId: 'kt1', name: 'A', tp: '', melder: [], gwAnzahl: {}, pruefjahre: {} });
+    [[jahr + 2, 2], [jahr + 1, 3], [jahr - 1, 4]].forEach((x, i) => d.pruefungen.push({ id: 'pt' + i, kundeId: 'kt2', art: 'Inspektion', jahr: x[0], quartal: x[1], status: 'offen', mitarbeiter: [] })); });
+  await geh('#/menu'); const karte = id => page.$eval('.kundenkarte[href="#/kunde/' + id + '"]', e => e.innerText), jahr = new Date().getFullYear(), k1 = await karte('kt1'), k2 = await karte('kt2');
+  ok(/Ort fehlt/.test(k1) && /1 Zentrale\s*\n/.test(k1) && /noch keine Prüfung/.test(k1), 'Startseite: „Ort fehlt“, kein Punkt ins Leere');
+  ok(k2.includes('Zuletzt: Inspektion Q4/' + (await page.evaluate(() => new Date().getFullYear()) - 1) + ' · Nächste: Q3/' + (await page.evaluate(() => new Date().getFullYear()) + 1)), 'Startseite: Zuletzt und Nächste getrennt: ' + k2.split('\n').pop());
+  await page.evaluate(() => { const d = MXApp.daten; ['kunden', 'anlagen', 'pruefungen'].forEach(k => { d[k] = d[k].filter(x => !/^[kzp]t\d$/.test(x.id)); }); });
+  await page.click('#feedbackKnopf, header [data-a="feedback"]'); await warte(300); ok(/Hell · Schriftgröße Normal · Fenster 1400x900 · Zoom 100 %/.test(await page.$eval('#fbDialog', d => d.textContent)), 'Feedback nennt die Darstellung');
+  await page.fill('#fbName', 'Test Person'); await page.fill('#fbText', 'Erfundenes Feedback'); await page.click('#fbDialog button[value="ok"]'); await warte(300);
+  ok(await page.evaluate(() => /^Hell · .*Fenster 1400x900/.test(MXApp.daten.feedback.at(-1).darstellung)), 'Darstellung im Feedback gespeichert');
 
   // ---- Breiten und Schriftgröße ----
   const seiten = ['#/menu', '#/kunde/' + X.k, '#/pruefung/' + X.p, '#/auftraege', '#/stunden/' + X.p, '#/einstellungen/benutzer', '#/daten'];

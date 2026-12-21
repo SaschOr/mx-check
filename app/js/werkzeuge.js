@@ -189,7 +189,7 @@ function fbDateiname(name, version) { return 'MX-Check-Feedback_' + String(name 
 function feedbackText(name, version) {
   const liste = alle('feedback').filter(function (f) { return name == null || ((f.name || '') === name && (f.version || '') === version); });
   return 'MX Check – Feedback' + (name != null ? ' von ' + name + ' · ' + version : '') + (CFG('TEST') ? ' (Testversion)' : '') + '\r\n' + '='.repeat(40) + '\r\n\r\n' + liste.sort(function (a, b) { return a.zeit.localeCompare(b.zeit); }).map(function (f, i) {
-    return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (f.erledigt ? ' · ERLEDIGT' : '') + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + (f.browser ? ' · ' + f.browser : '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
+    return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (f.erledigt ? ' · ERLEDIGT' : '') + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + (f.browser ? ' · ' + f.browser : '') + (f.darstellung ? '\r\nDarstellung: ' + f.darstellung : '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
   }).join('\r\n');
 }
 async function feedbackDateiSchreiben(neuWaehlen, f) {
@@ -223,8 +223,12 @@ function browserInfo() {
   const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'unbekannt';
   return b + ' / ' + os;
 }
+// 1.6.0: Wie sah es beim Absender aus? Zoom = Browser-Zoom mal Windows-Skalierung (der Browser nennt nur beides zusammen).
+function darstellungInfo() {
+  return [document.documentElement.classList.contains('dunkel') ? 'Dunkel' : 'Hell', 'Schriftgröße ' + SCHRIFTEN[schriftWahl()].t, 'Fenster ' + window.innerWidth + 'x' + window.innerHeight, 'Zoom ' + Math.round((window.devicePixelRatio || 1) * 100) + ' % (Browser und Windows)'].join(' · ');
+}
 function fbMailText(f, bildHinweis, ganz) {
-  let t = 'Art: ' + f.art + '\r\nVon: ' + (f.name || '–') + '\r\nVersion: ' + (f.version || VERSION_TEXT) + (f.browser ? '\r\nBrowser: ' + f.browser : '') + '\r\nZeit: ' + f.zeitText + '\r\nSeite: ' + (f.seite || '–') + ' (' + (f.ansicht || '') + ')\r\n\r\n' + f.text.replace(/\r?\n/g, '\r\n');
+  let t = 'Art: ' + f.art + '\r\nVon: ' + (f.name || '–') + '\r\nVersion: ' + (f.version || VERSION_TEXT) + (f.browser ? '\r\nBrowser: ' + f.browser : '') + (f.darstellung ? '\r\nDarstellung: ' + f.darstellung : '') + '\r\nZeit: ' + f.zeitText + '\r\nSeite: ' + (f.seite || '–') + ' (' + (f.ansicht || '') + ')\r\n\r\n' + f.text.replace(/\r?\n/g, '\r\n');
   if (!ganz && t.length > 1500) t = t.slice(0, 1500) + '\r\n[… gekürzt, vollständiger Text in der Feedback-Datei]';
   if (bildHinweis) t += '\r\n\r\n' + bildHinweis;
   return t;
@@ -291,8 +295,8 @@ function feedbackKarte() {
   const fb = ui.fbErledigte ? fbAlle : fbAlle.filter(function (f) { return !f.erledigt; });
   return '<div class="karte"><h3>Feedback <small>(' + (fbAlle.length - nErl) + ' offen' + (nErl ? ', ' + nErl + ' erledigt' : '') + ')</small></h3>' +
     (nErl ? '<label class="chk"><input type="checkbox" data-filterchk="fbErledigte"' + (ui.fbErledigte ? ' checked' : '') + '> Erledigte anzeigen</label>' : '') +
-    (fb.length ? '<table class="liste"><thead><tr><th>Zeit</th><th>Von</th><th>Art</th><th>Seite</th><th>Text</th><th>Erledigt</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
-      return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
+    (fb.length ? '<div class="breitwrap"><table class="liste"><thead><tr><th>Zeit</th><th>Von</th><th>Art</th><th>Seite</th><th>Text</th><th>Erledigt</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
+      return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + (f.darstellung ? '<br><small>' + h(f.darstellung) + '</small>' : '') + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table></div>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
     '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
 }
 AKT.feedback = function () {
@@ -313,7 +317,7 @@ AKT.feedback = function () {
     const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
     const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
     const jetzt = new Date();
-    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
+    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), darstellung: darstellungInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
     const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
     D.feedback.push(fbNeu); speichern();
     let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
@@ -322,7 +326,7 @@ AKT.feedback = function () {
     else toast('Danke! Feedback gespeichert' + (n ? ' (auch in ' + n + ')' : '') + (ort ? ', Bild: ' + ort : ''), 'ok');
   };
   onOk.werte = ['mail', 'eml'];
-  dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
+  dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit, Browser (' + h(browserInfo()) + ') und Darstellung (' + h(darstellungInfo()) + ') gespeichert.</p>' +
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
     feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
     feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +

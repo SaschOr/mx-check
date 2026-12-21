@@ -14,6 +14,7 @@ function route() {
   $$('nav a').forEach(function (a) { a.classList.toggle('aktiv', a.dataset.bereich === bereich); });
   const ek = document.getElementById('einstKnopf'); if (ek) ek.classList.toggle('aktiv', bereich === 'einstellungen');
   const v = VIEWS[name] || VIEWS.menu;
+  if (location.hash !== letzteAnsicht) ui.melderSort = null; // jede Liste beginnt in der normalen Reihenfolge (Gruppe, Melder)
   const y = window.scrollY;
   const gleich = location.hash === letzteAnsicht; const vorher = letzteAnsicht;
   const fokus = gleich ? fokusMerken() : '';
@@ -49,7 +50,7 @@ function fokusInhalt(vorher) {
 }
 // ---------- Bereiche (1.6.0): Kundenblatt und Prüfung ----------
 // Jeder Bereich lässt sich einklappen und mit den Pfeilen verschieben. Gemerkt je PC (nur im Browser), bewusst nicht in den Daten.
-//   BER = { offen: { 'kunde:zentralen': false, … }, folge: { kunde: [ids], pruefung: [ids] } }
+//   BER = { offen: { 'kunde:zentralen': false, … }, folge: { kunde: [ids], pruefung: [ids] }, hinweis: true (Meldung beim ersten Verschieben gezeigt) }
 const BER_KEY = 'mxcheck-bereiche' + PROFIL;
 let BER = (function () { let b = null; try { b = JSON.parse(localStorage.getItem(BER_KEY) || 'null'); } catch (e) { /* egal */ } return b && b.offen && b.folge ? b : { offen: {}, folge: {} }; })();
 function berSpeichern() { try { localStorage.setItem(BER_KEY, JSON.stringify(BER)); } catch (e) { /* egal */ } }
@@ -73,7 +74,8 @@ function bereiche(seite, liste) {
 }
 function bereichSchieben(b, um) {
   const seite = b.dataset.seite, id = b.dataset.ber, l = berFolge(seite, b.dataset.ids.split(',')), i = l.indexOf(id), j = i + um; if (j < 0 || j >= l.length) return;
-  l.splice(i, 1); l.splice(j, 0, id); BER.folge[seite] = l; berSpeichern(); neuZeichnen();
+  l.splice(i, 1); l.splice(j, 0, id); BER.folge[seite] = l; const erstes = !BER.hinweis; BER.hinweis = true; berSpeichern(); neuZeichnen();
+  if (erstes) toast('Reihenfolge geändert – zurücksetzen unter Einstellungen → Benutzer → Darstellung.', '', { dauer: 10000, aktionen: [{ t: 'Zurücksetzen', f: function () { BER.folge = {}; berSpeichern(); neuZeichnen(); } }] });
   // am Rand ist der benutzte Pfeil gesperrt → Fokus auf den anderen; der verschobene Bereich bleibt im Bild
   const s = $('[data-bereich="' + seite + ':' + id + '"]'); const p = s && ($$('.berpfeil', s)[um < 0 ? 0 : 1]);
   if (p) (p.disabled ? $$('.berpfeil', s)[um < 0 ? 1 : 0] : p).focus({ preventScroll: true }); if (s) s.scrollIntoView({ block: 'nearest' });
@@ -81,7 +83,7 @@ function bereichSchieben(b, um) {
 AKT.bereichAuf = function (b) { berOffenSetzen(b.dataset.k, b.getAttribute('aria-expanded') !== 'true'); neuZeichnen(); };
 AKT.bereichHoch = function (b) { bereichSchieben(b, -1); };
 AKT.bereichRunter = function (b) { bereichSchieben(b, 1); };
-AKT.bereicheZurueck = function () { BER = { offen: {}, folge: {} }; berSpeichern(); toast('Bereiche stehen wieder wie am Anfang.', 'ok'); };
+AKT.bereicheZurueck = function () { BER = { offen: {}, folge: {}, hinweis: BER.hinweis }; berSpeichern(); toast('Bereiche stehen wieder wie am Anfang.', 'ok'); };
 // Kleiner Klapptext (<details>), dessen Zustand genauso gemerkt wird
 function klappe(k, std, kopf, inhalt, cls) { return '<details class="' + (cls || '') + '" data-klappe="' + k + '" data-std="' + (std ? 1 : 0) + '"' + (berOffen(k, std) ? ' open' : '') + '><summary>' + kopf + '</summary>' + inhalt + '</details>'; }
 function neuZeichnen() { route(); }
@@ -131,7 +133,7 @@ function umfangText(z) {
   return t.join(' · ');
 }
 function zKurztitel(z) { return zKuerzel(z) + (z.name && z.name !== zKuerzel(z) ? ' · ' + z.name : ''); }
-// Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
+// Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Lager / Versand (6-…)“ (1.0.3)
 function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
 // 1.4.0: überall gleich „UZ4 · Name“, Technischer Platz in Klammern dahinter bzw. klein darunter
 function zName(z) { return z ? zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
@@ -175,10 +177,12 @@ VIEWS.menu = function () {
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
-      const pr = pruefungenVon(k.id)[0];
-      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><b>' + h(k.name) + '</b>' + '<span>' + h(kundeOrt(k)) + '</span>' +
-        '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] ? ' · ' + h(zs[0].tp) : '') + '</small>' +
-        '<small>' + (pr ? 'Zuletzt: ' + h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr : 'noch keine Prüfung') + (of ? ' · <span class="rot">' + of + ' offene Aufträge</span>' : '') + '</small></a>';
+      // Zuletzt = laufende oder vergangene, Nächste = früheste künftige Prüfung
+      const pr = pruefungenVon(k.id), q = quartalNr(heute()), letzte = pr.find(function (p) { return prNr(p) <= q; }), naechste = pr.filter(function (p) { return prNr(p) > q; }).pop();
+      const prText = [letzte && 'Zuletzt: ' + h(letzte.art) + ' Q' + letzte.quartal + '/' + letzte.jahr, naechste && 'Nächste: Q' + naechste.quartal + '/' + naechste.jahr].filter(Boolean).join(' · ');
+      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
+        '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] && zs[0].tp ? ' · ' + h(zs[0].tp) : '') + '</small>' +
+        '<small>' + (prText || 'noch keine Prüfung') + (of ? ' · <span class="rot">' + of + ' offene Aufträge</span>' : '') + '</small></a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>');
 };
 
@@ -520,7 +524,7 @@ VIEWS.pruefung = function (id) {
           '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>';
       } }
     ]) +
-    (zu ? '' : '<section class="bereich"><div class="berkopf"><h3>Abschließen</h3></div><div class="leiste"><button class="btn" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">Prüfung abschließen …</button><span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken und Kopf der Prüflisten ein.</span></div></section>') +
+    (zu ? '' : '<section class="bereich"><div class="berkopf"><h3>Abschließen</h3></div><div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button><span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken und Kopf der Prüflisten ein.</span></div></section>') +
     '<div class="gefahr"><button class="btn loeschen" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button></div>';
 };
 

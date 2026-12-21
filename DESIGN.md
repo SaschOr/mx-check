@@ -11,7 +11,7 @@ Gilt ab 1.6.0 für alle Seiten und Fenster.
 | Hellrot mit rotem Balken | Dringend: Fehler, Daten in Gefahr | Hinweise ohne Gefahr |
 | Hellgelb mit orangem Balken | Info | Dinge, die man tun muss |
 | Kräftiges Gelb mit orangem Balken | Bitte prüfen | Fehler |
-| Grün | erledigt, in Ordnung | Knöpfe |
+| Grün | erledigt, in Ordnung | andere Knöpfe als „Prüfung abschließen …“ |
 | Blau | Links, Eingabefokus, Inspektion, „geplant“ | Hinweis-Kästen |
 | Dunkelgrau | Kopfzeile, Tabellenkopf, gewählter Umschalter | Aktionen |
 | Grautöne | Nebensache, gesperrt, nur lesen | |
@@ -25,6 +25,7 @@ Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Stre
 3. **Dezent** `btn dezent`: ohne Rand, leicht unterstrichen (Abbrechen, Leeren, Zurücksetzen, Feedback im Fenster).
 4. **Umschalter** `btn`, der gewählte zusätzlich `aktivbtn`.
 5. **Löschen** `btn loeschen`: rot umrandet, unten und abgesetzt.
+6. **Abschließen** `btn abschluss`: grün umrandet mit Haken, nur für „Prüfung abschließen …“.
 
 `klein` und `gross` ändern nur die Größe.
 
