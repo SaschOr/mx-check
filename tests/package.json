@@ -1,0 +1,7 @@
+{
+  "name": "mx-check-tests",
+  "private": true,
+  "description": "Automatische Tests für MX Check (nur für die Entwicklung, nicht Teil des Programms)",
+  "scripts": { "test": "node start.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

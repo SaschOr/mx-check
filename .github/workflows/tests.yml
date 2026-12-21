@@ -1,0 +1,48 @@
+name: Tests
+
+# Prüft das Programm bei jedem Push mit frei erfundenen Testdaten (Ordner tests).
+# Hat nur Leserechte und mit dem Release-Workflow nichts zu tun: Hier entsteht keine Version.
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Testwerkzeug einrichten
+        working-directory: tests
+        run: npm ci
+
+      - name: Tests
+        env:
+          MXCHECK_BROWSER: chrome # auf dem GitHub-Rechner schon installiert
+        run: |
+          google-chrome --version
+          node tests/start.js
+
+      - name: Bilder und Ausgaben bei Fehlern aufheben
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testausgabe
+          path: tests/ausgabe
+          retention-days: 7
