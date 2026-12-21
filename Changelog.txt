@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.5.1 – Vorabversion 1, 21.12.2026
-------------------------------------------
+Version 1.5.1 – 21.12.2026
+--------------------------
 Neu:
 - Mitarbeiter zusammenführen: Unter Einstellungen -> Mitarbeiter steht neben
   dem × ein ⇄. Damit führst du einen doppelten Eintrag (z. B. Tippfehler) mit
