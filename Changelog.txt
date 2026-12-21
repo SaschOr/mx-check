@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.3 – Vorabversion 1, 21.12.2026
-------------------------------------------
+Version 1.4.3 – 21.12.2026
+--------------------------
 Neu:
 - Datendatei während der Arbeit nicht erreichbar (z. B. Stick abgezogen,
   Netzlaufwerk weg): Die Änderungen bleiben im Browser gesichert, eine rote
