@@ -154,7 +154,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.6.0-vorab.2';
+const VERSION = '1.6.0-vorab.3';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', function () { const m = document.q
 // Die Datendatei bleibt davon unberührt; nur das Datum des letzten Exports steht weiter dort.
 // Aufbau (Version 1, so vorbereitet, dass sich die Datei später exportieren/laden lässt):
 //   { version, aktuell: Benutzer-ID, spaeter, verstandenOhneName, gast: {design, exportHinweis},
-//     benutzer: [{ id, maId, vorname, nachname, kuerzel, design, exportHinweis, hinweisVerstanden, geaendert }],
+//     benutzer: [{ id, maId, vorname, nachname, kuerzel, design, schrift, bereiche, exportHinweis, hinweisVerstanden, geaendert }],
 //     ordner: { updateKanal, sicherungAn, sicherungAnzahl, geaendert }, geaendert }
 const ES_KEY = 'mxcheck-einstellungen' + PROFIL;
 const ES_DATEI = 'einstellungen.json';
@@ -200,6 +200,9 @@ async function esAusOrdner() {
   if (f) {
     const lokal = ES; const erg = esNormalisieren(JSON.parse(JSON.stringify(f)));
     lokal.benutzer.forEach(function (b) { const i = erg.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) erg.benutzer.push(b); else if ((b.geaendert || 0) > (erg.benutzer[i].geaendert || 0)) erg.benutzer[i] = b; });
+    // 1.6.0: Anordnung der Bereiche nicht verlieren, wenn der gültige Stand noch keine kennt
+    const vonAlt = function (ziel, quelle) { if (ziel && quelle && !ziel.bereiche && quelle.bereiche) ziel.bereiche = quelle.bereiche; };
+    erg.benutzer.forEach(function (b) { [lokal, f].forEach(function (q) { vonAlt(b, q.benutzer.find(function (x) { return x.id === b.id; })); }); }); vonAlt(erg.gast, lokal.gast);
     if ((lokal.ordner.geaendert || 0) > (erg.ordner.geaendert || 0)) erg.ordner = lokal.ordner;
     // Wer zuletzt an diesem Stick gearbeitet hat, steht in der Datei; fehlt dort jemand, gilt der Stand im Browser
     if (!erg.aktuell && lokal.aktuell) erg.aktuell = lokal.aktuell;

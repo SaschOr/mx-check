@@ -614,7 +614,7 @@ function namensWahlLesen() {
 }
 function benutzerSetzen(w) {
   if (!w) return null;
-  if (w.ohne) { ES.aktuell = ''; ES.spaeter = true; esSpeichern(); designAnwenden(); kopfBenutzer(); return null; }
+  if (w.ohne) { ES.aktuell = ''; ES.spaeter = true; esSpeichern(); designAnwenden(); kopfBenutzer(); benutzerGewechselt(); return null; }
   let b = w.benutzerId ? ES.benutzer.find(function (x) { return x.id === w.benutzerId; }) : null;
   if (!b) {
     let maId = w.maId || '';
@@ -630,13 +630,15 @@ function benutzerSetzen(w) {
     const key = maSchluessel([dt.vorname, dt.nachname].filter(Boolean).join(' '));
     b = ES.benutzer.find(function (x) { return (dt.maId && x.maId === dt.maId) || maSchluessel([x.vorname, x.nachname].filter(Boolean).join(' ')) === key; });
     // neuer Benutzer übernimmt die bisherige Darstellung dieses PCs
-    if (!b) { b = { id: uid(), design: ES.gast.design, exportHinweis: ES.gast.exportHinweis }; ES.benutzer.push(b); }
+    if (!b) { b = { id: uid(), design: ES.gast.design, exportHinweis: ES.gast.exportHinweis, bereiche: ES.gast.bereiche && JSON.parse(JSON.stringify(ES.gast.bereiche)) }; ES.benutzer.push(b); }
     Object.assign(b, dt); b.geaendert = Date.now();
   }
   ES.aktuell = b.id; ES.spaeter = false; esSpeichern(); designAnwenden(); kopfBenutzer();
-  if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen();
+  benutzerGewechselt();
   return b;
 }
+// Seiten, die von Benutzer-Einstellungen abhängen (Einstellungen, Anordnung der Bereiche), gleich neu zeigen
+function benutzerGewechselt() { if (D && /^#\/(einstellungen|kunde|pruefung|pruefliste|stunden)/.test(location.hash)) neuZeichnen(); }
 // Erstes Öffnen (auch nach dem Update auf 1.4.0): Name + Hinweis zur Datensicherung, danach „Was ist neu“
 function hinweisVerstanden() { const b = benutzer(); return b ? !!b.hinweisVerstanden : !!ES.verstandenOhneName; }
 function nachDemStart(vorherV) {

@@ -49,16 +49,23 @@ function fokusInhalt(vorher) {
   if (e) e.focus({ preventScroll: true });
 }
 // ---------- Bereiche (1.6.0): Kundenblatt und Prüfung ----------
-// Jeder Bereich lässt sich einklappen und mit den Pfeilen verschieben. Gemerkt je PC (nur im Browser), bewusst nicht in den Daten.
-//   BER = { offen: { 'kunde:zentralen': false, … }, folge: { kunde: [ids], pruefung: [ids] }, hinweis: true (Meldung beim ersten Verschieben gezeigt) }
-const BER_KEY = 'mxcheck-bereiche' + PROFIL;
-let BER = (function () { let b = null; try { b = JSON.parse(localStorage.getItem(BER_KEY) || 'null'); } catch (e) { /* egal */ } return b && b.offen && b.folge ? b : { offen: {}, folge: {} }; })();
-function berSpeichern() { try { localStorage.setItem(BER_KEY, JSON.stringify(BER)); } catch (e) { /* egal */ } }
-function berOffen(k, std) { return BER.offen[k] === undefined ? std : BER.offen[k]; }
-function berOffenSetzen(k, offen) { BER.offen[k] = offen; berSpeichern(); }
+// Jeder Bereich lässt sich einklappen und mit den Pfeilen verschieben. Gemerkt je Benutzer wie Hell/Dunkel (reist mit dem Stick), nicht in den Daten.
+//   bereiche = { offen: { 'kunde:zentralen': false, … }, folge: { kunde: [ids], pruefung: [ids] }, hinweis: true (Meldung beim ersten Verschieben gezeigt) }
+const BER_KEY = 'mxcheck-bereiche' + PROFIL; // bis 1.6.0-vorab.2: je PC; wird einmal vom Benutzer übernommen
+function ber() {
+  let b = bEinst('bereiche'); if (b && b.offen && b.folge) return b;
+  try { b = JSON.parse(localStorage.getItem(BER_KEY) || 'null'); } catch (e) { b = null; }
+  if (!b || !b.offen || !b.folge) return { offen: {}, folge: {} };
+  // ohne neuen Zeitstempel: sonst würde ein alter Stand dieses PCs die übrigen Einstellungen auf dem Stick überschreiben
+  (benutzer() || ES.gast).bereiche = b; esSpeichern(); try { localStorage.removeItem(BER_KEY); } catch (e) { /* egal */ }
+  return b;
+}
+function berSetzen(b) { bEinstSetzen('bereiche', b); }
+function berOffen(k, std) { const o = ber().offen[k]; return o === undefined ? std : o; }
+function berOffenSetzen(k, offen) { const b = ber(); b.offen[k] = offen; berSetzen(b); }
 // gespeicherte Reihenfolge; Bereiche, die sie noch nicht kennt (neue Version), kommen an ihren normalen Platz
 function berFolge(seite, ids) {
-  const l = (BER.folge[seite] || []).filter(function (x) { return ids.indexOf(x) >= 0; });
+  const l = (ber().folge[seite] || []).filter(function (x) { return ids.indexOf(x) >= 0; });
   ids.forEach(function (x, i) { if (l.indexOf(x) < 0) l.splice(i, 0, x); });
   return l;
 }
@@ -74,8 +81,8 @@ function bereiche(seite, liste) {
 }
 function bereichSchieben(b, um) {
   const seite = b.dataset.seite, id = b.dataset.ber, l = berFolge(seite, b.dataset.ids.split(',')), i = l.indexOf(id), j = i + um; if (j < 0 || j >= l.length) return;
-  l.splice(i, 1); l.splice(j, 0, id); BER.folge[seite] = l; const erstes = !BER.hinweis; BER.hinweis = true; berSpeichern(); neuZeichnen();
-  if (erstes) toast('Reihenfolge geändert – zurücksetzen unter Einstellungen → Benutzer → Darstellung.', '', { dauer: 10000, aktionen: [{ t: 'Zurücksetzen', f: function () { BER.folge = {}; berSpeichern(); neuZeichnen(); } }] });
+  l.splice(i, 1); l.splice(j, 0, id); const st = ber(), erstes = !st.hinweis; st.folge[seite] = l; st.hinweis = true; berSetzen(st); neuZeichnen();
+  if (erstes) toast('Reihenfolge geändert – zurücksetzen unter Einstellungen → Benutzer → Darstellung.', '', { dauer: 10000, aktionen: [{ t: 'Zurücksetzen', f: function () { const x = ber(); x.folge = {}; berSetzen(x); neuZeichnen(); } }] });
   // am Rand ist der benutzte Pfeil gesperrt → Fokus auf den anderen; der verschobene Bereich bleibt im Bild
   const s = $('[data-bereich="' + seite + ':' + id + '"]'); const p = s && ($$('.berpfeil', s)[um < 0 ? 0 : 1]);
   if (p) (p.disabled ? $$('.berpfeil', s)[um < 0 ? 1 : 0] : p).focus({ preventScroll: true }); if (s) s.scrollIntoView({ block: 'nearest' });
@@ -83,7 +90,7 @@ function bereichSchieben(b, um) {
 AKT.bereichAuf = function (b) { berOffenSetzen(b.dataset.k, b.getAttribute('aria-expanded') !== 'true'); neuZeichnen(); };
 AKT.bereichHoch = function (b) { bereichSchieben(b, -1); };
 AKT.bereichRunter = function (b) { bereichSchieben(b, 1); };
-AKT.bereicheZurueck = function () { BER = { offen: {}, folge: {}, hinweis: BER.hinweis }; berSpeichern(); toast('Bereiche stehen wieder wie am Anfang.', 'ok'); };
+AKT.bereicheZurueck = function () { berSetzen({ offen: {}, folge: {}, hinweis: ber().hinweis }); toast('Bereiche stehen wieder wie am Anfang.', 'ok'); };
 // Kleiner Klapptext (<details>), dessen Zustand genauso gemerkt wird
 function klappe(k, std, kopf, inhalt, cls) { return '<details class="' + (cls || '') + '" data-klappe="' + k + '" data-std="' + (std ? 1 : 0) + '"' + (berOffen(k, std) ? ' open' : '') + '><summary>' + kopf + '</summary>' + inhalt + '</details>'; }
 function neuZeichnen() { route(); }
@@ -162,6 +169,19 @@ const STATUS_TAG = function (s) { return '<span class="tag ' + String(s || '').r
 // ---------- Ansichten ----------
 const VIEWS = {};
 
+// Stand der Prüfung im laufenden Quartal für die Kundenkarte (1.6.0): Streifen links in einer Farbe, daneben immer das Wort.
+// Begonnen = erster Melder abgehakt (oder n.m.) oder erste Zeit im Auftrag der Prüfung. Mehrere Prüfungen: die am weitesten offene zuerst.
+function pruefungBegonnen(p) {
+  if (auftraegeDerPruefung(p).haupt.some(function (a) { return (a.zeiten || []).length; })) return true;
+  return pruefungZentralen(p).some(function (z) { const hk = ((z.pruefjahre || {})[p.jahr] || {}).haken || {}; return z.melder.some(function (r) { return (hk[r.id] || {})[p.quartal]; }); });
+}
+function quartalStand(pr, q) {
+  const qt = 'Q' + q % 10 + '/' + Math.floor(q / 10), l = pr.filter(function (p) { return prNr(p) === q; }), offen = l.filter(function (p) { return p.status !== 'abgeschlossen'; });
+  const beg = offen.find(pruefungBegonnen), p = beg || offen[0] || l[0];
+  const x = !p ? ['grau', 'keine Prüfung angelegt', 'Grau = in diesem Quartal keine Prüfung angelegt'] : beg ? ['gelb', p.art + ' begonnen', 'Gelb = Prüfung in diesem Quartal begonnen'] :
+    offen.length ? ['blau', p.art + ' angelegt', 'Blau = Prüfung in diesem Quartal angelegt, noch nicht begonnen'] : ['gruen', p.art + ' abgeschlossen', 'Grün = Prüfung in diesem Quartal abgeschlossen'];
+  return { p: p, farbe: x[0], text: qt + ': ' + x[1], hinweis: x[2] };
+}
 // Hauptmenü: Kunde wählen oder anlegen
 VIEWS.menu = function () {
   const f = (ui.filter.kunden || '').toLowerCase();
@@ -177,12 +197,13 @@ VIEWS.menu = function () {
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
-      // Zuletzt = laufende oder vergangene, Nächste = früheste künftige Prüfung
-      const pr = pruefungenVon(k.id), q = quartalNr(heute()), letzte = pr.find(function (p) { return prNr(p) <= q; }), naechste = pr.filter(function (p) { return prNr(p) > q; }).pop();
+      // Stand im laufenden Quartal; „Zuletzt“ nur, wenn es dort keine Prüfung gibt; Nächste = früheste künftige
+      const pr = pruefungenVon(k.id), q = quartalNr(heute()), qs = quartalStand(pr, q), letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; }), naechste = pr.filter(function (p) { return prNr(p) > q; }).pop();
       const prText = [letzte && 'Zuletzt: ' + h(letzte.art) + ' Q' + letzte.quartal + '/' + letzte.jahr, naechste && 'Nächste: Q' + naechste.quartal + '/' + naechste.jahr].filter(Boolean).join(' · ');
-      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
-        '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] && zs[0].tp ? ' · ' + h(zs[0].tp) : '') + '</small>' +
-        '<small>' + (prText || 'noch keine Prüfung') + (of ? ' · <span class="rot">' + of + ' offene Aufträge</span>' : '') + '</small></a>';
+      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
+        '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
+        '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (prText ? '<small>' + prText + '</small>' : '') +
+        (of ? '<small><span class="rot">' + of + (of === 1 ? ' offener Auftrag' : ' offene Aufträge') + '</span></small>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>');
 };
 
@@ -217,7 +238,7 @@ VIEWS.kunde = function (id) {
       } },
       { id: 'zentralen', titel: 'Brandmeldezentralen', klein: '(' + zs.length + ')', inhalt: function () {
         return (zs.length ? '<table class="liste"><thead><tr><th>Technischer Platz</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ Zentrale</th><th class="r">Melder/Elemente</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
-          return '<tr class="klick" data-go="#/zentrale/' + z.id + '"><td><a class="zeilenlink" href="#/zentrale/' + z.id + '">' + h(z.tp || 'ansehen') + '</a></td><td title="' + h(zentralenArt(z)) + '"><b>' + h(zKuerzel(z)) + '</b></td><td>' + h(z.name) + '</td><td>' + h(z.zentrale) + '</td><td class="r">' + z.melder.length + '</td><td class="r nowrap"><a class="btn klein" href="#/zentrale/' + z.id + '/bearbeiten">Bearbeiten</a></td></tr>';
+          return '<tr class="klick" data-go="#/zentrale/' + z.id + '"><td><a class="zeilenlink" href="#/zentrale/' + z.id + '">' + (z.tp ? h(z.tp) : '<span class="fehlt">TP fehlt</span>') + '</a></td><td title="' + h(zentralenArt(z)) + '"><b>' + h(zKuerzel(z)) + '</b></td><td>' + h(z.name) + '</td><td>' + (z.zentrale ? h(z.zentrale) : '<span class="fehlt">Typ fehlt</span>') + '</td><td class="r">' + z.melder.length + '</td><td class="r nowrap"><a class="btn klein" href="#/zentrale/' + z.id + '/bearbeiten">Bearbeiten</a></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="leer">Noch keine Zentrale angelegt.</p>') +
           '<div class="leiste"><button class="btn' + (zs.length ? '' : ' primaer') + '" data-a="zentraleNeuDialog" data-id="' + id + '">+ Zentrale hinzufügen</button></div>';
       } },
@@ -816,7 +837,7 @@ const EINST_ANSICHT = {
       '<div class="karte"><h3>Darstellung</h3>' + einstOrtHinweis('Gilt für ' + (b ? h(benutzerName(b)) : 'die Arbeit ohne Namen') + '. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.') +
       '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div>' +
       '<h4>Schriftgröße</h4>' + radios('schrift', SCHRIFTEN, schriftWahl()) + '<p class="hinweis">Zusätzlich geht jederzeit Strg + Mausrad.</p>' +
-      '<h4>Bereiche auf Kundenblatt und Prüfung</h4><p class="hinweis">Bereiche lassen sich dort einklappen und mit den Pfeilen verschieben. Das merkt sich dieser PC.</p><div class="leiste"><button class="btn" data-a="bereicheZurueck">Bereiche zurücksetzen</button></div></div>' +
+      '<h4>Bereiche auf Kundenblatt und Prüfung</h4><p class="hinweis">Bereiche lassen sich dort einklappen und mit den Pfeilen verschieben. MX Check merkt sich das je Benutzer.</p><div class="leiste"><button class="btn" data-a="bereicheZurueck">Bereiche zurücksetzen</button></div></div>' +
       '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
       radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
       (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +
