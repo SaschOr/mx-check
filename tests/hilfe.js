@@ -37,6 +37,8 @@ async function kontext(browser, opts) {
   return ctx;
 }
 const fensterZu = page => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+// Das Startfenster baut sich erst nach dem Laden der Seite auf (liest vorher den Browser-Speicher) → darauf warten
+const lokalKlick = page => page.waitForSelector('[data-s="lokal"]', { state: 'attached' }).then(b => b.evaluate(x => x.click()));
 // Programm über „Ohne Datendatei arbeiten“ starten, optional mit vorhandenen Daten (JSON-Text)
 async function starten(page, srv, daten) {
   await page.goto(srv.adresse);
@@ -45,7 +47,7 @@ async function starten(page, srv, daten) {
     await page.evaluate(([k, t]) => localStorage.setItem(k, t), ['mxflow-daten-sicherung|' + profil, daten]);
     await page.goto(srv.adresse);
   }
-  await page.$eval('[data-s="lokal"]', b => b.click());
+  await lokalKlick(page);
   await page.waitForFunction(() => window.MXApp && MXApp.daten);
   await page.waitForTimeout(400); await fensterZu(page);
 }
@@ -53,4 +55,4 @@ const datei = n => path.join(DATEN, n);
 const lies = n => fs.readFileSync(datei(n), 'utf8');
 function ausgabe(n) { const d = path.join(OUT, n); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; }
 
-module.exports = { APP, OUT, DATEN, server, browserStarten, zaehler, kontext, fensterZu, starten, datei, lies, ausgabe };
+module.exports = { APP, OUT, DATEN, server, browserStarten, zaehler, kontext, fensterZu, lokalKlick, starten, datei, lies, ausgabe };
