@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.0 – Vorabversion 6, 21.12.2026
-------------------------------------------
+Version 1.4.0 – 21.12.2026
+--------------------------
 Neu:
 - Erster Start: MX Check fragt einmal, wer an diesem PC arbeitet (aus der
   Mitarbeiterliste wählen oder eintippen, freiwillig, auch "Name später
