@@ -1,6 +1,31 @@
 MX Check – Changelog
 ====================
 
+Version 1.4.3 – Vorabversion 1, 21.12.2026
+------------------------------------------
+Neu:
+- Datendatei während der Arbeit nicht erreichbar (z. B. Stick abgezogen,
+  Netzlaufwerk weg): Die Änderungen bleiben im Browser gesichert, eine rote
+  Meldung erklärt es und bietet "Erneut versuchen". Alle 5 Sekunden wird
+  automatisch nachgespeichert; danach kommt "Wieder verbunden – alle
+  Änderungen gespeichert". Wird MX Check vorher geschlossen, übernimmt der
+  nächste Start die Änderungen aus dem Browser.
+- Arbeiten ohne Datendatei: dauerhaftes rotes Band "Daten liegen nur in
+  diesem Browser" mit "Datendatei anlegen ..." und "Exportieren".
+- Zweiter Sicherungsort: Ist er nicht erreichbar (Stick nicht eingesteckt,
+  Ordner verschoben oder umbenannt), kommt eine verständliche gelbe Meldung
+  mit "Neu wählen"; die Kopie wird beim nächsten Start nachgeholt. Der Ort
+  bekommt eine kleine Kennungsdatei. Ist plötzlich ein anderer Stick oder
+  Ordner da, fragt MX Check: "Hier sichern" oder "Abbrechen".
+Geändert:
+- Die Kopie der Daten im Browser liegt jetzt in einem viel größeren
+  Speicher. Die Meldung "zu groß für die Zusatzkopie" kommt damit praktisch
+  nicht mehr.
+- Meldungen unten stapeln sich übereinander statt sich zu verdecken. Rote
+  Meldungen bleiben stehen, bis sie mit ✕ (oder einer Aktion) bestätigt
+  werden. Gelbe bleiben etwa 10 Sekunden. Alle Meldungen, die von selbst
+  verschwinden, warten, solange der Mauszeiger darauf liegt.
+
 Version 1.4.2 – 21.12.2026
 --------------------------
 Behoben (Dunkelmodus):

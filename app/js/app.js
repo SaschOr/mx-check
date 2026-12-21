@@ -57,9 +57,35 @@ function arbeitstage(von, bis) {
 function montag(d) { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
 function kw(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
 function dateiname(s) { return String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_').slice(0, 80); }
-function toast(msg, typ) {
-  const t = document.createElement('div'); t.className = 'toast ' + (typ || ''); t.textContent = msg;
-  document.body.appendChild(t); const ms = msg && msg.length > 120 ? 6000 : 2800; setTimeout(function () { t.classList.add('weg'); }, ms); setTimeout(function () { t.remove(); }, ms + 600);
+// ---------- Meldungen unten (1.4.3) ----------
+// Sie stapeln sich übereinander statt sich zu verdecken. Rot (fehler) bleibt stehen, bis man sie mit ✕ oder einer
+// Aktion bestätigt. Gelb (hinweis) bleibt ca. 10 s, grün/normal 3 s (lange Texte 6 s). Alle selbst verschwindenden
+// pausieren, solange der Mauszeiger darauf liegt. Gleicher Text zweimal = nur eine Meldung.
+// opt: { aktionen: [{ t: 'Neu wählen', f: function }], bleibt: true }. Rückgabe: Element mit .schliessen().
+function toastStapel() { let s = document.getElementById('toastStapel'); if (!s) { s = document.createElement('div'); s.id = 'toastStapel'; document.body.appendChild(s); } return s; }
+function toast(msg, typ, opt) {
+  opt = opt || {}; const stapel = toastStapel();
+  const gleich = Array.prototype.find.call(stapel.children, function (t) { return t.dataset.text === msg && !t.classList.contains('weg'); });
+  if (gleich) return gleich;
+  const t = document.createElement('div'); t.className = 'toast ' + (typ || ''); t.dataset.text = msg; t.setAttribute('role', typ === 'fehler' ? 'alert' : 'status');
+  const txt = document.createElement('span'); txt.className = 'toasttext'; txt.textContent = msg; t.appendChild(txt);
+  const bleibt = typ === 'fehler' || opt.bleibt;
+  let timer = null, rest = typ === 'hinweis' ? 10000 : (msg && msg.length > 120 ? 6000 : 3000), start = 0;
+  t.schliessen = function () { if (t.classList.contains('weg')) return; clearTimeout(timer); t.classList.add('weg'); setTimeout(function () { t.remove(); }, 400); };
+  if ((opt.aktionen || []).length || bleibt) {
+    const l = document.createElement('span'); l.className = 'toastknoepfe';
+    (opt.aktionen || []).forEach(function (a) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn klein'; b.textContent = a.t; b.onclick = function () { t.schliessen(); Promise.resolve(a.f()).catch(function (e) { toast('Fehler: ' + e.message, 'fehler'); }); }; l.appendChild(b); });
+    if (bleibt) { const x = document.createElement('button'); x.type = 'button'; x.className = 'toastzu'; x.title = 'Verstanden – Meldung schließen'; x.textContent = '✕'; x.onclick = t.schliessen; l.appendChild(x); }
+    t.appendChild(l);
+  }
+  if (!bleibt) {
+    const laufen = function () { start = Date.now(); timer = setTimeout(t.schliessen, rest); };
+    t.addEventListener('mouseenter', function () { clearTimeout(timer); rest = Math.max(1500, rest - (Date.now() - start)); });
+    t.addEventListener('mouseleave', laufen); laufen();
+  }
+  stapel.appendChild(t);
+  while (stapel.children.length > 6) { const alt = Array.prototype.find.call(stapel.children, function (x) { return !x.classList.contains('fehler'); }) || stapel.firstChild; alt.remove(); } // höchstens 6 auf einmal, rote zuletzt
+  return t;
 }
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -126,7 +152,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.4.2';
+const VERSION = '1.4.3-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -233,28 +259,75 @@ function leer() {
   const t = Date.now();
   return { meta: { version: 2, erstellt: new Date().toISOString(), gespeichert: null }, mitarbeiter: START_MA.map(function (n) { return { id: uid(), name: n, aktiv: true, geaendert: t }; }), kunden: [], anlagen: [], pruefungen: [], auftraege: [], planung: [] };
 }
-let D = null, fileHandle = null, modus = null, saveTimer = null, saving = false, dirty = false, lsFehlerGemeldet = false;
+let D = null, fileHandle = null, modus = null, saveTimer = null, saving = false, dirty = false;
 
 const alle = function (k) { return (D[k] || []).filter(function (x) { return !x.geloescht; }); };
 const finde = function (k, id) { return (D[k] || []).find(function (x) { return x.id === id; }); };
 function touch(rec) { if (rec) rec.geaendert = Date.now(); speichern(); }
 function speichern() { dirty = true; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
+// 1.4.3: Die Kopie im Browser liegt in IndexedDB (viel Platz) statt in localStorage (ca. 5 MB, geteilt von allen
+// MX-Check-Ordnern eines PCs). Ohne Datendatei ist sie der einzige Speicherort, mit Datendatei die Zwischenablage,
+// falls die Datei gerade nicht erreichbar ist (Stick abgezogen, Netzlaufwerk weg).
+const IDB_DATEN = 'daten' + PROFIL, IDB_UNGESP = 'ungespeichert' + PROFIL;
+let dateiWegSeit = 0, dateiWegToast = null, dateiWegTimer = null; // solange die Datendatei nicht erreichbar ist (+ rote Meldung)
+async function browserKopieSchreiben(json) {
+  try { if (SICH_TEST.idbStoerung) throw new Error('simuliert: IndexedDB voll'); await kvSetPruefen(IDB_DATEN, json); }
+  catch (e) {
+    // seltener Notfall: auch IndexedDB scheitert → wie bisher localStorage versuchen
+    console.warn('Kopie im Browser (IndexedDB) nicht gespeichert', e);
+    try { localStorage.setItem(LS_KEY, json); return true; } catch (x) { return false; }
+  }
+  try { if (localStorage.getItem(LS_KEY) != null) localStorage.removeItem(LS_KEY); } catch (e) { /* egal */ } // alter Platz wird frei
+  return true;
+}
+// Gespeicherter Stand im Browser: IndexedDB, sonst (bis 1.4.2) localStorage – bei beiden der neuere
+async function browserKopieLesen() {
+  let a = null, b = null; try { a = await kvGet(IDB_DATEN); } catch (e) { a = null; } try { b = localStorage.getItem(LS_KEY); } catch (e) { b = null; }
+  if (!a || !b) return a || b || null;
+  const zeit = function (t) { try { return (JSON.parse(t).meta || {}).gespeichert || ''; } catch (e) { return ''; } };
+  return zeit(b) > zeit(a) ? b : a;
+}
+async function dateiSchreibenMitFrist(json) {
+  if (SICH_TEST.dateiStoerung) { const e = new Error('simuliert: Datei nicht gefunden'); e.name = 'NotFoundError'; throw e; }
+  const arbeit = (async function () { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); })();
+  let frist; const zeit = new Promise(function (res, rej) { frist = setTimeout(function () { const e = new Error('Zeitüberschreitung beim Schreiben'); e.name = 'TimeoutError'; rej(e); }, 15000); });
+  try { await Promise.race([arbeit, zeit]); } finally { clearTimeout(frist); }
+}
 async function jetztSpeichern() {
   if (saving) { saveTimer = setTimeout(jetztSpeichern, 300); return; }
   saving = true; D.meta.gespeichert = new Date().toISOString();
   const json = JSON.stringify(D); zuletztGesehen = json;
-  // Kopie im Browser: mit Datendatei nur Zweitkopie. Ohne Datendatei ist sie der einzige Speicherort – scheitert sie
-  // (Browser-Speicher voll, etwa 5–10 MB), muss das sichtbar sein (1.3.2).
-  let lsOk = true; try { localStorage.setItem(LS_KEY, json); } catch (e) { lsOk = false; console.warn('Kopie im Browser nicht gespeichert', e); }
-  // 1.4.1: Mit Datendatei ist die Browser-Kopie nur Zusatz – scheitert sie, einmal deutlich sagen statt still (Einstellungen → Sicherungen zeigt es weiter)
-  SICH_STATUS.lsZuGross = !lsOk;
-  if (!lsOk && modus === 'datei' && !SICH_STATUS.lsGemeldet) { SICH_STATUS.lsGemeldet = true; toast('Hinweis: Die Daten sind zu groß für die Zusatzkopie im Browser (' + Math.round(json.length / 1024) + ' KB). Die Datendatei und die Sicherungen sind davon nicht betroffen – deine Daten sind gespeichert. Mehr unter Einstellungen → Sicherungen.'); }
+  const browserOk = await browserKopieSchreiben(json);
+  SICH_STATUS.lsZuGross = !browserOk;
+  try { if (window.BroadcastChannel) kanal().postMessage(json); } catch (e) { /* egal */ }
   if (modus === 'datei' && fileHandle) {
-    try { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); dirty = false; }
-    catch (e) { console.error(e); toast('Speichern in die Datendatei fehlgeschlagen: ' + e.message, 'fehler'); }
-  } else if (lsOk) dirty = false;
-  else if (!lsFehlerGemeldet) { lsFehlerGemeldet = true; toast('Speichern im Browser nicht möglich (Speicher voll). Bitte jetzt unter „Daten“ eine Datendatei verbinden oder die Daten exportieren – sonst gehen Änderungen verloren.', 'fehler'); }
+    try {
+      await dateiSchreibenMitFrist(json); dirty = false;
+      if (dateiWegSeit) dateiWiederDa();
+    } catch (e) { console.error(e); dateiNichtErreichbar(e, browserOk); }
+  } else if (browserOk) dirty = false;
+  if (!browserOk && !SICH_STATUS.lsGemeldet) {
+    SICH_STATUS.lsGemeldet = true;
+    if (modus === 'datei') toast('Die Zusatzkopie im Browser ließ sich nicht speichern. Die Datendatei ist davon nicht betroffen.', 'hinweis');
+    else toast('Speichern im Browser nicht möglich (Speicher voll). Bitte jetzt eine Datendatei anlegen oder die Daten exportieren – sonst gehen Änderungen verloren.', 'fehler');
+  }
   saving = false; statusAnzeigen();
+}
+// 1.4.3: Datendatei während der Arbeit weg → Änderungen bleiben im Browser, rote Meldung mit „Erneut versuchen“,
+// alle 5 s automatisch nachspeichern; danach grüne Bestätigung.
+const DATEI_WEG_TEXT = 'Datendatei nicht erreichbar. Deine Änderungen sind vorläufig im Browser gesichert. Bitte das Laufwerk wieder verbinden (Stick einstecken bzw. Netzwerk prüfen) und MX Check offen lassen – danach wird automatisch nachgespeichert.';
+function dateiNichtErreichbar(e, browserOk) {
+  if (!browserOk) { toast('Speichern fehlgeschlagen: Datendatei nicht erreichbar und Kopie im Browser nicht möglich. Bitte MX Check offen lassen und das Laufwerk wieder verbinden.', 'fehler'); }
+  kvSet(IDB_UNGESP, Date.now()).catch(function () {});
+  dateiWegSeit = dateiWegSeit || Date.now();
+  if (!dateiWegToast) dateiWegToast = toast(DATEI_WEG_TEXT, 'fehler', { aktionen: [{ t: 'Erneut versuchen', f: function () { dateiWegToast = null; return jetztSpeichern(); } }] });
+  if (!dateiWegTimer) dateiWegTimer = setInterval(function () { if (!saving) jetztSpeichern(); }, 5000);
+}
+function dateiWiederDa() {
+  clearInterval(dateiWegTimer); dateiWegTimer = null;
+  dateiWegSeit = 0; if (dateiWegToast && dateiWegToast.schliessen) dateiWegToast.schliessen(); dateiWegToast = null;
+  kvSet(IDB_UNGESP, null).catch(function () {});
+  toast('Wieder verbunden – alle Änderungen gespeichert.', 'ok');
 }
 window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -276,16 +349,24 @@ function fremdenStandUebernehmen(txt) {
 async function fremdenStandPruefen() {
   if (!D || saving) return;
   let txt = null;
-  try { txt = (modus === 'datei' && fileHandle) ? await (await fileHandle.getFile()).text() : localStorage.getItem(LS_KEY); } catch (e) { return; }
+  if (dateiWegSeit) return;
+  try { txt = (modus === 'datei' && fileHandle) ? await (await fileHandle.getFile()).text() : await browserKopieLesen(); } catch (e) { return; }
   fremdenStandUebernehmen(txt);
 }
+// 1.4.3: Die Browser-Kopie liegt in IndexedDB (kein storage-Ereignis mehr) → andere Tabs per BroadcastChannel informieren
+let kanalObj = null;
+function kanal() { if (!kanalObj) { kanalObj = new BroadcastChannel('mxcheck-daten' + PROFIL); kanalObj.onmessage = function (e) { if (typeof e.data === 'string') fremdenStandUebernehmen(e.data); }; } return kanalObj; }
+if (window.BroadcastChannel) kanal();
 window.addEventListener('storage', function (e) { if (e.key === LS_KEY && e.newValue) fremdenStandUebernehmen(e.newValue); });
 window.addEventListener('focus', fremdenStandPruefen);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fremdenStandPruefen(); });
 document.addEventListener('focusout', function () { if (auffrischen) setTimeout(function () { if (auffrischen) ansichtAuffrischen(); }, 50); });
 document.addEventListener('close', function (e) { if (auffrischen && e.target && (e.target.id === 'dialog' || e.target.id === 'fbDialog')) setTimeout(ansichtAuffrischen, 50); }, true);
 
-function idb() { return new Promise(function (res, rej) { const r = indexedDB.open('mxflow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+let idbVerbindung = null;
+function idb() { if (idbVerbindung) return Promise.resolve(idbVerbindung); return new Promise(function (res, rej) { const r = indexedDB.open('mxflow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { idbVerbindung = r.result; idbVerbindung.onclose = function () { idbVerbindung = null; }; idbVerbindung.onversionchange = function () { idbVerbindung.close(); idbVerbindung = null; }; res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+// wie kvSet, meldet aber Fehler (z. B. Speicher voll) – für die Kopie der Daten
+async function kvSetPruefen(k, v) { const db = await idb(); return new Promise(function (res, rej) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error || new Error('abgebrochen')); }; }); }
 async function kvSet(k, v) { const db = await idb(); return new Promise(function (res) { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); }
 async function kvGet(k) { const db = await idb(); return new Promise(function (res) { const r = db.transaction('kv', 'readonly').objectStore('kv').get(k); r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; }); }
 async function kvKeys() { const db = await idb(); return new Promise(function (res) { const r = db.transaction('kv', 'readonly').objectStore('kv').getAllKeys(); r.onsuccess = function () { res(r.result || []); }; r.onerror = function () { res([]); }; }); }
@@ -444,6 +525,12 @@ async function dateiLaden(handle) {
   if (roh && (roh.meta || {}).appVersion !== VERSION) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
   const vorherV = roh ? (roh.meta || {}).appVersion : null;
   D = normalisieren(roh || leer()); D.meta.appVersion = VERSION; fileHandle = handle; modus = 'datei';
+  // 1.4.3: Blieben beim letzten Mal Änderungen nur im Browser (Datendatei war nicht erreichbar), jetzt übernehmen
+  let nachgeholt = null;
+  try {
+    if (await kvGet(IDB_UNGESP)) { const t = await kvGet(IDB_DATEN); if (t) nachgeholt = zusammenfuehren(JSON.parse(t)); await kvSet(IDB_UNGESP, null); }
+  } catch (e) { console.warn('Browser-Stand nicht übernommen', e); }
+  if (nachgeholt && (nachgeholt.neu || nachgeholt.aktualisiert)) setTimeout(function () { toast('Nicht gespeicherte Änderungen vom letzten Mal aus dem Browser übernommen (' + nachgeholt.neu + ' neu, ' + nachgeholt.aktualisiert + ' geändert).', 'ok', { bleibt: true }); }, 500);
   await kvSet(HANDLE_KEY, handle);
   await jetztSpeichern();
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
@@ -479,8 +566,9 @@ async function ordnerOeffnen(dir, quelle) {
   for (const k of handleKeys) { const hd = await kvGet(k).catch(function () { return null; }); if (hd && !(await schonDa(hd))) optionen.push({ t: 'Datendatei „' + hd.name + '“' + (k === HANDLE_KEY ? ' (zuletzt hier verwendet)' : (/test/i.test(hd.name) ? ' (Testversion)' : '')), hd: hd }); }
   const ordnerKeys = [ORDNER_GLOBAL + '_vorher', ORDNER_GLOBAL].concat(keys.filter(function (k) { return /^ordner/.test(k); }));
   for (const k of ordnerKeys) { const od = await kvGet(k).catch(function () { return null; }); if (od && !(await od.isSameEntry(dir).catch(function () { return false; })) && !(await schonDa(od))) optionen.push({ t: 'Daten aus Programmordner „' + od.name + '“', ordner: od }); }
-  const lsKeys = [LS_KEY].concat(Object.keys(localStorage).filter(function (k) { return /^mxflow-daten-sicherung/.test(k) && k !== LS_KEY; }));
-  lsKeys.forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser' + (k === LS_KEY ? '' : ' (andere Programmkopie)'), text: t }); });
+  { const t = await browserKopieLesen(); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser', text: t }); }
+  for (const k of keys.filter(function (k) { return /^daten/.test(k) && k !== IDB_DATEN; })) { const t = await kvGet(k).catch(function () { return null; }); if (typeof t === 'string' && t) optionen.push({ t: 'Gespeicherter Stand im Browser (andere Programmkopie)', text: t }); }
+  Object.keys(localStorage).filter(function (k) { return /^mxflow-daten-sicherung/.test(k) && k !== LS_KEY; }).forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser (andere Programmkopie)', text: t }); });
   startFenster(); // 1.4.1: Startfenster weg, sonst liegt es über dem Auswahlfenster
   const neuAnlegen = async function (text) { const neu = await dateiSchreiben(dd, DATEINAME, text || ''); await dateiLaden(neu); };
   if (!optionen.length) return neuAnlegen('');
@@ -525,7 +613,7 @@ async function startDialog() {
   let ordner = fsOk && window.showDirectoryPicker ? await kvGet(ORDNER_KEY).catch(function () { return null; }) : null;
   let ordnerWeg = '';
   if (ordner && !(await ordnerVorhanden(ordner))) { ordnerWeg = ordner.name; ordner = null; } // umbenannt oder verschoben
-  const lokal = localStorage.getItem(LS_KEY);
+  const lokal = await browserKopieLesen();
   box.innerHTML = '<div class="startbox"><h1><span class="logo">MX</span> Check</h1><p class="hinweis">' + VERSION_TEXT + '</p>' +
     (ordnerWeg ? '<p class="warn">Der bisherige Programmordner „' + h(ordnerWeg) + '“ wurde nicht mehr gefunden (umbenannt oder verschoben). Bitte den Ordner einmal neu wählen – die Daten darin werden automatisch übernommen.</p>' : '') +
     (fsOk && window.showDirectoryPicker ? (ordner ? '<button class="btn gross primaer" data-s="ordner">Starten<br><small>Programmordner „' + h(ordner.name) + '“</small></button>' :
@@ -552,9 +640,24 @@ async function startDialog() {
 }
 function statusAnzeigen() {
   const el = $('#status'); if (!el) return;
-  if (modus === 'datei') el.innerHTML = (dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
+  if (modus === 'datei') el.innerHTML = (dateiWegSeit ? '<span class="punkt rot"></span>Datendatei nicht erreichbar – Änderungen im Browser gehalten' : dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
   else if (modus === 'lokal') el.innerHTML = '<span class="punkt rot"></span>nur in diesem Browser · <a href="#/daten">Datendatei verbinden</a>';
   if (D && modus) el.innerHTML += '<br><a href="#/daten" class="exportinfo" title="Daten exportieren (Abgleich/Sicherung)">' + exportText() + '</a>';
+  lokalBandZeigen();
+}
+// 1.4.3: Ohne Datendatei liegen die Daten nur im Browser → dauerhaftes Warnband mit „Datendatei anlegen“ / „Exportieren“
+function lokalBandZeigen() {
+  let band = document.getElementById('lokalBand');
+  if (!(D && modus === 'lokal')) { if (band) band.remove(); return; }
+  if (band) return;
+  band = bandAnlegen('lokalBand');
+  const anlegen = window.showDirectoryPicker || fsOk;
+  band.innerHTML = '<b>Daten liegen nur in diesem Browser.</b><span>Leeren des Browsers (Verlauf/Websitedaten löschen) löscht sie.</span>' +
+    (anlegen ? '<button type="button" class="btn klein primaer" id="lokalBandDatei">Datendatei anlegen …</button>' : '') +
+    '<button type="button" class="btn klein" id="lokalBandExport">Exportieren</button>';
+  const f = function (akt) { return function () { Promise.resolve(akt()).then(function () { statusAnzeigen(); }).catch(function (e) { toast('Fehler: ' + e.message, 'fehler'); }); }; };
+  if (anlegen) band.querySelector('#lokalBandDatei').onclick = f(function () { return window.showDirectoryPicker ? AKT.ordnerVerbinden() : AKT.dateiSpeichernUnter(); });
+  band.querySelector('#lokalBandExport').onclick = f(function () { return AKT.datenExport(); });
 }
 // Hinweisband direkt unter dem Kopf (Export-Erinnerung, Update)
 function bandAnlegen(id) {
@@ -624,7 +727,7 @@ function sichZeitstempel() { return zeitstempel() + ('0' + new Date().getSeconds
 let sicherungGeprueft = 0;
 const SICH_STATUS = { fehler: null, lsZuGross: false, lsGemeldet: false };
 // Nur für den automatischen Test: simulierte Störung beim Schreiben ('fehler', 'abschneiden', 'einmal-abschneiden')
-const SICH_TEST = { stoerung: null };
+const SICH_TEST = { stoerung: null, dateiStoerung: false, idbStoerung: false };
 async function sicherungsOrdner() { const dd = await unterordner('daten'); return dd.getDirectoryHandle('sicherungen', { create: true }); }
 async function sichOrdner(art) { return (await sicherungsOrdner()).getDirectoryHandle(art, { create: true }); }
 // Schreiben und zurücklesen: Größe, Inhalt (Text) bzw. Zip lesbar. Bei Fehler ein zweiter Versuch, danach wird die
@@ -707,7 +810,7 @@ async function sicherungenAlle() {
 }
 async function sicherungenListe() { return (await sicherungenAlle()).map(function (x) { return x.pfad; }); }
 async function taeglicheSicherung(erzwingen) {
-  if (!D || !ordnerHandle || modus !== 'datei') return null;
+  if (!D || !ordnerHandle || modus !== 'datei' || dateiWegSeit) return null;
   if (!erzwingen && (!einst('sicherungAn') || Date.now() - sicherungGeprueft < 3600000)) return null;
   sicherungGeprueft = Date.now();
   try {
@@ -741,9 +844,41 @@ async function sich2Zugriff(fragen) {
     return p === 'granted';
   } catch (e) { return false; }
 }
+// 1.4.3: Ist der Ordner erreichbar? (Stick nicht eingesteckt, Ordner verschoben/umbenannt → nein). Der Browser kann
+// beides nicht unterscheiden, darum eine gemeinsame, milde Meldung; die Kopie wird beim nächsten Start nachgeholt.
+async function sich2Erreichbar() { try { for await (const k of sich2Handle.keys()) { break; } return true; } catch (e) { return false; } }
+let sich2Gemeldet = false, sich2Abgelehnt = false;
+function sich2NichtDa() {
+  const t = 'Zweiter Sicherungsort „' + sich2Handle.name + '“ nicht erreichbar – Stick nicht eingesteckt, oder Ordner verschoben bzw. umbenannt? Die Kopie wird nachgeholt, sobald er wieder da ist.';
+  sich2InfoSetzen({ fehler: t, fehlerZeit: Date.now() });
+  if (!sich2Gemeldet) { sich2Gemeldet = true; toast(t, 'hinweis', { aktionen: [{ t: 'Neu wählen', f: function () { return AKT.sich2Waehlen(); } }] }); }
+}
+// Kennungsdatei im zweiten Ort: Ist das noch derselbe Ort (z. B. derselbe Stick)? Sonst nachfragen.
+const SICH2_KENNUNG = '.mxcheck-sicherungsort';
+async function sich2KennungLesen() { try { return JSON.parse(await (await (await sich2Handle.getFileHandle(SICH2_KENNUNG)).getFile()).text()).id || null; } catch (e) { return null; } }
+async function sich2KennungSchreiben(id) { await dateiSchreiben(sich2Handle, SICH2_KENNUNG, JSON.stringify({ id: id, hinweis: 'Kennung des zweiten MX-Check-Sicherungsorts – bitte nicht löschen.', angelegt: new Date().toISOString() })); sich2InfoSetzen({ id: id }); }
+// beim Wählen: vorhandene Kennung übernehmen (z. B. derselbe Ordner von einem anderen PC), sonst neu anlegen
+async function sich2KennungUebernehmen() { const da = await sich2KennungLesen(); if (da) sich2InfoSetzen({ id: da }); else await sich2KennungSchreiben(uid()); }
+function sich2Frage(html) {
+  let el = document.getElementById('sich2Dialog'); if (!el) { el = document.createElement('dialog'); el.id = 'sich2Dialog'; document.body.appendChild(el); }
+  el.innerHTML = '<form method="dialog">' + html + '</form>'; el.returnValue = '';
+  return new Promise(function (res) { el.onclose = function () { res(el.returnValue); }; el.showModal(); });
+}
+async function sich2KennungPruefen() {
+  const soll = sich2Info().id; const ist = await sich2KennungLesen();
+  if (!soll) { if (ist) sich2InfoSetzen({ id: ist }); else await sich2KennungSchreiben(uid()); return true; } // erster Lauf (aus 1.4.1/1.4.2)
+  if (ist === soll) return true;
+  if (sich2Abgelehnt) return false;
+  const w = await sich2Frage('<h3>Anderer Sicherungsort?</h3><div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der Ordner „' + h(sich2Handle.name) + '“ ist nicht der bisherige zweite Sicherungsort' + (ist ? ' (er gehört zu einem anderen Sicherungsort)' : ' (die Kennung fehlt)') + '. Ist vielleicht ein anderer Stick eingesteckt?</div><p>Soll die Sicherung trotzdem hier abgelegt werden? Der Ordner gilt dann ab jetzt als zweiter Sicherungsort.</p>' +
+    '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="hier">Hier sichern</button></div>');
+  if (w !== 'hier') { sich2Abgelehnt = true; sich2InfoSetzen({ fehler: 'Anderer Ordner/Stick als bisher – Kopie abgebrochen. Mit „Zugriff erlauben und jetzt kopieren“ erneut versuchen.', fehlerZeit: Date.now() }); return false; }
+  await sich2KennungSchreiben(soll); return true;
+}
 // Datei in den zweiten Ort kopieren (geprüft), danach dort die täglichen dieser Datendatei aufräumen
 async function sich2Kopieren(name, inhalt) {
   if (!(await sich2Zugriff(false))) { if (sich2Handle) sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
+  if (!(await sich2Erreichbar())) { sich2NichtDa(); return false; }
+  try { if (!(await sich2KennungPruefen())) return false; } catch (e) { sich2NichtDa(); return false; }
   try {
     await sichSchreiben(sich2Handle, name, inhalt);
     const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_'; const l = [];
@@ -752,7 +887,12 @@ async function sich2Kopieren(name, inhalt) {
     for (const n of l.slice(sichAnzahl('taeglich'))) { try { await sich2Handle.removeEntry(n); } catch (e) { console.warn(e); } }
     sich2InfoSetzen({ zuletzt: Date.now(), datei: name, fehler: null, fehlerZeit: null });
     return true;
-  } catch (e) { sich2InfoSetzen({ fehler: e.message, fehlerZeit: Date.now() }); toast('Zweiter Sicherungsort: ' + e.message, 'fehler'); return false; }
+  } catch (e) {
+    console.warn(e);
+    if (!(await sich2Erreichbar())) { sich2NichtDa(); return false; }
+    const t = 'Kopie in den zweiten Sicherungsort „' + sich2Handle.name + '“ fehlgeschlagen (Ordner voll oder schreibgeschützt?). Wird beim nächsten Start erneut versucht.';
+    sich2InfoSetzen({ fehler: t, fehlerZeit: Date.now() }); toast(t, 'hinweis'); return false;
+  }
 }
 // Neueste tägliche Sicherung auch im zweiten Ort? (z. B. nachdem der Zugriff wieder erlaubt wurde)
 async function sich2Nachziehen() {

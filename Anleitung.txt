@@ -99,7 +99,11 @@ Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft; schlägt das
 eine Meldung.
 Zweiter Sicherungsort (optional): unter Einstellungen -> Sicherungen einen Ordner auf dem PC
 wählen. Die tägliche Sicherung und "Jetzt sichern" werden zusätzlich dorthin kopiert. Gilt nur
-auf diesem PC.
+auf diesem PC. Ist der Ort nicht erreichbar (Stick fehlt), wird die Kopie später nachgeholt.
+Die Datei ".mxcheck-sicherungsort" darin bitte nicht löschen: an ihr erkennt MX Check den Ort.
+Datendatei nicht erreichbar (Stick abgezogen, Netzlaufwerk weg): MX Check offen lassen und das
+Laufwerk wieder verbinden. Die Änderungen sind solange im Browser gesichert und werden danach
+automatisch nachgespeichert.
 Sicherung wiederherstellen: Einstellungen -> Sicherungen, in der Liste "Wiederherstellen ..."
 wählen. MX Check zeigt einen Vergleich (Sicherung gegen jetzt) und sichert vorher den jetzigen
 Stand. Mit "Sicherung aus Datei öffnen ..." geht das auch mit einer Datei von woanders, z. B.

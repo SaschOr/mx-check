@@ -750,8 +750,8 @@ function papierkorbSeite() {
 function mbText(b) { return b >= 1048576 ? zahl(b / 1048576).replace(/0$/, '') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 function datumZeit(t) { const d = new Date(t); return d.toLocaleDateString('de-DE') + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function sicherungSeite() {
-  const lsBox = SICH_STATUS.lsZuGross ? '<div class="hinweisbox"><b>Info:</b> Die Daten sind zu groß für die Zusatzkopie im Browser. ' + (modus === 'datei' ? 'Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.' : 'Ohne Datendatei ist das der einzige Speicherort – bitte unter <a href="#/daten">Daten</a> eine Datendatei verbinden oder exportieren.') + '</div>' : '';
-  const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
+  const lsBox = SICH_STATUS.lsZuGross ? (modus === 'datei' ? '<div class="hinweisbox"><b>Info:</b> Die Zusatzkopie im Browser ließ sich nicht speichern. Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.</div>' : '<div class="hinweisbox dringend"><b>Dringend:</b> Speichern im Browser nicht möglich. Ohne Datendatei ist das der einzige Speicherort – bitte jetzt unter <a href="#/daten">Daten</a> eine Datendatei anlegen oder exportieren.</div>') : '';
+  const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox dringend"><b>Dringend:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
   return lsBox + fehlerBox + '<div class="karte"><h3>Sicherung</h3>' +
     '<div id="sicherungInfo" class="sichinfo">' + (ordnerHandle ? 'Sicherungen werden gelesen …' : '') + '</div>' +
     '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
@@ -808,12 +808,14 @@ AKT.jetztSichern = async function () {
 AKT.sich2Waehlen = async function () {
   let dir; try { dir = await window.showDirectoryPicker({ id: 'mxcheck-sicherung2', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
   if (ordnerHandle && (await ordnerHandle.isSameEntry(dir).catch(function () { return false; }))) return toast('Das ist der Programmordner selbst. Bitte einen Ordner außerhalb wählen (z. B. auf dem PC).', 'fehler');
-  sich2Handle = dir; sich2Geladen = true; await kvSet(SICH2_KEY, dir); sich2InfoSetzen({ zuletzt: null, datei: null, fehler: null });
+  sich2Handle = dir; sich2Geladen = true; await kvSet(SICH2_KEY, dir); sich2InfoSetzen({ zuletzt: null, datei: null, fehler: null, id: null });
+  sich2Gemeldet = false; sich2Abgelehnt = false;
+  try { await sich2KennungUebernehmen(); } catch (e) { console.warn(e); }
   const ok = await sich2Nachziehen(); toast(ok ? 'Zweiter Sicherungsort: „' + dir.name + '“. Die neueste tägliche Sicherung wurde dorthin kopiert.' : 'Zweiter Sicherungsort: „' + dir.name + '“ (Kopie folgt mit der nächsten täglichen Sicherung).', 'ok'); neuZeichnen();
 };
 AKT.sich2Erlauben = async function () {
   if (!(await sich2Zugriff(true))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
-  sich2InfoSetzen({ fehler: null }); const ok = await sich2Nachziehen(); toast(ok ? 'Zweiter Sicherungsort ist aktuell.' : 'Noch keine tägliche Sicherung zum Kopieren vorhanden.', ok ? 'ok' : ''); neuZeichnen();
+  sich2InfoSetzen({ fehler: null }); sich2Abgelehnt = false; sich2Gemeldet = false; const ok = await sich2Nachziehen(); if (ok) toast('Zweiter Sicherungsort ist aktuell.', 'ok'); else if (!sich2Info().fehler) toast('Noch keine tägliche Sicherung zum Kopieren vorhanden.'); neuZeichnen();
 };
 AKT.sich2Weg = async function () {
   if (!confirm('Zweiten Sicherungsort nicht mehr verwenden? Die Dateien dort bleiben erhalten.')) return;
