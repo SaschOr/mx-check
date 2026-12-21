@@ -13,4 +13,4 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
-Von Hand: `cd tests && npm ci && npx playwright install chromium && npm test` (einzeln: `node start.js report stand`).
+Von Hand (mit installiertem Google Chrome): `cd tests && npm ci`, dann `MXCHECK_BROWSER=chrome npm test`. Einzeln: `node start.js report stand`. Dauer etwa eine Minute.
