@@ -1,0 +1,16 @@
+# Automatische Tests
+
+Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht Teil des Programm-Zips.
+
+**Alle Testdaten sind frei erfunden:** Firmen, Personen, Orte, Postleitzahlen, Technische Plätze, Auftragsnummern, Geräte und Meldertexte. Echte Reports, Exporte oder Prüflisten gehören nie in dieses Repo. Es liegen deshalb auch keine fertigen Dateien hier: Reports und Testdaten werden bei jedem Lauf aus `daten/zentralen.js` neu gebaut.
+
+| Test | Prüft |
+|---|---|
+| `daten/bauen.js` | legt 4 Kunden mit 8 Zentralen über den Report-Import an, dazu Prüfungen, Aufträge und Zeiten |
+| `report_test.js` | Report-Import FMZ 5000 und FMZ 6000 Zeile für Zeile, mit Sonderfällen und unlesbaren Reports |
+| `smoke_test.js` | alle Ansichten und Exporte, Zusammenführen, Migration aus dem Format von 1.0.4 |
+| `stand_test.js` | Prüfung abschließen, wieder öffnen, Haken abgleichen |
+| `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
+| `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
+
+Von Hand: `cd tests && npm ci && npx playwright install chromium && npm test` (einzeln: `node start.js report stand`).

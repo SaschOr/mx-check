@@ -29,3 +29,9 @@ desktop.ini
 
 # Vorbelegte Mitarbeiter (Namen der Kollegen) bleiben nur lokal
 mitarbeiter.js
+
+# Automatische Tests: nur Paketliste, Testdaten und Ausgaben entstehen bei jedem Lauf neu (alles erfunden)
+!tests/package.json
+!tests/package-lock.json
+tests/ausgabe/
+tests/node_modules/
