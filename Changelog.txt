@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.2 – Vorabversion 1, 21.12.2026
-------------------------------------------
+Version 1.4.2 – 21.12.2026
+--------------------------
 Behoben (Dunkelmodus):
 - Hauptknöpfe (z. B. "Speichern", "Stundenblatt öffnen", "In Ordner
   speichern ...") sind wieder rot gefüllt. Bisher sahen sie im
