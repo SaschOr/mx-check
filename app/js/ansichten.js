@@ -826,6 +826,7 @@ function datenKennzahlen(d) {
   return [
     ['Kunden', a('kunden').length], ['Zentralen', a('anlagen').length],
     ['Prüfungen', pr.length + ' (' + pr.filter(function (p) { return p.status === 'abgeschlossen'; }).length + ' abgeschlossen)'],
+    ['Prüflisten-Haken', (d.anlagen || []).filter(function (z) { return !z.geloescht; }).reduce(function (s, z) { Object.keys(z.pruefjahre || {}).forEach(function (j) { const hk = (z.pruefjahre[j] || {}).haken || {}; Object.keys(hk).forEach(function (r) { Object.keys(hk[r] || {}).forEach(function (q) { if (hk[r][q]) s++; }); }); }); return s; }, 0)],
     ['Aufträge', au.length], ['Zeiteinträge', au.reduce(function (s, x) { return s + (x.zeiten || []).length; }, 0)],
     ['Stunden gesamt', zahl(au.reduce(function (s, x) { return s + ist(x); }, 0))], ['Mitarbeiter', a('mitarbeiter').length],
     ['Zuletzt gespeichert', d.meta && d.meta.gespeichert ? datumZeit(d.meta.gespeichert) : '–'], ['Programmversion', (d.meta && d.meta.appVersion) || 'älter / unbekannt']

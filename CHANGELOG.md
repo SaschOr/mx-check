@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.4.1 – Vorabversion 1, 21.12.2026
+## Version 1.4.1 – Vorabversion 2, 21.12.2026
 
 **Neu:**
 
@@ -16,6 +16,9 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Ältere Sicherungen werden automatisch aufgeräumt: es bleiben die täglichen (wie eingestellt, Standard 10), die letzten 5 vor Updates, die letzten 5 Programm-Sicherungen, die letzten 10 vor Importen und die letzten 5 vor dem Wiederherstellen. "Jetzt sichern" bleibt immer.
 - Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft. Geht dabei etwas schief, kommt eine Meldung, und eine unvollständige Datei bleibt nicht liegen.
 - Sind die Daten zu groß für die Zusatzkopie im Browser, sagt MX Check das einmal (statt still). Die Datendatei und die Sicherungen sind davon nicht betroffen.
+- Nach "Starten" erscheint sofort ein Fenster "MX Check startet ...", beim ersten Einsortieren der Sicherungen mit Fortschritt ("12 von 41"). Ein zweiter Klick startet nicht noch einmal.
+- Der Vergleich beim Wiederherstellen zeigt auch die Anzahl der Prüflisten-Haken.
+- Zweiter Sicherungsort: Die Frage nach dem Zugriff kommt höchstens einmal am Tag (wenn die tägliche Kopie fällig ist), nicht bei jedem Öffnen.
 
 ## Version 1.4.0 – 21.12.2026
 

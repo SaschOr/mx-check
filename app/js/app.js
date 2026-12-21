@@ -126,7 +126,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.4.1-vorab.1';
+const VERSION = '1.4.1-vorab.2';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -439,7 +439,7 @@ async function dateiLaden(handle) {
   let roh = null; try { roh = txt.trim() ? JSON.parse(txt) : null; } catch (e) { throw new Error('Die Datei „' + handle.name + '“ ist keine gültige MX-Check-Datendatei.'); }
   // Datendatei aus einer anderen Programmversion: vor der Umstellung eine Sicherungskopie anlegen
   // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
-  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } }
+  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster('Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } }
   let sich = null;
   if (roh && (roh.meta || {}).appVersion !== VERSION) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
   const vorherV = roh ? (roh.meta || {}).appVersion : null;
@@ -462,7 +462,8 @@ async function ordnerOeffnen(dir, quelle) {
   if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
   if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
   ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir);
-  await sich2Zugriff(true); // 1.4.1: zweiter Sicherungsort – Zugriff gleich beim Start erlauben lassen (sonst später unter Einstellungen)
+  // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
+  if (!sich2HeuteKopiert()) await sich2Zugriff(true);
   const dd = await unterordner('daten'); await unterordner('feedback');
   await esAusOrdner(); // 1.4.0: Einstellungen aus dem Programmordner (Benutzer, Update-Kanal, Sicherung)
   const fh = await datendateiImOrdner(dd);
@@ -480,6 +481,7 @@ async function ordnerOeffnen(dir, quelle) {
   for (const k of ordnerKeys) { const od = await kvGet(k).catch(function () { return null; }); if (od && !(await od.isSameEntry(dir).catch(function () { return false; })) && !(await schonDa(od))) optionen.push({ t: 'Daten aus Programmordner „' + od.name + '“', ordner: od }); }
   const lsKeys = [LS_KEY].concat(Object.keys(localStorage).filter(function (k) { return /^mxflow-daten-sicherung/.test(k) && k !== LS_KEY; }));
   lsKeys.forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser' + (k === LS_KEY ? '' : ' (andere Programmkopie)'), text: t }); });
+  startFenster(); // 1.4.1: Startfenster weg, sonst liegt es über dem Auswahlfenster
   const neuAnlegen = async function (text) { const neu = await dateiSchreiben(dd, DATEINAME, text || ''); await dateiLaden(neu); };
   if (!optionen.length) return neuAnlegen('');
   const radio = function (o, i) { return '<label class="chk blockchk"><input type="radio" name="dUeb" value="' + i + '"' + (i === 0 ? ' checked' : '') + '> ' + (i === 0 ? '<b>' + h(o.t) + '</b> (empfohlen)' : h(o.t)) + '</label>'; };
@@ -507,6 +509,16 @@ async function ordnerWaehlen(quelle) {
   if (alt && !(await alt.isSameEntry(dir).catch(function () { return false; }))) await kvSet(ORDNER_GLOBAL + '_vorher', alt);
   return ordnerOeffnen(dir, quelle);
 }
+// 1.4.1: Startfenster – sofort sichtbar nach „Starten“, sperrt weitere Klicks (sonst lief der Start bei Doppelklick zweimal)
+let startLaeuft = false;
+function startFenster(text, prozent) {
+  let el = document.getElementById('startFenster');
+  if (text === undefined) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'startFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>MX Check startet …</h3><p class="updwarn"></p><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
+  el.querySelector('.updwarn').textContent = prozent != null ? 'Bitte den Browser nicht schließen, bis MX Check gestartet ist.' : '';
+  el.querySelector('.updtext').textContent = text;
+  el.querySelector('.balken').hidden = prozent == null; if (prozent != null) el.querySelector('.balken i').style.width = prozent + '%';
+}
 async function startDialog() {
   const box = $('#start'); box.hidden = false;
   const letzter = fsOk ? await kvGet(HANDLE_KEY).catch(function () { return null; }) : null;
@@ -526,7 +538,8 @@ async function startDialog() {
       '<p class="warn">Dieser Browser kann nicht direkt auf Dateien schreiben. Bitte MX Check mit <b>Microsoft Edge</b> oder <b>Google Chrome</b> öffnen.</p><details class="weitere" open><summary>Weitere Möglichkeiten</summary>') +
     '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button></details></div>';
   box.onclick = async function (e) {
-    const b = e.target.closest('[data-s]'); if (!b) return;
+    const b = e.target.closest('[data-s]'); if (!b || startLaeuft) return;
+    startLaeuft = true; if (b.dataset.s === 'ordner' || b.dataset.s === 'letzte' || b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
     try {
       if (b.dataset.s === 'ordner') { await ordnerOeffnen(ordner); }
       else if (b.dataset.s === 'ordnerNeu') { await ordnerWaehlen(); }
@@ -534,6 +547,7 @@ async function startDialog() {
       else if (b.dataset.s === 'oeffnen') { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) !== 'granted') return; await dateiLaden(hd); }
       else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); nachDemStart(roh && (roh.meta || {}).appVersion); exportBandZeigen(); }
     } catch (err) { if (err.name !== 'AbortError') { console.error(err); toast('Fehler: ' + err.message, 'fehler'); } }
+    finally { startLaeuft = false; startFenster(); }
   };
 }
 function statusAnzeigen() {
@@ -661,12 +675,13 @@ async function sichAufraeumen(art, dir) {
   return weg;
 }
 // Dateien, die ältere Versionen direkt in daten/sicherungen abgelegt haben, in die Unterordner verschieben und aufräumen
-async function sicherungenEinsortieren() {
+async function sicherungenEinsortieren(fortschritt) {
   if (!ordnerHandle) return { verschoben: 0, entfernt: 0 };
   const sd = await sicherungsOrdner(); const arten = {}; let verschoben = 0, entfernt = 0;
-  const dateien = []; for await (const e of sd.values()) { if (e.kind === 'file') dateien.push(e); }
-  for (const e of dateien) {
-    const art = sichArtVonName(e.name); if (!art) continue;
+  const dateien = []; for await (const e of sd.values()) { if (e.kind === 'file' && sichArtVonName(e.name)) dateien.push(e); }
+  for (let i = 0; i < dateien.length; i++) {
+    const e = dateien[i]; const art = sichArtVonName(e.name);
+    if (fortschritt) fortschritt(i + 1, dateien.length);
     try {
       const ziel = await sd.getDirectoryHandle(art, { create: true });
       let ok = false;
@@ -716,6 +731,7 @@ const SICH2_LS = 'mxcheck-sicherung2' + PROFIL;
 let sich2Handle = null, sich2Geladen = false;
 async function sich2Laden() { if (!sich2Geladen) { sich2Geladen = true; sich2Handle = fsOk ? await kvGet(SICH2_KEY).catch(function () { return null; }) : null; } return sich2Handle; }
 function sich2Info() { try { return JSON.parse(localStorage.getItem(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
+function sich2HeuteKopiert() { const z = sich2Info().zuletzt; return !!z && iso(new Date(z)) === heute(); }
 function sich2InfoSetzen(o) { try { localStorage.setItem(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); } catch (e) { /* egal */ } }
 async function sich2Zugriff(fragen) {
   await sich2Laden(); if (!sich2Handle) return false;
@@ -741,7 +757,9 @@ async function sich2Kopieren(name, inhalt) {
 // Neueste tägliche Sicherung auch im zweiten Ort? (z. B. nachdem der Zugriff wieder erlaubt wurde)
 async function sich2Nachziehen() {
   if (!ordnerHandle || !(await sich2Laden())) return false;
-  if (!(await sich2Zugriff(false))) { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
+  const zugriff = await sich2Zugriff(false);
+  if (!zugriff && sich2HeuteKopiert()) return true; // heutige Kopie ist schon dort
+  if (!zugriff) { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
   const dir = await sichOrdner('taeglich'); const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_';
   let neueste = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(praefix) === 0 && (!neueste || sichZeit(e.name) > sichZeit(neueste.name))) neueste = e; }
   if (!neueste) return false;

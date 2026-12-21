@@ -1,7 +1,7 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.1 – Vorabversion 1, 21.12.2026
+Version 1.4.1 – Vorabversion 2, 21.12.2026
 ------------------------------------------
 Neu:
 - Einstellungen -> Sicherungen (eigener Reiter): Übersicht "Letzte
@@ -34,6 +34,13 @@ Geändert:
 - Sind die Daten zu groß für die Zusatzkopie im Browser, sagt MX Check das
   einmal (statt still). Die Datendatei und die Sicherungen sind davon nicht
   betroffen.
+- Nach "Starten" erscheint sofort ein Fenster "MX Check startet ...", beim
+  ersten Einsortieren der Sicherungen mit Fortschritt ("12 von 41"). Ein
+  zweiter Klick startet nicht noch einmal.
+- Der Vergleich beim Wiederherstellen zeigt auch die Anzahl der
+  Prüflisten-Haken.
+- Zweiter Sicherungsort: Die Frage nach dem Zugriff kommt höchstens einmal
+  am Tag (wenn die tägliche Kopie fällig ist), nicht bei jedem Öffnen.
 
 Version 1.4.0 – 21.12.2026
 --------------------------
