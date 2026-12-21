@@ -39,6 +39,13 @@ function kundeImKopf(parts) {
 
 // ---------- Bausteine ----------
 function feld(label, inner, cls) { return '<label class="feld ' + (cls || '') + '"><span>' + label + '</span>' + inner + '</label>'; }
+// 1.4.0: Kürzel-Felder der Mitarbeiter-Tabelle nach einer Änderung sofort nachziehen (Initialen, doppelte gelb)
+const KZ_DOPPELT_TITEL = 'Dieses Kürzel haben mehrere Mitarbeiter – zur eindeutigen Zuordnung ein anderes eintragen (z. B. mit zweitem Buchstaben)';
+function maKzMarkieren() {
+  const felder = Array.prototype.slice.call(document.querySelectorAll('input.kz[data-b^="ma:"]'));
+  const anz = {}; const ma = felder.map(function (i) { const m = finde('mitarbeiter', i.dataset.b.split(':')[1]); const k = m ? maKuerzel(m).toUpperCase() : ''; if (k) anz[k] = (anz[k] || 0) + 1; return { i: i, m: m, k: k }; });
+  ma.forEach(function (x) { if (!x.m) return; x.i.placeholder = maInitialen(x.m); const d = !!x.k && anz[x.k] > 1; x.i.classList.toggle('doppelt', d); if (d) x.i.title = KZ_DOPPELT_TITEL; else x.i.removeAttribute('title'); });
+}
 function inp(bind, val, typ, extra) { return '<input type="' + (typ || 'text') + '" data-b="' + bind + '" value="' + h(val) + '" ' + (extra || '') + '>'; }
 function sel(bind, val, opts, leerText, attr) {
   let o = leerText != null ? '<option value="">' + h(leerText) + '</option>' : '';
@@ -702,7 +709,7 @@ function mitarbeiterSeite() {
     '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
     list.map(function (m) {
       const n = zeiten[m.id] || 0;
-      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="Dieses Kürzel haben mehrere Mitarbeiter – zur eindeutigen Zuordnung ein anderes eintragen (z. B. mit zweitem Buchstaben)' : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
+      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="' + KZ_DOPPELT_TITEL : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
         '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
         '<td class="mitte">' + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
     }).join('') +

@@ -423,7 +423,7 @@ document.addEventListener('change', async function (e) {
       const rec = coll && finde(coll, p[1]); if (!rec) return;
       setzePfad(rec, p[2], val);
       if (typ === 'anlage' && /^(rolleArt|rolleNr|kuerzel)$/.test(p[2])) { rolleSetzen(rec, rec.rolleArt, rec.rolleNr, rec.kuerzel); touch(rec); return neuZeichnen(); }
-      if (typ === 'ma') { if (/^(vorname|nachname|kuerzel)$/.test(p[2])) { rec[p[2]] = String(val).trim(); el.value = rec[p[2]]; rec.name = maNameAus(rec); } touch(rec); kopfBenutzer(); return; }
+      if (typ === 'ma') { if (/^(vorname|nachname|kuerzel)$/.test(p[2])) { rec[p[2]] = String(val).trim(); el.value = rec[p[2]]; rec.name = maNameAus(rec); } touch(rec); kopfBenutzer(); maKzMarkieren(); return; }
       touch(rec);
       if (typ === 'kunde' && p[2] === 'name') kundeImKopf(['kunde', rec.id]);
       if (typ === 'auftrag' || typ === 'pruefung') return neuZeichnen();

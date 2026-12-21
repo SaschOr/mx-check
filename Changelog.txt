@@ -1,7 +1,7 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.0 – Vorabversion 2, 21.12.2026
+Version 1.4.0 – Vorabversion 3, 21.12.2026
 ------------------------------------------
 Neu:
 - Erster Start: MX Check fragt einmal, wer an diesem PC arbeitet (aus der
@@ -20,7 +20,8 @@ Neu:
 - Update-Kanal je Programmordner: "Stabil" (nur freigegebene Versionen)
   oder "Vorabversionen" (auch Versionen zum Testen, vor der Freigabe). In
   der Testversion ist "Vorabversionen" vorgewählt. Vorabversionen sind ab
-  jetzt durchnummeriert, z. B. 1.4.0-vorab.1.
+  jetzt durchnummeriert, z. B. 1.4.0-vorab.1. Bei "Vorabversionen" steht
+  ein kurzer Hinweis, was das bedeutet.
 - Mitarbeiter (jetzt unter Einstellungen): Nachname, Vorname und Kürzel
   getrennt (bisherige Namen werden automatisch am letzten Leerzeichen
   getrennt), kompakte Tabelle mit sortierbaren Spalten und einer Zeile zum
