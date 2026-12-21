@@ -42,14 +42,15 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     ok(!auffaellig.length, name + ': ' + ansichten.length + ' Ansichten ohne Auffälligkeit ' + auffaellig.join(', '));
 
     // Exporte
-    await page.evaluate(m => { window.__download = []; if (m === 'spaet') { const rv = URL.revokeObjectURL; URL.revokeObjectURL = u => setTimeout(() => rv.call(URL, u), 60000); } const o = window.download; window.download = (b, n) => { window.__download.push(Math.round(performance.now()) + ' ' + n); return o(b, n); }; }, process.env.MODUS);
+    await page.evaluate(() => { window.__download = []; const o = window.download; window.download = (b, n) => { window.__download.push(n + ', ' + b.size + ' Bytes'); return o(b, n); }; });
+    // Echter Mausklick: Bei vielen Downloads per Skript-Klick kurz nacheinander verwirft Chrome einzelne (gemessen auf GitHub)
     const laden = async (sel, ziel) => {
-      const M = process.env.MODUS; let d; if (M === 'pause') await page.waitForTimeout(500);
-      for (let v = 1; v < 4 && !d; v++) {
-        const vor = await page.evaluate(() => window.__download.length), t = Date.now(); globalThis.N = (globalThis.N || 0) + 1;
-        [d] = await Promise.all([page.waitForEvent('download', { timeout: 6000 }), M === 'klick' ? page.click(sel) : page.$eval(sel, b => b.click())]).catch(async e => {
-          console.log('VERLOREN ' + M + ' Versuch ' + v + ' Nr ' + N + ' ' + ziel + ' ' + new Date(t).toISOString() + ' ' + JSON.stringify(await page.evaluate(v => [window.__download.slice(v), window.__download.slice(-4)], vor))); return []; });
-      }
+      const vor = await page.evaluate(() => window.__download.length);
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(sel)]).catch(async e => {
+        // Wo ist es hängen geblieben? Programm hat nichts erzeugt (Fehler im Programm) oder Browser hat nicht gespeichert
+        const x = await page.evaluate(v => ({ erzeugt: window.__download.slice(v), seite: location.hash, meldungen: [...document.querySelectorAll('.toast')].map(t => t.textContent), sichtbar: document.visibilityState }), vor);
+        throw new Error('Download ' + ziel + ' (' + sel + ') kam nicht an: ' + JSON.stringify(x) + ' ' + log.join(' | ') + ' · ' + e.message.split('\n')[0]);
+      });
       const b = fs.readFileSync(await d.path()); fs.writeFileSync(path.join(dir, ziel + '__' + d.suggestedFilename().replace(/[^\w.\-äöüÄÖÜß]/g, '_')), b); return { b, name: d.suggestedFilename() };
     };
     const anzahl = { zip: 0, xlsx: 0, pdf: 0, stunden: 0 }, falsch = [];
@@ -88,6 +89,5 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     ok(!log.length, name + ': keine Fehler im Browser ' + log.join(' | '));
     await ctx.close();
   }
-  console.log('FERTIG ' + process.env.MODUS + ' ' + N + ' Versuche');
   await browser.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(2); });

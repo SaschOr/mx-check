@@ -49,7 +49,7 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   const zeilenNach = await page.$$eval('table.pruef tbody tr', t => t.map(r => r.innerText).join('\n'));
   ok(zeilenVor === zeilenNach && zeilenVor.length > 0, 'Eingefrorene Prüfliste bleibt nach Änderung der Zentrale gleich');
   // Export (Excel) der eingefrorenen Prüfliste
-  const [d1] = await Promise.all([page.waitForEvent('download'), page.$eval('[data-a="exportPLxlsx"]', b => b.click())]);
+  const [d1] = await Promise.all([page.waitForEvent('download'), page.click('[data-a="exportPLxlsx"]')]);
   const xlsx = fs.readFileSync(await d1.path()); fs.writeFileSync(OUT + '/eingefroren.xlsx', xlsx);
   const JSZip = require(path.join(APP, 'app/lib/jszip.min.js')); const zz = await JSZip.loadAsync(xlsx);
   const blatt = await zz.file(Object.keys(zz.files).find(f => /worksheets\/sheet1\.xml$/.test(f))).async('string'); const shared = await zz.file('xl/sharedStrings.xml').async('string');

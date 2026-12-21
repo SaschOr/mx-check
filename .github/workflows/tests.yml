@@ -19,10 +19,6 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        modus: [eval, klick, pause, spaet]
     steps:
       - uses: actions/checkout@v5
 
@@ -38,12 +34,10 @@ jobs:
 
       - name: Tests
         env:
-          MODUS: ${{ matrix.modus }}
           MXCHECK_BROWSER: chrome # auf dem GitHub-Rechner schon installiert
         run: |
           google-chrome --version
-          node tests/start.js bauen
-          for i in 1 2 3 4; do mkdir -p /tmp/a$i; cp -r tests/ausgabe/daten /tmp/a$i/; (for r in 1 2 3 4 5; do MXCHECK_TESTAUSGABE=/tmp/a$i node tests/smoke_test.js 2>&1 | grep -E 'VERLOREN|FERTIG|FEHLER|rror|ownload.*(imit|lock)'; done) & done; wait
+          node tests/start.js
 
       - name: Bilder und Ausgaben bei Fehlern aufheben
         if: failure()
