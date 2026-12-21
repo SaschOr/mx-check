@@ -37,7 +37,8 @@ jobs:
           MXCHECK_BROWSER: chrome # auf dem GitHub-Rechner schon installiert
         run: |
           google-chrome --version
-          node tests/start.js
+          node tests/start.js bauen
+          for m in eval klick spaet; do node tests/diagnose.js $m & node tests/diagnose.js $m & done; wait
 
       - name: Bilder und Ausgaben bei Fehlern aufheben
         if: failure()
