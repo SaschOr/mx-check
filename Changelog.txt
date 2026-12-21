@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.1 – Vorabversion 2, 21.12.2026
-------------------------------------------
+Version 1.4.1 – 21.12.2026
+--------------------------
 Neu:
 - Einstellungen -> Sicherungen (eigener Reiter): Übersicht "Letzte
   Sicherung ... · n Dateien · MB", Einstellungen der täglichen Sicherung,
