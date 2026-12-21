@@ -33,11 +33,11 @@ function tauschInfo(e) {
   const txt = ('0' + (fmon % 12 + 1)).slice(-2) + '/' + Math.floor(fmon / 12);
   return { text: txt, status: fmon <= jetzt ? 'ueber' : (fmon - jetzt <= 12 ? 'bald' : '') };
 }
-function tauschZelle(r) { const t = tauschInfo(r.einbau); return '<td class="tausch ' + (t ? t.status : '') + '" title="' + (t ? (t.status === 'ueber' ? 'Austausch fällig (10 Jahre)' : t.status === 'bald' ? 'Austausch innerhalb von 12 Monaten fällig' : '') : '') + '">' + (t ? t.text : '') + '</td>'; }
+function tauschZelle(r) { const t = tauschInfo(r.einbau); return '<td class="tausch ' + (t ? t.status : '') + '" title="' + (t ? (t.status === 'ueber' ? 'Austausch fällig (10 Jahre)' : t.status === 'bald' ? 'Austausch innerhalb von 12 Monaten fällig' : '') : '') + '">' + (t ? (t.status === 'ueber' ? ICONS.warnung : t.status === 'bald' ? ICONS.uhr : '') + t.text : '') + '</td>'; }
 function tauschHinweis(melder) {
   let u = 0, b = 0; melder.forEach(function (r) { const t = tauschInfo(r.einbau); if (t && t.status === 'ueber') u++; else if (t && t.status === 'bald') b++; });
   const ohne = melder.filter(function (r) { return !einbauDatum(r.einbau); }).length;
-  return '<p class="tauschinfo">' + (u ? '<span class="tausch ueber">' + u + ' Melder über 10 Jahre – Austausch fällig</span> ' : '') + (b ? '<span class="tausch bald">' + b + ' Melder in den nächsten 12 Monaten fällig</span> ' : '') + (!u && !b && ohne < melder.length ? '<span class="tausch ok">Kein Melder über 10 Jahre</span> ' : '') + (ohne ? '<span class="hinweis">' + ohne + ' ohne Einbaudatum</span>' : '') + '</p>';
+  return '<p class="tauschinfo">' + (u ? '<span class="tausch ueber">' + ICONS.warnung + u + ' Melder über 10 Jahre – Austausch fällig</span> ' : '') + (b ? '<span class="tausch bald">' + ICONS.uhr + b + ' Melder in den nächsten 12 Monaten fällig</span> ' : '') + (!u && !b && ohne < melder.length ? '<span class="tausch ok">' + ICONS.haken + 'Kein Melder über 10 Jahre</span> ' : '') + (ohne ? '<span class="hinweis">' + ohne + ' ohne Einbaudatum</span>' : '') + '</p>';
 }
 function kundeOrt(k) { return [k.plz, k.ort].filter(Boolean).join(' '); }
 function plzOrt(t) { const m = String(t || '').trim().match(/^(\d{4,5})\s+(.+)$/); return m ? { plz: m[1], ort: m[2] } : { plz: '', ort: String(t || '').trim() }; }
@@ -89,7 +89,9 @@ function toast(msg, typ, opt) {
 }
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  document.body.appendChild(a); a.click();
+  // 1.6.0: 60 s statt 1,5 s – langsame PCs und große Dateien brauchen manchmal länger, bis der Browser die Datei abholt
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
 }
 const aktJahr = function () { return new Date().getFullYear(); };
 const aktQuartal = function () { return Math.floor(new Date().getMonth() / 3) + 1; };
@@ -152,7 +154,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.5.1';
+const VERSION = '1.6.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -219,7 +221,15 @@ function oEinstSetzen(k, v) { ES.ordner[k] = v; ES.ordner.geaendert = Date.now()
 // Gilt ab 1.4.0 je Benutzer (vorher je PC). Exporte (PDF/Excel) und Druck bleiben immer hell.
 const DESIGNS = { auto: 'Wie Windows', hell: 'Hell', dunkel: 'Dunkel' };
 const SVG = function (inhalt) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
+// kleine Linien-Symbole vor einem Text (Status nie nur über die Farbe, 1.6.0)
+const SYM = function (inhalt) { return '<svg class="sym" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
 const ICONS = {
+  haken: SYM('<path d="M3 8.5l3.2 3.2L13 4.8"/>'),
+  kreis: SYM('<circle cx="8" cy="8" r="5.2"/>'),
+  halb: SYM('<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8a5.2 5.2 0 0 1 0 10.4z" fill="currentColor"/>'),
+  uhr: SYM('<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/>'),
+  warnung: SYM('<path d="M8 2.4l6 10.8H2z"/><path d="M8 6.6v3M8 11.5v.1"/>'),
+  auf: SVG('<path d="M6 9l6 6 6-6"/>'), hoch: SVG('<path d="M12 19V5M6 11l6-6 6 6"/>'), runter: SVG('<path d="M12 5v14M6 13l6 6 6-6"/>'),
   hell: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   dunkel: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   auto: SVG('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'),
@@ -229,11 +239,24 @@ const ICONS = {
 function designWahl() { const v = bEinst('design'); return DESIGNS[v] ? v : 'auto'; }
 const dunkelAbfrage = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function designAnwenden() {
+  schriftAnwenden();
   const w = designWahl(); const dunkel = w === 'dunkel' || (w === 'auto' && !!(dunkelAbfrage && dunkelAbfrage.matches));
   document.documentElement.classList.toggle('dunkel', dunkel);
   const b = document.getElementById('designKnopf');
   if (b) { b.innerHTML = ICONS[w]; b.title = 'Darstellung: ' + DESIGNS[w] + (w === 'auto' ? ' (zurzeit ' + (dunkel ? 'dunkel' : 'hell') + ')' : '') + ' – klicken zum Wechseln'; }
 }
+// Schriftgröße (1.6.0): vergrößert die ganze Oberfläche, je Benutzer. Strg + Mausrad des Browsers geht weiterhin zusätzlich.
+const SCHRIFTEN = { normal: { t: 'Normal', f: 1 }, gross: { t: 'Größer', f: 1.15 }, sehrgross: { t: 'Sehr groß', f: 1.3 } };
+function schriftWahl() { const v = bEinst('schrift'); return SCHRIFTEN[v] ? v : 'normal'; }
+function schriftAnwenden() { const f = SCHRIFTEN[schriftWahl()].f; document.documentElement.style.zoom = f === 1 ? '' : f; document.documentElement.style.setProperty('--zoom', f); kopfAnpassen(); }
+// Kopfzeile: Reicht der Platz nicht (kleines Fenster, große Schrift), wird sie in Stufen schmaler – zuerst der Speicherstand nur als Symbol
+const KOPF_STUFEN = ['eng', 'enger', 'winzig'];
+function kopfAnpassen() {
+  const hd = document.querySelector('header'); if (!hd) return;
+  KOPF_STUFEN.forEach(function (s) { hd.classList.remove(s); });
+  KOPF_STUFEN.forEach(function (s) { if (hd.scrollWidth > hd.clientWidth + 1) hd.classList.add(s); });
+}
+window.addEventListener('resize', function () { kopfAnpassen(); });
 function designSetzen(w) { bEinstSetzen('design', w); try { localStorage.setItem(DESIGN_KEY, w); } catch (e) { /* egal */ } designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
 designAnwenden();
 if (dunkelAbfrage) { const f = function () { if (designWahl() === 'auto') designAnwenden(); }; if (dunkelAbfrage.addEventListener) dunkelAbfrage.addEventListener('change', f); else if (dunkelAbfrage.addListener) dunkelAbfrage.addListener(f); }
@@ -749,8 +772,8 @@ let startLaeuft = false;
 function startFenster(text, prozent) {
   let el = document.getElementById('startFenster');
   if (text === undefined) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'startFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>MX Check startet …</h3><p class="updwarn"></p><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
-  el.querySelector('.updwarn').textContent = prozent != null ? 'Bitte den Browser nicht schließen, bis MX Check gestartet ist.' : '';
+  if (!el) { el = document.createElement('div'); el.id = 'startFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>MX Check startet …</h3><div class="hinweisbox pruefen updwarn"></div><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
+  el.querySelector('.updwarn').textContent = 'Bitte den Browser nicht schließen, bis MX Check gestartet ist.'; el.querySelector('.updwarn').hidden = prozent == null;
   el.querySelector('.updtext').textContent = text;
   el.querySelector('.balken').hidden = prozent == null; if (prozent != null) el.querySelector('.balken i').style.width = prozent + '%';
 }
@@ -762,7 +785,7 @@ async function startDialog() {
   if (ordner && !(await ordnerVorhanden(ordner))) { ordnerWeg = ordner.name; ordner = null; } // umbenannt oder verschoben
   const lokal = await browserKopieLesen();
   box.innerHTML = '<div class="startbox"><h1><span class="logo">MX</span> Check</h1><p class="hinweis">' + VERSION_TEXT + '</p>' +
-    (ordnerWeg ? '<p class="warn">Der bisherige Programmordner „' + h(ordnerWeg) + '“ wurde nicht mehr gefunden (umbenannt oder verschoben). Bitte den Ordner einmal neu wählen – die Daten darin werden automatisch übernommen.</p>' : '') +
+    (ordnerWeg ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der bisherige Programmordner „' + h(ordnerWeg) + '“ wurde nicht mehr gefunden (umbenannt oder verschoben). Bitte den Ordner einmal neu wählen – die Daten darin werden automatisch übernommen.</div>' : '') +
     (fsOk && window.showDirectoryPicker ? (ordner ? '<button class="btn gross primaer" data-s="ordner">Starten<br><small>Programmordner „' + h(ordner.name) + '“</small></button>' :
       '<p>Wähle einmalig den <b>MX-Check-Programmordner</b> (der Ordner, in dem „MX Check starten.html“ liegt). Daten und Feedback werden dann automatisch in den Unterordnern „daten“ und „feedback“ gespeichert.</p>' +
       '<button class="btn gross primaer" data-s="ordnerNeu">Programmordner wählen …</button>') +
@@ -770,7 +793,7 @@ async function startDialog() {
       (ordner ? '<button class="btn gross" data-s="ordnerNeu">Anderen Programmordner wählen …</button>' : '') +
       (letzter ? '<button class="btn gross" data-s="letzte">Zuletzt verwendete Datendatei direkt öffnen<br><small>' + h(letzter.name) + '</small></button>' : '') +
       '<button class="btn gross" data-s="oeffnen">Andere Datendatei öffnen …</button>' :
-      '<p class="warn">Dieser Browser kann nicht direkt auf Dateien schreiben. Bitte MX Check mit <b>Microsoft Edge</b> oder <b>Google Chrome</b> öffnen.</p><details class="weitere" open><summary>Weitere Möglichkeiten</summary>') +
+      '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Dieser Browser kann nicht direkt auf Dateien schreiben. Bitte MX Check mit <b>Microsoft Edge</b> oder <b>Google Chrome</b> öffnen.</div><details class="weitere" open><summary>Weitere Möglichkeiten</summary>') +
     '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button></details></div>';
   box.onclick = async function (e) {
     const b = e.target.closest('[data-s]'); if (!b || startLaeuft) return;
@@ -787,10 +810,18 @@ async function startDialog() {
 }
 function statusAnzeigen() {
   const el = $('#status'); if (!el) return;
-  if (modus === 'datei') el.innerHTML = (dateiWegSeit ? '<span class="punkt rot"></span>Datendatei nicht erreichbar – Änderungen im Browser gehalten' : dirty ? '<span class="punkt gelb"></span>speichert …' : '<span class="punkt gruen"></span>gespeichert') + ' · ' + h(fileHandle.name);
-  else if (modus === 'lokal') el.innerHTML = '<span class="punkt rot"></span>nur in diesem Browser · <a href="#/daten">Datendatei verbinden</a>';
+  // 1.6.0: Symbol + Text; in schmalen Fenstern nur das Symbol (Text dann als Tooltip)
+  const zeigen = function (art, symbol, text, rest) {
+    el.innerHTML = symbol.replace('class="sym"', 'class="sym ' + art + '"') + '<span class="sttext">' + text + rest + '</span>';
+    el.title = text + (modus === 'datei' ? ' · ' + fileHandle.name : '') + ' · ' + exportText();
+  };
+  if (modus === 'datei') {
+    const rest = ' · ' + h(fileHandle.name);
+    if (dateiWegSeit) zeigen('schlecht', ICONS.warnung, 'Datendatei nicht erreichbar – Änderungen im Browser gehalten', rest);
+    else if (dirty) zeigen('wartet', ICONS.uhr, 'speichert …', rest); else zeigen('gut', ICONS.haken, 'gespeichert', rest);
+  } else if (modus === 'lokal') zeigen('schlecht', ICONS.warnung, 'nur in diesem Browser', ' · <a href="#/einstellungen/ordner">Datendatei verbinden</a>');
   if (D && modus) el.innerHTML += '<br><a href="#/daten" class="exportinfo" title="Daten exportieren (Abgleich/Sicherung)">' + exportText() + '</a>';
-  lokalBandZeigen();
+  lokalBandZeigen(); kopfAnpassen();
 }
 // 1.4.3: Ohne Datendatei liegen die Daten nur im Browser → dauerhaftes Warnband mit „Datendatei anlegen“ / „Exportieren“
 function lokalBandZeigen() {

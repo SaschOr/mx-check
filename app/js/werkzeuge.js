@@ -50,7 +50,7 @@ function versionsKarte() {
     (kanal === 'vorab' ? '<div class="hinweisbox"><b>Hinweis zu Vorabversionen:</b> Sie sind noch nicht freigegeben und können Fehler enthalten. Vor dem Einspielen am besten die Daten exportieren. Zurück auf „Stabil“ wirkt erst ab der nächsten freigegebenen Version, die neuer ist als die eingespielte – ein Zurückspielen auf eine ältere Version gibt es nicht.</div>' : '') +
     updateKarteHtml() +
     '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen/programm“ gesichert (die letzten 5 bleiben).</p>' +
-    (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst unter „<a href="#/daten">Daten</a>“ → Programmordner den Programmordner wählen.</p>') + '</div>' +
+    (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Dafür zuerst unter „<a href="#/einstellungen/ordner">Programmordner</a>“ den Programmordner wählen.</div>') + '</div>' +
     '<div class="karte"><h3>Versionsverlauf</h3><h4>Geplant</h4>' + geplantHtml() + '<p class="hinweis">Nur die nächsten Schritte, ohne Gewähr.</p>' +
     '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details></div>';
 }
@@ -98,7 +98,7 @@ function updateBandZeigen(manuell) {
     '<button type="button" class="btn klein dezent" id="updateBandZu" title="Erst wieder bei der nächsten neuen Version anzeigen">Ausblenden</button>';
   band.querySelector('#updateBandZip').addEventListener('click', function (e) {
     if (ordnerHandle) return; e.preventDefault();
-    toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter „Daten“ → Programmordner wählen.', 'fehler');
+    toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter Einstellungen → Programmordner wählen.', 'fehler');
   });
   band.querySelector('#updateBandZu').onclick = function () { try { localStorage.setItem(UPD_KEY, updateInfo.version); } catch (e) { /* egal */ } band.remove(); };
 }
@@ -106,7 +106,7 @@ function updateKarteHtml() {
   let t;
   if (!updateInfo) t = '<p class="hinweis">Noch nicht geprüft.</p>';
   else if (updateInfo.fehler) t = '<p class="hinweis">Prüfung nicht möglich (' + h(updateInfo.fehler) + '). Ohne Internet ist das normal.</p>';
-  else if (updateNeuer()) t = '<p class="warn"><b>Version ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist verfügbar.</b> ' + (updateInfo.zip ? '<a href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">' + h(updateInfo.zipName || 'Zip herunterladen') + '</a> · ' : '') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a><br>Herunterladen und dann hier unten mit „Update einspielen …“ die Zip-Datei wählen.</p>';
+  else if (updateNeuer()) t = '<div class="hinweisbox"><b>Version ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist verfügbar.</b> ' + (updateInfo.zip ? '<a href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">' + h(updateInfo.zipName || 'Zip herunterladen') + '</a> · ' : '') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a><br>Herunterladen und dann hier unten mit „Update einspielen …“ die Zip-Datei wählen.</div>';
   else t = '<p>Du hast die neueste ' + (einst('updateKanal') === 'vorab' ? 'Version (Vorabversionen eingeschlossen)' : 'freigegebene Version') + ' (' + h(VERSION) + ').</p>';
   return '<h4>Online nach Updates suchen</h4>' + t + '<div class="leiste"><button class="btn" data-a="updatePruefen">Jetzt prüfen</button>' + (updateInfo && updateInfo.geprueft ? '<small class="hinweis">zuletzt geprüft ' + updateInfo.geprueft.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '</small>' : '') + '</div>';
 }
@@ -118,10 +118,10 @@ window.addEventListener('beforeunload', function (e) { if (updateLaeuft) { e.pre
 function updFenster(titel, text, prozent, fertig) {
   let el = $('#updFenster');
   if (titel === null && text === undefined) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'updFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3></h3><p class="updwarn"></p><div class="balken breit"><i></i></div><p class="updtext"></p><div class="leiste"></div></div>'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'updFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3></h3><div class="hinweisbox pruefen updwarn"></div><div class="balken breit"><i></i></div><p class="updtext"></p><div class="leiste"></div></div>'; document.body.appendChild(el); }
   if (titel) $('h3', el).textContent = titel;
   $('.updwarn', el).textContent = fertig ? 'Das Update ist abgeschlossen.' : 'Bitte den Browser NICHT schließen und nicht neu laden, bis das Update fertig ist.';
-  $('.updwarn', el).classList.toggle('ok', !!fertig);
+  $('.updwarn', el).classList.toggle('ok', !!fertig); $('.updwarn', el).classList.toggle('pruefen', !fertig);
   if (text != null) $('.updtext', el).textContent = text;
   if (prozent != null) $('.balken i', el).style.width = prozent + '%';
   $('.leiste', el).innerHTML = fertig ? '<button class="btn primaer" id="updNeuLaden">Jetzt neu laden</button>' : '';
@@ -432,7 +432,7 @@ function reportAnwenden(z, res, file) {
 function reportWarnungen(w, file) {
   setTimeout(function () {
     dialog('<h3>Hinweis zum Report-Import</h3><p class="hinweis">' + h(file && file.name || '') + '</p>' +
-      w.map(function (x) { return '<p class="warn">' + h(x) + '</p>'; }).join('') +
+      w.map(function (x) { return '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(x) + '</div>'; }).join('') +
       '<p class="hinweis">Bitte die Melderliste mit dem Report vergleichen und fehlende Melder mit „+ Zeile“ ergänzen. Gern den Report per Feedback schicken, damit der Import verbessert werden kann.</p>' +
       '<div class="leiste"><button class="btn primaer" value="ok">Verstanden</button></div>', function () {});
   }, 50);
@@ -443,14 +443,26 @@ function tpVergeben(tp, ausser) { tp = tpNorm(tp); return tp && alle('anlagen').
 // Feedback-Fenster liegt in einem eigenen <dialog>, damit es auch über einem offenen Fenster aufgeht (1.1.1).
 // Die Start-HTML bleibt bei Updates unverändert, deshalb wird das Element hier bei Bedarf angelegt.
 function fbDialogEl() { let d = $('#fbDialog'); if (!d) { d = document.createElement('dialog'); d.id = 'fbDialog'; document.body.appendChild(d); } return d; }
-// Solange ein Fenster offen ist, ist der Feedback-Knopf im Kopf gesperrt – darum ein eigener Knopf im Fenster.
-const DLG_FB = '<button type="button" class="btn klein fb dlgfb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen (mit Bild dieses Fensters)">Feedback</button>';
+// Solange ein Fenster offen ist, ist der Feedback-Knopf im Kopf gesperrt – darum ein eigener Knopf im Fenster
+// (1.6.0: dezent, unten rechts neben den Knöpfen; vorher stand er oben, sah aus wie „Löschen“ und bekam den Fokus).
+const DLG_FB = '<button type="button" class="btn klein dezent dlgfb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen (mit Bild dieses Fensters)">Feedback</button>';
 function dialog(html, onOk, el) {
-  const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + (el ? '' : DLG_FB) + html + '</form>';
+  const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + html + '</form>'; if (!el) dlgFeedback(dlg);
   dlg.oncancel = null; dlg.onsubmit = null;
   dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && ((w === 'mail' && onOk.mitMail) || (onOk.werte && onOk.werte.indexOf(w) >= 0)))) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
   dlg.returnValue = ''; dlg.showModal();
-  const f = dlg.querySelector('input:not([type=hidden])'); if (f) f.focus();
+  dlgFokus(dlg);
+}
+function dlgFeedback(dlg) {
+  let l = $$('.leiste', dlg).pop();
+  if (!l || !l.querySelector('button[value]')) { l = document.createElement('div'); l.className = 'dlgfuss'; dlg.firstChild.appendChild(l); }
+  l.insertAdjacentHTML('beforeend', DLG_FB);
+}
+// 1.6.0: Fokus beim Öffnen = erstes Eingabefeld, sonst die Hauptaktion (Enter löst sie aus); beim Löschen „Abbrechen“
+function dlgFokus(dlg) {
+  const f = dlg.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([hidden]),textarea') ||
+    (dlg.querySelector('.btn.loeschen') && dlg.querySelector('button[value="abbr"]')) || dlg.querySelector('.btn.primaer') || dlg.querySelector('button[value]');
+  if (f) f.focus();
 }
 // Vorschlag für eine neue Zentrale: erste fehlt → HZ1, sonst nächste freie UZ-Nummer
 function rolleVorschlag(kid) {
@@ -641,7 +653,7 @@ function ersterStartDialog(danach) {
   dialog('<h3>Willkommen bei MX Check</h3>' +
     (b ? '<p>Angemeldet als <b>' + h(benutzerName(b)) + '</b>.</p>' :
       '<h4>Wer arbeitet an diesem PC?</h4><p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur dein Kürzel. Die Angabe ist freiwillig und lässt sich jederzeit oben rechts ändern.</p>' + namensWahlHtml(true, false)) +
-    '<h4>Wichtiger Hinweis zu deinen Daten</h4><div class="disclaimer">' + DISCLAIMER + '</div>' +
+    '<h4>Wichtiger Hinweis zu deinen Daten</h4><div class="hinweisbox">' + DISCLAIMER + '</div>' +
     '<label class="chk blockchk verstanden"><input type="checkbox" id="esVerstanden"> <b>Verstanden</b></label>' +
     '<div class="leiste"><button class="btn primaer" value="ok">Weiter</button>' + (b ? '' : '<button class="btn dezent" value="spaeter">Name später angeben</button>') + '</div>', onOk);
   const dlg = $('#dialog');
