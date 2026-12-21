@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.4.0 – Vorabversion 3, 21.12.2026
+## Version 1.4.0 – Vorabversion 4, 21.12.2026
 
 **Neu:**
 
@@ -11,7 +11,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Einstellungen neu geordnet, alles an einer Stelle: Benutzer (Name, Darstellung, Export-Erinnerung), Programmordner (Sicherung), Version & Update, Mitarbeiter und Papierkorb. Die Einstellungen stehen im Programmordner (daten/einstellungen.json) und reisen mit dem Stick.
 - Update-Kanal je Programmordner: "Stabil" (nur freigegebene Versionen) oder "Vorabversionen" (auch Versionen zum Testen, vor der Freigabe). In der Testversion ist "Vorabversionen" vorgewählt. Vorabversionen sind ab jetzt durchnummeriert, z. B. 1.4.0-vorab.1. Bei "Vorabversionen" steht ein kurzer Hinweis, was das bedeutet.
 - Mitarbeiter (jetzt unter Einstellungen): Nachname, Vorname und Kürzel getrennt (bisherige Namen werden automatisch am letzten Leerzeichen getrennt), kompakte Tabelle mit sortierbaren Spalten und einer Zeile zum Neuanlegen. Ohne Kürzel gelten die Initialen. Wer schon Zeiten hat, kann nur auf "inaktiv" gesetzt werden. Haben mehrere Mitarbeiter dasselbe Kürzel, ist das Feld gelb markiert.
-- Neue Prüfung: Das Team der letzten Prüfung desselben Kunden wird vorgeschlagen (ohne inaktive Kollegen, Zeiten werden nicht übernommen). Abwählen mit ×, "Leeren" nimmt alle heraus. Solange der Vorschlag nicht geprüft ist, steht er gelb hinterlegt mit "Bitte prüfen" und dem Knopf "Passt so".
+- Neue Prüfung: Das Team der letzten Prüfung desselben Kunden wird vorgeschlagen (ohne inaktive Kollegen, Zeiten werden nicht übernommen). Abwählen mit ×, "Leeren" nimmt alle heraus. Solange der Vorschlag nicht geprüft ist, steht er deutlich gelb hinterlegt mit "Bitte prüfen" und dem Knopf "Passt so".
 - Papierkorb: Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und Mitarbeiter bleiben 30 Tage wiederherstellbar (Einstellungen -> Papierkorb). Gibt es inzwischen wieder einen gleichnamigen Kunden oder eine Zentrale mit gleichem Technischen Platz, fragt MX Check: "Zusammenführen" (empfohlen) oder "Als Kopie". Was eine ältere Version gelöscht hat, liegt ab dem Update ebenfalls 30 Tage im Papierkorb.
 
 **Geändert:**

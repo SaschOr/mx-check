@@ -334,6 +334,10 @@ ul.umfang li{margin:2px 0}
 .tag.vorab{background:#fde68a}
 .hinweisbox.teamvorschlag{padding:8px 12px 2px}.hinweisbox.teamvorschlag .leiste{margin:8px 0 6px}.hinweisbox.teamvorschlag>.btn{margin-left:6px}
 .matab input.kz.doppelt{border-color:#e0a800;background:#fff3c4}
+/* 1.4.0-vorab.4: im hellen Modus kräftiger (Saschas Wunsch), dunkel bleibt wie bisher */
+html:not(.dunkel) .hinweisbox.teamvorschlag{background:#ffe9a8;border:1px solid #f0b400;border-left:6px solid #f59e0b}
+html:not(.dunkel) .hinweisbox.teamvorschlag>b{color:#b45309}
+html:not(.dunkel) .matab input.kz.doppelt{background:#ffe58a;border:2px solid #f59e0b}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
