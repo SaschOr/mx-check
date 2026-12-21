@@ -1,5 +1,4 @@
 // Report-Import: die erfundenen Projektreports (auch die kniffligen) über das echte Programm einlesen und Zeile für Zeile vergleichen.
-const { chromium } = require('playwright');
 const H = require('./hilfe.js'); const Z = require('./daten/zentralen.js'); const { reportPdf, erwartet } = require('./daten/report_pdf.js');
 const { ok, ende } = H.zaehler();
 // feste Sollzahlen: Loop-Melder / Grenzwert-Linien / Steuerlinien / Relais / Aktoren
@@ -9,7 +8,7 @@ const SOLL = [
   [Z.KNIFFLIG_6000, [23, 3, 2, 3, 2]],
 ];
 (async () => {
-  const srv = await H.server(), browser = await chromium.launch(), ctx = await H.kontext(browser), page = await ctx.newPage(); const errs = [];
+  const srv = await H.server(), browser = await H.browserStarten(), ctx = await H.kontext(browser), page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
   await H.starten(page, srv);
   const lesen = r => page.evaluate(async ([name, b64]) => {

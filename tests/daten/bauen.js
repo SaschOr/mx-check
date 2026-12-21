@@ -3,7 +3,6 @@
 //   testdaten.json      Datenstand, wie ihn die aktuelle Version schreibt
 //   testdaten_alt.json  dieselben Daten im Format von 1.0.4 (für die Migration)
 const fs = require('fs');
-const { chromium } = require('playwright');
 const H = require('../hilfe.js'); const { KUNDEN, MITARBEITER } = require('./zentralen.js'); const { reportPdf } = require('./report_pdf.js');
 const { ok, ende } = H.zaehler();
 const T0 = Date.UTC(2026, 11, 1, 8); // fester Zeitstempel aller Datensätze
@@ -56,7 +55,7 @@ function alsAlt(D) {
 }
 (async () => {
   fs.mkdirSync(H.DATEN, { recursive: true });
-  const srv = await H.server(), browser = await chromium.launch(), ctx = await H.kontext(browser), page = await ctx.newPage(); const errs = [];
+  const srv = await H.server(), browser = await H.browserStarten(), ctx = await H.kontext(browser), page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
   await H.starten(page, srv);
   const kundenIds = [];

@@ -1,7 +1,6 @@
 // Sicherungen: einsortieren und aufräumen, Störungen beim Schreiben, zweiter Sicherungsort, wiederherstellen
 // (auch aus altem Format), Update aus einer Zip-Datei einspielen.
 const fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
 const H = require('./hilfe.js'); const { APP } = H; const OUT = H.ausgabe('sicherungen');
 const JSZip = require(path.join(APP, 'app/lib/jszip.min.js'));
 const { ok, ende } = H.zaehler();
@@ -14,7 +13,7 @@ const { ok, ende } = H.zaehler();
   const daten = H.lies('testdaten.json');
   const alt104 = H.lies('testdaten_alt.json');
   const srv = await H.server(), base = srv.adresse;
-  const browser = await chromium.launch();
+  const browser = await H.browserStarten();
   for (const ohneMove of [false, true]) {
     console.log('--- Lauf ' + (ohneMove ? 'ohne move() (Kopieren + Löschen)' : 'mit move()'));
     const ctx = await H.kontext(browser, { viewport: { width: 1300, height: 900 } });

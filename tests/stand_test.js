@@ -1,6 +1,5 @@
 // Prüfstand: Prüfung abschließen friert den Stand ein, wieder öffnen, Haken je Melder abgleichen, Migration alter Prüfungen.
 const fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
 const H = require('./hilfe.js'); const { APP } = H; const OUT = H.ausgabe('stand');
 const { ok, ende } = H.zaehler();
 
@@ -17,7 +16,7 @@ const dlgOk = page => page.$eval('#dialog button[value="ok"]', b => b.click()).t
 const main = page => page.evaluate(() => document.querySelector('#main').innerText);
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await H.browserStarten();
   const { page, log, srv, ctx } = await oeffnen(browser, H.lies('testdaten.json'));
   // 1. Migration
   const mig = await page.evaluate(() => MXApp.daten.pruefungen.filter(p => p.status === 'abgeschlossen').map(p => ({ id: p.id, stand: !!p.stand, migriert: p.stand && p.stand.migriert, n: p.stand && p.stand.zentralen.length })));

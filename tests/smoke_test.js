@@ -1,7 +1,6 @@
 // Bedien-Test: lädt die Testdaten (aktuelles Format und Format von 1.0.4), öffnet alle Ansichten, löst alle Exporte aus,
 // prüft deren Inhalt und führt eine zweite Datendatei zusammen.
 const fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
 const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
 const JSZip = require(path.join(H.APP, 'app/lib/jszip.min.js'));
 
@@ -11,7 +10,7 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
   return out;
 }
 (async () => {
-  const srv = await H.server(), browser = await chromium.launch();
+  const srv = await H.server(), browser = await H.browserStarten();
   for (const name of ['testdaten', 'testdaten_alt']) {
     const dir = H.ausgabe('smoke_' + name), log = [], ctx = await H.kontext(browser), page = await ctx.newPage();
     page.on('pageerror', e => log.push('PAGEERROR ' + e.message));

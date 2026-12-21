@@ -1,12 +1,11 @@
 // Datensicherheit: Meldungen, Kopie im Browser, Datendatei nicht erreichbar (z. B. Stick abgezogen), zweiter Sicherungsort weg
 // oder vertauscht.
 const path = require('path');
-const { chromium } = require('playwright');
 const H = require('./hilfe.js'); const OUT = H.ausgabe('ausfall'); const daten = H.lies('testdaten.json');
 const { ok, ende } = H.zaehler(); const warte = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const srv = await H.server(), base = srv.adresse;
-  const browser = await chromium.launch();
+  const browser = await H.browserStarten();
   const ctx = await H.kontext(browser, { viewport: { width: 1300, height: 900 } });
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
   const toasts = () => page.$$eval('#toastStapel .toast:not(.weg)', l => l.map(t => ({ typ: t.className, text: t.querySelector('.toasttext').textContent })));

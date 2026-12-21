@@ -1,5 +1,6 @@
 // Gemeinsame Helfer für alle Tests: kleiner Webserver, Browser öffnen, Ergebnis zählen.
 const fs = require('fs'), path = require('path'), http = require('http');
+const { chromium } = require('playwright');
 const APP = path.resolve(process.env.MXCHECK_APP || path.join(__dirname, '..'));
 const OUT = path.resolve(process.env.MXCHECK_TESTAUSGABE || path.join(__dirname, 'ausgabe'));
 const DATEN = path.join(OUT, 'daten'); // hier legt daten/bauen.js die erfundenen Testdaten ab
@@ -16,6 +17,9 @@ function server(root) {
     }).listen(0, '127.0.0.1', () => { s.adresse = 'http://127.0.0.1:' + s.address().port + '/MX%20Check%20starten.html'; res(s); });
   });
 }
+// MXCHECK_BROWSER=chrome nimmt das installierte Google Chrome. So läuft es auf GitHub: Die abgespeckte „Headless Shell“ 153
+// von Playwright stürzt ab, sobald ein gemerkter Programmordner nach dem Neuladen wieder gelesen wird.
+const browserStarten = () => chromium.launch(process.env.MXCHECK_BROWSER ? { channel: process.env.MXCHECK_BROWSER } : {});
 function zaehler() {
   const z = { n: 0, fehler: 0 };
   z.ok = (b, t) => { z.n++; if (!b) z.fehler++; console.log((b ? 'OK     ' : 'FEHLER ') + t); return !!b; };
@@ -49,4 +53,4 @@ const datei = n => path.join(DATEN, n);
 const lies = n => fs.readFileSync(datei(n), 'utf8');
 function ausgabe(n) { const d = path.join(OUT, n); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; }
 
-module.exports = { APP, OUT, DATEN, server, zaehler, kontext, fensterZu, starten, datei, lies, ausgabe };
+module.exports = { APP, OUT, DATEN, server, browserStarten, zaehler, kontext, fensterZu, starten, datei, lies, ausgabe };
