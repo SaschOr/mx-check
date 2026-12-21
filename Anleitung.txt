@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.4.0, Stand 21.12.2026)
+MX Check – Anleitung (Version 1.6.0, Stand 21.12.2026)
 =======================================================
 
 Start
@@ -26,7 +26,8 @@ Ablauf
 1. Hauptmenü: Kunde auswählen (Suche auch nach Technischem Platz) oder "Neuen Kunden anlegen".
    Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
-2. Kundenblatt:
+2. Kundenblatt (Bereiche lassen sich mit Klick auf die Überschrift einklappen und mit den Pfeilen
+   rechts verschieben, das merkt sich dieser PC; ebenso auf der Seite einer Prüfung):
    - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
      Jede Zentrale ist eindeutig über den Technischen Platz:
      Die Rolle wählst du im Feld "Rolle" (Hauptzentrale, Unterzentrale, Einzelzentrale
@@ -38,7 +39,8 @@ Ablauf
      steht im Report, ob Einzel-, Haupt- oder Unterzentrale, und die Zentralennummer –
      beides wird übernommen. Als Modul steht dort Schiene und Steckplatz, z. B. "S1-M5".
      Grenzwertlinien stehen in der Prüfliste mit Loop = Liniennummer und Adresse "GW".
-   - Inspektion & Wartung: pro Jahr 4 Quartale, je Quartal "+ Inspektion" oder "+ Wartung".
+   - Inspektion & Wartung: pro Jahr 4 Quartale, je Quartal "+ Inspektion" oder "+ Wartung"
+     (kurzes Fenster mit Art, Beginn und Ende; Zeitraum ist freiwillig).
      Mit den Pfeilen kommt man an vergangene Jahre.
      Inspektion = 1 Melder je Meldegruppe (Melder selbst abhaken), Wartung = alle Melder.
    - Aufträge: Wartungsaufträge entstehen in der Prüfung pro Zentrale (Auftragsnummer und
@@ -46,8 +48,8 @@ Ablauf
      Im Kundenblatt stehen die Aufträge nach Prüfung gruppiert (aufklappbar, mit
      Gesamtzeit). Aufträge ohne Prüfung stehen im Block "Ohne Prüfung".
      Beim Anlegen legt "Gehört zu Prüfung" fest, zu welcher Prüfung ein Auftrag zählt.
-3. Prüfung öffnen: oben das Team dieser Wartung/Inspektion auswählen (wer dabei ist),
-   unten die Planung (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
+3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist), weiter unten
+   die Planung zum Ausklappen (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
    Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
    Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
@@ -59,7 +61,7 @@ Ablauf
    "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
-   Der Pfeil am Tag übernimmt die Zeiten vom vorherigen Tag.
+   "wie Vortag" am Tag übernimmt die Zeiten vom vorherigen Tag.
    Ist die Prüfung fertig: "Prüfung abschließen ..." friert den Stand ein (Melderliste, Haken,
    Kopf der Prüflisten). Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn
    eine Zentrale später neu aus einem Report eingelesen wird. Abgeschlossen = nur ansehen und
@@ -94,9 +96,9 @@ Einstellungen und Sicherung
 ---------------------------
 Zahnrad oben rechts, alles an einer Stelle:
   Benutzer          Name und Kürzel, Darstellung (Hell, Dunkel, wie Windows – auch über das
-                    Symbol oben umschaltbar), Export-Erinnerung, Liste nach dem Import.
+                    Symbol oben umschaltbar), Schriftgröße, Export-Erinnerung, Liste nach dem Import.
                     Gilt je Benutzer.
-  Programmordner    Welcher Ordner verbunden ist.
+  Programmordner    Programmordner und Datendatei wählen oder wechseln.
   Sicherungen       Tägliche Sicherung, "Jetzt sichern", zweiter Sicherungsort, Sicherung
                     wiederherstellen. Gilt für alle, die mit diesem Ordner arbeiten.
   Version & Update  Update-Kanal, Update suchen und einspielen, Versionsverlauf.
@@ -154,7 +156,7 @@ Zahnrad oben rechts -> "Update einspielen ...") und die Zip-Datei der neuen Vers
 wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
 Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
 Programm wird vorher als Zip in "daten/sicherungen" gesichert. Danach lädt MX Check neu und
-zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter "Daten" gewählt. (Bis Version 1.0.4 stand
+zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter Einstellungen -> Programmordner gewählt. (Bis Version 1.0.4 stand
 "Update einspielen" unter "Daten" -> Versionsverlauf.)
 Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
 
@@ -169,3 +171,6 @@ Prüfliste
 ---------
 Aus einer Inspektion/Wartung geöffnet, lässt sich nur das Quartal dieser Prüfung abhaken und
 ausfüllen; die anderen Quartale sind nur zum Ansehen.
+Der Prüflisten-Kopf (Zeitraum, Arbeitsauftrag, Geprüft durch) ist eingeklappt; Klick darauf öffnet ihn.
+Ein Klick auf einen Spaltenkopf (z. B. Gruppe oder Adr.) sortiert die Ansicht, ein zweiter dreht die
+Richtung um, ein dritter stellt die normale Reihenfolge wieder her. Excel und PDF ändern sich dadurch nicht.

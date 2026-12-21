@@ -1,0 +1,57 @@
+# MX Check – Designregeln
+
+Gilt ab 1.6.0 für alle Seiten und Fenster.
+
+## Farben: je Farbe genau eine Bedeutung
+
+| Farbe | Bedeutung | Nie für |
+|---|---|---|
+| Rot gefüllt `#e30613` | Marke, eine Hauptaktion je Bereich, aktiver Reiter | Status, Warnung |
+| Rot umrandet | nur Löschen | normale Aktionen |
+| Hellrot mit rotem Balken | Dringend: Fehler, Daten in Gefahr | Hinweise ohne Gefahr |
+| Hellgelb mit orangem Balken | Info | Dinge, die man tun muss |
+| Kräftiges Gelb mit orangem Balken | Bitte prüfen | Fehler |
+| Grün | erledigt, in Ordnung | Knöpfe |
+| Blau | Links, Eingabefokus, Inspektion, „geplant“ | Hinweis-Kästen |
+| Dunkelgrau | Kopfzeile, Tabellenkopf, gewählter Umschalter | Aktionen |
+| Grautöne | Nebensache, gesperrt, nur lesen | |
+
+Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte.
+
+## Knöpfe
+
+1. **Hauptaktion** `btn primaer`: rot gefüllt, höchstens eine Art je Bereich.
+2. **Normal** `btn`: weiß mit grauem Rand. Gleichrangige Knöpfe sehen gleich aus.
+3. **Dezent** `btn dezent`: ohne Rand, leicht unterstrichen (Abbrechen, Leeren, Zurücksetzen, Feedback im Fenster).
+4. **Umschalter** `btn`, der gewählte zusätzlich `aktivbtn`.
+5. **Löschen** `btn loeschen`: rot umrandet, unten und abgesetzt.
+
+`klein` und `gross` ändern nur die Größe.
+
+## Hinweis-Kästen
+
+Alle mit Balken links, fetter Überschrift und Text: `hinweisbox` (Info), `hinweisbox pruefen`, `hinweisbox dringend`, `hinweisbox ok` (erledigt, selten). Keine eigenen Kastenklassen.
+
+Meldungen unten: Rote bleiben stehen, bis man sie bestätigt. Gelbe bleiben etwa 10 Sekunden. Alle, die von selbst verschwinden, warten, solange die Maus darauf liegt.
+
+## Schrift, Ecken, Abstände
+
+- Größen nur 12, 13, 14, 16 und 22 px. Drei Textfarben: `--text`, `--text2`, `--text3`.
+- Ecken: 6 px Knöpfe und Felder, 8 px Karten und Kästen, 12 px Fenster, rund für Status-Marken.
+- Abstände in 4-px-Schritten.
+
+## Lesbarkeit und Tastatur
+
+- Text hat mindestens den Kontrast 4,5 zu 1, hell und dunkel.
+- Status nie nur über die Farbe, immer mit Text und schlichtem Linien-Symbol.
+- Anklickbare Zeilen enthalten zusätzlich einen echten Link.
+- Fenster öffnen mit Fokus auf dem ersten Eingabefeld, sonst auf der Hauptaktion, beim Löschen auf „Abbrechen“. Esc schließt.
+- Nach einem Seitenwechsel steht der Fokus im Inhalt.
+- Ab 933 px Fensterbreite ragt nichts aus der Seite.
+
+`tests/design_test.js` prüft diese Punkte.
+
+## Technik
+
+- Farben mit fester Bedeutung sind CSS-Variablen in `app/style.css`, mit je einem Wert für hell und dunkel.
+- Der Block ab `DUNKEL-START` ist erzeugt (`.github/scripts/darkgen.py`). Änderungen gehören in den Teil darüber.

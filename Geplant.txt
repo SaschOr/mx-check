@@ -1,3 +1,4 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Design: einheitliche Farben, Knöpfe und Hinweise (1.6.0).
-- Danach: Ereignisspeicher als Vorschlag zum Abhaken, Akkus/USV, Mängelliste.
+- Neue Planung mit Warnung bei Zeitüberschneidung (1.7.0).
+- Hilfe, häufige Fragen und Suche im Kopf (1.8.0).
+- Danach: Akkus/USV, Ansaugsysteme (AMX), Ereignisspeicher als Vorschlag zum Abhaken, Mängelliste.

@@ -1,6 +1,48 @@
 MX Check – Changelog
 ====================
 
+Version 1.6.0 – Design – Vorabversion 1, 21.12.2026
+---------------------------------------------------
+Neu:
+- Einheitliches Aussehen: Rot gefüllt ist die eine wichtigste Aktion je
+  Bereich, rot umrandet heißt immer Löschen. Hinweise gibt es nur noch in vier
+  Stufen (Info, Bitte prüfen, Dringend, Erledigt). Schrift nie kleiner als 12.
+- Bessere Lesbarkeit hell und dunkel: Alle Texte haben mehr Kontrast, z. B.
+  "Krank" in der Planung und rote Minusstunden im Dunkelmodus.
+- Status immer mit Symbol und Text, nicht nur über die Farbe.
+- Kundenblatt neu geordnet: Inspektion & Wartung, Aufträge, Zentralen,
+  Kundendaten. Ohne Hinweis steht nur noch "+ Hinweis eintragen".
+- Prüfung neu geordnet: Zeitraum und Team, Prüflisten, Stunden und weitere
+  Aufträge, Planung, Export, Abschließen.
+- Bereiche auf Kundenblatt und Prüfung lassen sich einklappen und mit den
+  Pfeilen verschieben. MX Check merkt sich das je PC. Zurück geht es unter
+  Einstellungen -> Benutzer -> Darstellung ("Bereiche zurücksetzen").
+- "+ Inspektion" und "+ Wartung" öffnen ein kurzes Fenster mit Art, Beginn und
+  Ende. Vorher wurde die Prüfung sofort angelegt.
+- Prüfliste: Stand, Suche, Filter und Export bleiben beim Scrollen oben
+  stehen, ebenso der Tabellenkopf. Der Prüflisten-Kopf ist eingeklappt und
+  zeigt die Werte des Quartals in einer Zeile.
+- Prüfliste und Zentrale: Meldegruppen sind abwechselnd leicht hinterlegt und
+  durch eine kräftige Linie getrennt. Ein Klick auf den Spaltenkopf sortiert
+  die Ansicht. Excel und PDF behalten die normale Reihenfolge.
+- Schriftgröße (Normal, Größer, Sehr groß) unter Einstellungen -> Benutzer.
+Geändert:
+- Der Kunde steht über der Überschrift statt in der Kopfzeile. In schmalen
+  Fenstern zeigt die Kopfzeile den Speicherstand nur als Symbol.
+- Datendatei und Programmordner stehen unter Einstellungen -> Programmordner.
+  "Daten" enthält Export, Import, Feedback und Statistik.
+- Zeilen mit Aufträgen, Zentralen und Prüfungen haben zusätzlich einen Link.
+- Stundenblatt: Der Pfeil am Tag heißt jetzt "wie Vortag", die Eingabehilfe
+  lässt sich einklappen.
+- Tastatur: Nach einem Seitenwechsel geht es im Inhalt weiter, nach einem
+  Haken bleibt man auf dem Kästchen.
+Behoben:
+- In Fenstern ohne Eingabefeld öffnete die Eingabetaste das Feedback-Fenster.
+  Jetzt löst sie die Hauptaktion aus, beim Löschen "Abbrechen".
+- Kopfzeile lief in schmalen Fenstern über den Rand hinaus.
+- Heruntergeladene Dateien bleiben 60 statt 1,5 Sekunden abholbereit. Das
+  hilft auf langsamen PCs und bei großen Dateien.
+
 Version 1.5.1 – 21.12.2026
 --------------------------
 Neu:

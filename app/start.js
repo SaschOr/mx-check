@@ -1,6 +1,6 @@
 // MX Check – lädt alle Programmteile in der richtigen Reihenfolge.
 // Die Startdatei "MX Check starten.html" (oder die Startdatei älterer Ordner) lädt nur diese Datei. So kann ein Update
-// (Daten -> Update einspielen) alle Programmdateien im Ordner "app" ersetzen,
+// (Einstellungen -> Version & Update -> Update einspielen) alle Programmdateien im Ordner "app" ersetzen,
 // ohne dass die Startdatei geändert werden muss.
 (function () {
   var dateien = [

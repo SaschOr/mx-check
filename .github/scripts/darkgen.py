@@ -58,8 +58,8 @@ basis = """html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#2
 html.dunkel body{background:#16181c;color:var(--text)}
 html.dunkel input,html.dunkel select,html.dunkel textarea{background:#1f2329;color:var(--text);border-color:#3a3f47}
 html.dunkel dialog{background:#1e2126;color:var(--text)}
-html.dunkel a{color:#93c5fd}
-html.dunkel header a,html.dunkel nav a,html.dunkel .btn{color:inherit}
+html.dunkel header a,html.dunkel nav a{color:inherit}
+html.dunkel .btn{color:var(--text)}
 html.dunkel .btn.primaer{color:#fff}
 html.dunkel .liste th{background:#0f1115}
 html.dunkel .liste.pruef th{background:#9b0009}
