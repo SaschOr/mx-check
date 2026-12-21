@@ -1,6 +1,40 @@
 MX Check – Changelog
 ====================
 
+Version 1.4.1 – Vorabversion 1, 21.12.2026
+------------------------------------------
+Neu:
+- Einstellungen -> Sicherungen (eigener Reiter): Übersicht "Letzte
+  Sicherung ... · n Dateien · MB", Einstellungen der täglichen Sicherung,
+  "Jetzt sichern" und die Liste aller Sicherungen.
+- Sicherung wiederherstellen: In der Liste steht jede Datensicherung mit
+  Datum und Art. "Wiederherstellen ..." zeigt erst einen Vergleich
+  (Kunden, Zentralen, Prüfungen, Aufträge, Zeiteinträge, Stunden,
+  Mitarbeiter: Sicherung gegen jetzt). Vorher wird der jetzige Stand
+  automatisch gesichert, er lässt sich genauso zurückholen. Ältere
+  Sicherungen werden dabei automatisch auf die aktuelle Version
+  umgestellt. Auch eine Sicherungsdatei von woanders lässt sich öffnen.
+  Ältere Programmversionen werden nicht zurückgespielt.
+- Zweiter Sicherungsort (optional, je PC): einen Ordner auf dem PC wählen
+  (z. B. Dokumente oder OneDrive). Die tägliche Sicherung und "Jetzt
+  sichern" werden zusätzlich dorthin kopiert, falls der Stick verloren
+  geht.
+Geändert:
+- Sicherungen liegen jetzt in Unterordnern von daten/sicherungen:
+  taeglich, vor-update, programm, vor-import, vor-wiederherstellen und
+  manuell. Vorhandene Sicherungen werden beim ersten Start automatisch
+  einsortiert.
+- Ältere Sicherungen werden automatisch aufgeräumt: es bleiben die
+  täglichen (wie eingestellt, Standard 10), die letzten 5 vor Updates,
+  die letzten 5 Programm-Sicherungen, die letzten 10 vor Importen und die
+  letzten 5 vor dem Wiederherstellen. "Jetzt sichern" bleibt immer.
+- Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft. Geht
+  dabei etwas schief, kommt eine Meldung, und eine unvollständige Datei
+  bleibt nicht liegen.
+- Sind die Daten zu groß für die Zusatzkopie im Browser, sagt MX Check das
+  einmal (statt still). Die Datendatei und die Sicherungen sind davon nicht
+  betroffen.
+
 Version 1.4.0 – 21.12.2026
 --------------------------
 Neu:

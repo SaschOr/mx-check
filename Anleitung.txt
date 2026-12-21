@@ -8,7 +8,7 @@ Beim ersten Start auf einem PC einmal "Programmordner wählen" und den Ordner au
 "MX Check starten.html" liegt. MX Check legt darin automatisch an:
   daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten) und die Einstellungen
                       (einstellungen.json)
-  daten\sicherungen\  Sicherungskopien, z. B. vor dem Umstieg auf eine neue Version
+  daten\sicherungen\  Sicherungskopien (täglich, vor Updates, vor Importen ...), je Art ein Unterordner
   feedback\           die Feedback-Dateien
 Gibt es im Ordner noch keine Daten, fragt MX Check, ob vorhandene Daten (z. B. aus einer älteren
 Version) übernommen werden sollen. Das Original bleibt dabei unverändert.
@@ -84,13 +84,26 @@ Einstellungen und Sicherung
 Zahnrad oben rechts, alles an einer Stelle:
   Benutzer          Name und Kürzel, Darstellung (Hell, Dunkel, wie Windows – auch über das
                     Symbol oben umschaltbar), Export-Erinnerung. Gilt je Benutzer.
-  Programmordner    Sicherung. Gilt für alle, die mit diesem Ordner arbeiten.
+  Programmordner    Welcher Ordner verbunden ist.
+  Sicherungen       Tägliche Sicherung, "Jetzt sichern", zweiter Sicherungsort, Sicherung
+                    wiederherstellen. Gilt für alle, die mit diesem Ordner arbeiten.
   Version & Update  Update-Kanal, Update suchen und einspielen, Versionsverlauf.
   Mitarbeiter       Gesamtstamm aller Kollegen.
   Papierkorb        Gelöschtes der letzten 30 Tage wiederherstellen.
 Die Einstellungen stehen im Programmordner (daten/einstellungen.json) und reisen mit dem Stick.
-Beim ersten Öffnen des Tages legt MX Check eine Sicherung der Datendatei in "daten/sicherungen"
-an; die letzten 10 bleiben (Anzahl einstellbar). "Jetzt sichern" legt sofort eine weitere an.
+Beim ersten Öffnen des Tages legt MX Check eine Sicherung der Datendatei in
+"daten/sicherungen/taeglich" an; die letzten 10 bleiben (Anzahl einstellbar). "Jetzt sichern"
+legt sofort eine weitere an. Weitere Sicherungen entstehen automatisch vor Updates, vor
+Importen und vor dem Wiederherstellen; davon bleiben jeweils die letzten 5 (vor Importen 10).
+Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft; schlägt das fehl, kommt
+eine Meldung.
+Zweiter Sicherungsort (optional): unter Einstellungen -> Sicherungen einen Ordner auf dem PC
+wählen. Die tägliche Sicherung und "Jetzt sichern" werden zusätzlich dorthin kopiert. Gilt nur
+auf diesem PC.
+Sicherung wiederherstellen: Einstellungen -> Sicherungen, in der Liste "Wiederherstellen ..."
+wählen. MX Check zeigt einen Vergleich (Sicherung gegen jetzt) und sichert vorher den jetzigen
+Stand. Mit "Sicherung aus Datei öffnen ..." geht das auch mit einer Datei von woanders, z. B.
+aus dem zweiten Sicherungsort. Das Programm selbst bleibt dabei unverändert.
 
 Löschen und Papierkorb
 ----------------------

@@ -655,8 +655,8 @@ VIEWS.daten = function () {
     '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
 };
 
-// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Version & Update | Mitarbeiter | Papierkorb) ----------
-const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['papierkorb', 'Papierkorb']];
+// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Sicherungen (1.4.1) | Version & Update | Mitarbeiter | Papierkorb) ----------
+const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['sicherung', 'Sicherungen'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['papierkorb', 'Papierkorb']];
 VIEWS.einstellungen = function (tab) {
   tab = EINST_TABS.some(function (t) { return t[0] === tab; }) ? tab : 'benutzer';
   const nPk = papierkorbListe().length;
@@ -683,13 +683,9 @@ const EINST_ANSICHT = {
   },
   ordner: function () {
     return '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten in „daten“, Einstellungen in „daten/einstellungen.json“, Sicherungen in „daten/sicherungen“, Feedback in „feedback“.</p>' : '<p class="warn">Kein Programmordner verbunden (unter „<a href="#/daten">Daten</a>“ wählbar). Die Einstellungen hier gelten dann nur in diesem Browser.</p>') +
-      '<p class="hinweis">Diese Einstellungen gelten für alle, die mit diesem Programmordner arbeiten. Der Update-Kanal steht unter <a href="#/einstellungen/update">Version &amp; Update</a>.</p></div>' +
-      '<div class="karte"><h3>Sicherung</h3>' +
-      '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
-      feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
-      (ordnerHandle ? '<p class="hinweis">Sicherungen liegen unter „daten/sicherungen“. Ältere tägliche Sicherungen werden automatisch gelöscht, andere Sicherungen (vor Updates, vor Importen, „Jetzt sichern“) bleiben.</p><div id="sicherungInfo" class="hinweis"></div>' : '<p class="warn">Automatische Sicherungen brauchen den Programmordner. Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</p>') +
-      '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>';
+      '<p class="hinweis">Diese Einstellungen gelten für alle, die mit diesem Programmordner arbeiten: <a href="#/einstellungen/sicherung">Sicherungen</a> und der Update-Kanal unter <a href="#/einstellungen/update">Version &amp; Update</a>.</p></div>';
   },
+  sicherung: sicherungSeite,
   update: function () { return versionsKarte(); },
   mitarbeiter: mitarbeiterSeite,
   papierkorb: papierkorbSeite
@@ -750,14 +746,126 @@ function papierkorbSeite() {
       return '<tr><td><b>' + h(pkTitel(x.k, x.r)) + '</b></td><td><small>' + h(detail(x.k, x.r)) + '</small></td><td>' + h(new Date(x.r.geloeschtAm).toLocaleDateString('de-DE')) + '</td><td>' + h(pkAblauf(x.r).toLocaleDateString('de-DE')) + '</td><td class="r"><button class="btn klein" data-a="wiederherstellen" data-k="' + x.k + '" data-id="' + x.r.id + '">Wiederherstellen</button></td></tr>';
     }).join('') + '</tbody></table>' : '<p class="leer">Der Papierkorb ist leer.</p>') + '</div>';
 }
+// ---------- Einstellungen → Sicherungen (1.4.1) ----------
+function mbText(b) { return b >= 1048576 ? zahl(b / 1048576).replace(/0$/, '') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function datumZeit(t) { const d = new Date(t); return d.toLocaleDateString('de-DE') + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function sicherungSeite() {
+  const lsBox = SICH_STATUS.lsZuGross ? '<div class="hinweisbox"><b>Info:</b> Die Daten sind zu groß für die Zusatzkopie im Browser. ' + (modus === 'datei' ? 'Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.' : 'Ohne Datendatei ist das der einzige Speicherort – bitte unter <a href="#/daten">Daten</a> eine Datendatei verbinden oder exportieren.') + '</div>' : '';
+  const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
+  return lsBox + fehlerBox + '<div class="karte"><h3>Sicherung</h3>' +
+    '<div id="sicherungInfo" class="sichinfo">' + (ordnerHandle ? 'Sicherungen werden gelesen …' : '') + '</div>' +
+    '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
+    feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
+    (ordnerHandle ? '<p class="hinweis">Sicherungen liegen unter „daten/sicherungen“, getrennt nach Art: täglich (wie eingestellt), vor Update (5), Programm vor Update (5), vor Import (10), vor Wiederherstellen (5), „Jetzt sichern“ (alle). Ältere werden automatisch gelöscht. Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft.</p>' : '<p class="warn">Automatische Sicherungen brauchen den Programmordner. Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</p>') +
+    '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>' +
+    sich2Karte() +
+    '<div class="karte"><h3>Sicherung wiederherstellen</h3><p class="hinweis">Holt einen früheren Stand der Daten zurück. Vorher zeigt MX Check einen Vergleich und sichert den jetzigen Stand. Ältere Sicherungen werden dabei automatisch auf die aktuelle Version umgestellt. Das Programm selbst bleibt unverändert (ältere Programmversionen werden nicht zurückgespielt).</p>' +
+    '<div id="sicherungListe">' + (ordnerHandle ? '' : '<p class="leer">Ohne Programmordner gibt es keine Liste – eine Sicherungsdatei lässt sich aber direkt öffnen.</p>') + '</div>' +
+    '<div class="leiste"><button class="btn" data-a="sichAusDatei">Sicherung aus Datei öffnen …</button></div></div>';
+}
+function sich2Karte() {
+  if (!window.showDirectoryPicker) return '';
+  const i = sich2Info(); const hd = sich2Handle;
+  return '<div class="karte"><h3>Zweiter Sicherungsort <small>(optional, nur auf diesem PC)</small></h3>' +
+    '<p class="hinweis">Die tägliche Sicherung und „Jetzt sichern“ werden zusätzlich in einen Ordner auf diesem PC kopiert (z. B. Dokumente oder OneDrive). So bleibt eine Kopie, auch wenn der Stick verloren geht oder kaputt ist. Dort bleiben ebenfalls die letzten ' + sichAnzahl('taeglich') + ' täglichen.</p>' +
+    (hd ? '<p>Ordner: <b>' + h(hd.name) + '</b>' + (i.zuletzt ? ' · letzte Kopie ' + h(datumZeit(i.zuletzt)) : ' · noch keine Kopie') + '</p>' +
+      (i.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(i.fehler) + '</div>' : '') +
+      '<div class="leiste"><button class="btn" data-a="sich2Erlauben">Zugriff erlauben und jetzt kopieren</button><button class="btn" data-a="sich2Waehlen">Anderen Ordner wählen …</button><button class="btn dezent" data-a="sich2Weg">Nicht mehr verwenden</button></div>'
+      : '<div class="leiste"><button class="btn" data-a="sich2Waehlen">Ordner wählen …</button></div>') + '</div>';
+}
 async function sicherungInfoZeigen() {
-  const el = $('#sicherungInfo'); if (!el || !ordnerHandle) return;
-  try { const l = await sicherungenListe(); const t = l.filter(function (n) { return /_taeglich_/.test(n); }); el.textContent = l.length ? l.length + ' Sicherungen im Ordner, davon ' + t.length + ' tägliche. Neueste: ' + l[0] : 'Noch keine Sicherung im Ordner.'; } catch (e) { el.textContent = ''; }
+  const el = $('#sicherungInfo'), li = $('#sicherungListe');
+  if (!el && !li) return;
+  if (!sich2Geladen) { await sich2Laden(); if (/^#\/einstellungen\/sicherung/.test(location.hash) && sich2Handle) return neuZeichnen(); }
+  if (!ordnerHandle) return;
+  let l = []; try { l = await sicherungenAlle(); } catch (e) { if (el) el.textContent = 'Sicherungen konnten nicht gelesen werden: ' + e.message; return; }
+  if (el) {
+    const summe = l.reduce(function (s, x) { return s + x.groesse; }, 0); const daten = l.filter(function (x) { return x.art !== 'programm' && x.art !== 'sonstige'; });
+    const je = Object.keys(SICH_ARTEN).map(function (a) { const n = l.filter(function (x) { return x.art === a; }).length; return n ? SICH_ARTEN[a].t + ' ' + n : ''; }).filter(Boolean);
+    const sonst = l.filter(function (x) { return x.art === 'sonstige'; }).length; if (sonst) je.push('Sonstige ' + sonst);
+    el.innerHTML = l.length ? '<b>Letzte Sicherung: ' + h(datumZeit((daten[0] || l[0]).zeit)) + ' (' + h(sichArtText((daten[0] || l[0]).art)) + ')</b> · ' + l.length + ' Dateien · ' + h(mbText(summe)) + '<br><small>' + h(je.join(' · ')) + '</small>' : 'Noch keine Sicherung im Ordner.';
+  }
+  if (li) {
+    const daten = l.filter(function (x) { return x.art !== 'programm'; });
+    li.innerHTML = daten.length ? '<div class="tabwrap sichwrap"><table class="liste"><thead><tr><th>Datum</th><th>Art</th><th class="r">Größe</th><th></th></tr></thead><tbody>' + daten.map(function (x) {
+      return '<tr><td>' + h(datumZeit(x.zeit)) + '</td><td>' + h(sichArtText(x.art, x.name)) + '</td><td class="r">' + h(mbText(x.groesse)) + '</td><td class="r"><button class="btn klein" data-a="sichWiederherstellen" data-pfad="' + h(x.pfad) + '">Wiederherstellen …</button></td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="leer">Noch keine Datensicherung vorhanden.</p>';
+  }
+}
+function sichArtText(art, name) {
+  if (art === 'vor-update') { const m = String(name || '').match(/_vor-v([^_]+)_/); return 'Vor Update' + (m ? ' auf ' + m[1] : ''); }
+  return SICH_ARTEN[art] ? SICH_ARTEN[art].t : 'Sonstige';
 }
 AKT.jetztSichern = async function () {
   await jetztSpeichern(); const txt = JSON.stringify(D);
-  if (ordnerHandle) { const n = await sicherungAnlegen(txt, 'manuell'); if (n) { toast('Gesichert: daten/sicherungen/' + n, 'ok'); return sicherungInfoZeigen(); } toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler'); }
+  if (ordnerHandle) {
+    const n = await sicherungAnlegen(txt, 'manuell');
+    if (n) { const z = sich2Handle && await sich2Kopieren(n.split('/').pop(), txt); toast('Gesichert: daten/sicherungen/' + n + (z ? ' (auch im zweiten Ort)' : ''), 'ok'); return neuZeichnen(); }
+    toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler');
+  }
   const n2 = DATEINAME.replace(/\.json$/i, '') + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
+};
+AKT.sich2Waehlen = async function () {
+  let dir; try { dir = await window.showDirectoryPicker({ id: 'mxcheck-sicherung2', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
+  if (ordnerHandle && (await ordnerHandle.isSameEntry(dir).catch(function () { return false; }))) return toast('Das ist der Programmordner selbst. Bitte einen Ordner außerhalb wählen (z. B. auf dem PC).', 'fehler');
+  sich2Handle = dir; sich2Geladen = true; await kvSet(SICH2_KEY, dir); sich2InfoSetzen({ zuletzt: null, datei: null, fehler: null });
+  const ok = await sich2Nachziehen(); toast(ok ? 'Zweiter Sicherungsort: „' + dir.name + '“. Die neueste tägliche Sicherung wurde dorthin kopiert.' : 'Zweiter Sicherungsort: „' + dir.name + '“ (Kopie folgt mit der nächsten täglichen Sicherung).', 'ok'); neuZeichnen();
+};
+AKT.sich2Erlauben = async function () {
+  if (!(await sich2Zugriff(true))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
+  sich2InfoSetzen({ fehler: null }); const ok = await sich2Nachziehen(); toast(ok ? 'Zweiter Sicherungsort ist aktuell.' : 'Noch keine tägliche Sicherung zum Kopieren vorhanden.', ok ? 'ok' : ''); neuZeichnen();
+};
+AKT.sich2Weg = async function () {
+  if (!confirm('Zweiten Sicherungsort nicht mehr verwenden? Die Dateien dort bleiben erhalten.')) return;
+  sich2Handle = null; await kvSet(SICH2_KEY, null); try { localStorage.removeItem(SICH2_LS); } catch (e) { /* egal */ } toast('Zweiter Sicherungsort entfernt.', 'ok'); neuZeichnen();
+};
+// Kennzahlen für den Vergleich Sicherung ↔ jetzt
+function datenKennzahlen(d) {
+  const a = function (k) { return (d[k] || []).filter(function (x) { return !x.geloescht; }); };
+  const au = a('auftraege'); const pr = a('pruefungen');
+  return [
+    ['Kunden', a('kunden').length], ['Zentralen', a('anlagen').length],
+    ['Prüfungen', pr.length + ' (' + pr.filter(function (p) { return p.status === 'abgeschlossen'; }).length + ' abgeschlossen)'],
+    ['Aufträge', au.length], ['Zeiteinträge', au.reduce(function (s, x) { return s + (x.zeiten || []).length; }, 0)],
+    ['Stunden gesamt', zahl(au.reduce(function (s, x) { return s + ist(x); }, 0))], ['Mitarbeiter', a('mitarbeiter').length],
+    ['Zuletzt gespeichert', d.meta && d.meta.gespeichert ? datumZeit(d.meta.gespeichert) : '–'], ['Programmversion', (d.meta && d.meta.appVersion) || 'älter / unbekannt']
+  ];
+}
+async function sichWiederherstellenDialog(txt, titel) {
+  let roh; try { roh = JSON.parse(txt); } catch (e) { return toast('Die Sicherung „' + titel + '“ ist beschädigt und kann nicht gelesen werden.', 'fehler'); }
+  if (!roh || typeof roh !== 'object' || (!roh.kunden && !roh.meta)) return toast('„' + titel + '“ ist keine MX-Check-Datensicherung.', 'fehler');
+  const altV = (roh.meta || {}).appVersion; const neu = normalisieren(roh); // ältere Sicherungen auf die aktuelle Version umstellen
+  const s = datenKennzahlen(neu), j = datenKennzahlen(D);
+  dialog('<h3>Sicherung wiederherstellen?</h3><p><b>' + h(titel) + '</b></p>' +
+    '<table class="liste sichvergleich"><thead><tr><th></th><th class="r">Sicherung</th><th class="r">Jetzt</th></tr></thead><tbody>' + s.map(function (x, i) {
+      const anders = String(x[1]) !== String(j[i][1]); return '<tr' + (anders ? ' class="anders"' : '') + '><td>' + h(x[0]) + '</td><td class="r">' + h(x[1]) + '</td><td class="r">' + h(j[i][1]) + '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' Andere offene MX-Check-Fenster vorher schließen.</div>' +
+    '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="ok">Wiederherstellen</button></div>', async function () {
+    await jetztSpeichern();
+    const vorher = JSON.stringify(D);
+    let gesichert = null;
+    if (ordnerHandle) { gesichert = await sicherungAnlegen(vorher, 'vor-wiederherstellen'); if (!gesichert) return toast('Abgebrochen: Der jetzige Stand konnte nicht gesichert werden. Nichts wurde verändert.', 'fehler'); }
+    else { gesichert = DATEINAME.replace(/\.json$/i, '') + '_vor-wiederherstellen_' + sichZeitstempel() + '.json'; download(new Blob([vorher], { type: 'application/json' }), gesichert); }
+    const letzterExport = D.meta.letzterExport;
+    D = neu; D.meta.appVersion = VERSION;
+    if (letzterExport && (!D.meta.letzterExport || letzterExport > D.meta.letzterExport)) D.meta.letzterExport = letzterExport;
+    await jetztSpeichern(); neuZeichnen(); exportBandZeigen();
+    toast('Sicherung wiederhergestellt. Der vorherige Stand liegt in ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'den Downloads (' + gesichert + ')') + '.', 'ok');
+  });
+}
+AKT.sichWiederherstellen = async function (el) {
+  const teile = String(el.dataset.pfad || '').split('/'); let dir = await sicherungsOrdner();
+  if (teile.length > 1) dir = await dir.getDirectoryHandle(teile[0]);
+  let txt; try { txt = await (await (await dir.getFileHandle(teile[teile.length - 1])).getFile()).text(); } catch (e) { return toast('Sicherung nicht gefunden: ' + e.message, 'fehler'); }
+  const art = teile.length > 1 ? teile[0] : 'sonstige';
+  return sichWiederherstellenDialog(txt, sichArtText(art, teile[teile.length - 1]) + ' vom ' + datumZeit(sichZeit(teile[teile.length - 1]) || Date.now()));
+};
+AKT.sichAusDatei = async function () {
+  let f;
+  if (window.showOpenFilePicker) { try { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP, id: 'mxcheck-sicherung2' }); f = await hd.getFile(); } catch (e) { if (e.name === 'AbortError') return; throw e; } }
+  else { f = await new Promise(function (res) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = function () { res(i.files[0]); }; i.click(); }); if (!f) return; }
+  return sichWiederherstellenDialog(await f.text(), 'Datei „' + f.name + '“ (' + datumZeit(sichZeit(f.name) || f.lastModified) + ')');
 };
 document.addEventListener('change', function (e) {
   const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('dialog')) return;

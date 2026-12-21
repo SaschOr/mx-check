@@ -126,7 +126,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.4.0';
+const VERSION = '1.4.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -246,6 +246,9 @@ async function jetztSpeichern() {
   // Kopie im Browser: mit Datendatei nur Zweitkopie. Ohne Datendatei ist sie der einzige Speicherort – scheitert sie
   // (Browser-Speicher voll, etwa 5–10 MB), muss das sichtbar sein (1.3.2).
   let lsOk = true; try { localStorage.setItem(LS_KEY, json); } catch (e) { lsOk = false; console.warn('Kopie im Browser nicht gespeichert', e); }
+  // 1.4.1: Mit Datendatei ist die Browser-Kopie nur Zusatz – scheitert sie, einmal deutlich sagen statt still (Einstellungen → Sicherungen zeigt es weiter)
+  SICH_STATUS.lsZuGross = !lsOk;
+  if (!lsOk && modus === 'datei' && !SICH_STATUS.lsGemeldet) { SICH_STATUS.lsGemeldet = true; toast('Hinweis: Die Daten sind zu groß für die Zusatzkopie im Browser (' + Math.round(json.length / 1024) + ' KB). Die Datendatei und die Sicherungen sind davon nicht betroffen – deine Daten sind gespeichert. Mehr unter Einstellungen → Sicherungen.'); }
   if (modus === 'datei' && fileHandle) {
     try { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); dirty = false; }
     catch (e) { console.error(e); toast('Speichern in die Datendatei fehlgeschlagen: ' + e.message, 'fehler'); }
@@ -431,14 +434,12 @@ let ordnerHandle = null;
 function zeitstempel() { const d = new Date(); return iso(d) + '_' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2); }
 async function unterordner(name) { return ordnerHandle.getDirectoryHandle(name, { create: true }); }
 async function dateiSchreiben(dirHd, name, text) { const fh = await dirHd.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); return fh; }
-async function sicherungAnlegen(txt, grund) {
-  if (!ordnerHandle || !txt || !txt.trim()) return null;
-  try { const dd = await unterordner('daten'); const sd = await dd.getDirectoryHandle('sicherungen', { create: true }); const n = DATEINAME.replace(/\.json$/i, '') + '_' + grund + '_' + zeitstempel() + '.json'; await dateiSchreiben(sd, n, txt); return n; } catch (e) { console.error(e); return null; }
-}
 async function dateiLaden(handle) {
   const txt = await (await handle.getFile()).text();
   let roh = null; try { roh = txt.trim() ? JSON.parse(txt) : null; } catch (e) { throw new Error('Die Datei „' + handle.name + '“ ist keine gültige MX-Check-Datendatei.'); }
   // Datendatei aus einer anderen Programmversion: vor der Umstellung eine Sicherungskopie anlegen
+  // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
+  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } }
   let sich = null;
   if (roh && (roh.meta || {}).appVersion !== VERSION) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
   const vorherV = roh ? (roh.meta || {}).appVersion : null;
@@ -446,6 +447,7 @@ async function dateiLaden(handle) {
   await kvSet(HANDLE_KEY, handle);
   await jetztSpeichern();
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
+  if (sort && (sort.verschoben || sort.entfernt)) setTimeout(function () { toast('Sicherungen neu geordnet: ' + sort.verschoben + ' Dateien in Unterordner einsortiert, ' + sort.entfernt + ' ältere entfernt (Einstellungen → Sicherungen).', 'ok'); }, 3200);
   nachDemStart(vorherV); exportBandZeigen(); taeglicheSicherung(false);
 }
 async function istProgrammordner(dir) {
@@ -460,6 +462,7 @@ async function ordnerOeffnen(dir, quelle) {
   if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
   if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
   ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir);
+  await sich2Zugriff(true); // 1.4.1: zweiter Sicherungsort – Zugriff gleich beim Start erlauben lassen (sonst später unter Einstellungen)
   const dd = await unterordner('daten'); await unterordner('feedback');
   await esAusOrdner(); // 1.4.0: Einstellungen aus dem Programmordner (Benutzer, Update-Kanal, Sicherung)
   const fh = await datendateiImOrdner(dd);
@@ -582,31 +585,169 @@ function exportBandZeigen() {
   band.querySelector('#exportBandJetzt').onclick = function () { Promise.resolve(AKT.datenExport()).catch(function (e) { toast('Fehler: ' + e.message, 'fehler'); }); };
   const zu = band.querySelector('#exportBandZu'); if (zu) zu.onclick = function () { try { localStorage.setItem(EXP_WEG_KEY, heute()); } catch (e) { /* egal */ } band.remove(); };
 }
-// ---------- Tägliche Sicherung (1.1.0) ----------
-// Beim ersten Öffnen des Tages eine Kopie der Datendatei nach daten/sicherungen; die letzten N (Einstellung, Std. 10) bleiben.
+// ---------- Sicherungen (1.1.0; ab 1.4.1 in Unterordnern, aufgeräumt, geprüft) ----------
+// daten/sicherungen/<art>/<datei>. Der Dateiname bleibt wie bisher (<datendatei>_<grund>_<zeit>.json bzw.
+// programm_v<version>_<zeit>.zip), Sortierung nach der Zeit im Namen. Ältere Dateien direkt in daten/sicherungen
+// werden beim Start einsortiert. anzahl = wie viele bleiben (0 = alle).
+const SICH_ARTEN = {
+  taeglich: { t: 'Täglich', anzahl: function () { return Math.max(1, +einst('sicherungAnzahl') || 10); } },
+  'vor-update': { t: 'Vor Update', anzahl: 5 },
+  programm: { t: 'Programm vor Update', anzahl: 5, programm: true },
+  'vor-import': { t: 'Vor Import', anzahl: 10 },
+  'vor-wiederherstellen': { t: 'Vor Wiederherstellen', anzahl: 5 },
+  manuell: { t: 'Jetzt sichern', anzahl: 0 }
+};
+function sichAnzahl(art) { const a = SICH_ARTEN[art]; return typeof a.anzahl === 'function' ? a.anzahl() : a.anzahl; }
+function sichArtVonName(n) {
+  if (/^programm_v.*\.zip$/i.test(n)) return 'programm';
+  const m = String(n).match(/_(taeglich|vor-v[^_]*|vor-import|vor-wiederherstellen|manuell)_\d{4}-\d{2}-\d{2}_\d{4,6}\.json$/i);
+  if (!m) return null;
+  return /^vor-v/i.test(m[1]) ? 'vor-update' : m[1].toLowerCase();
+}
+function sichZeit(n) { const m = String(n).match(/_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})?\.\w+$/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime() : 0; }
+// mit Sekunden, damit zwei Sicherungen in derselben Minute sich nicht überschreiben
+function sichZeitstempel() { return zeitstempel() + ('0' + new Date().getSeconds()).slice(-2); }
 let sicherungGeprueft = 0;
+const SICH_STATUS = { fehler: null, lsZuGross: false, lsGemeldet: false };
+// Nur für den automatischen Test: simulierte Störung beim Schreiben ('fehler', 'abschneiden', 'einmal-abschneiden')
+const SICH_TEST = { stoerung: null };
 async function sicherungsOrdner() { const dd = await unterordner('daten'); return dd.getDirectoryHandle('sicherungen', { create: true }); }
-async function sicherungenListe() {
+async function sichOrdner(art) { return (await sicherungsOrdner()).getDirectoryHandle(art, { create: true }); }
+// Schreiben und zurücklesen: Größe, Inhalt (Text) bzw. Zip lesbar. Bei Fehler ein zweiter Versuch, danach wird die
+// fehlerhafte Datei entfernt und der Fehler gemeldet – eine kaputte Sicherung soll nie wie eine gute aussehen.
+async function sichSchreiben(dir, name, inhalt) {
+  const text = typeof inhalt === 'string' ? inhalt : null;
+  const soll = text != null ? new Blob([text]).size : inhalt.size;
+  let fehler = null;
+  for (let versuch = 1; versuch <= 2; versuch++) {
+    try {
+      let schreiben = inhalt; const st = SICH_TEST.stoerung;
+      if (st === 'fehler') throw new Error('simulierter Schreibfehler');
+      if (st === 'abschneiden' || (st === 'einmal-abschneiden' && versuch === 1)) schreiben = text != null ? text.slice(0, Math.floor(text.length / 2)) : inhalt.slice(0, Math.floor(inhalt.size / 2));
+      await dateiSchreiben(dir, name, schreiben);
+      const f = await (await dir.getFileHandle(name)).getFile();
+      if (f.size !== soll) throw new Error('Datei unvollständig (' + f.size + ' von ' + soll + ' Bytes)');
+      if (text != null) { const t = await f.text(); if (t !== text) throw new Error('Inhalt weicht ab'); JSON.parse(t); }
+      else if (/\.zip$/i.test(name) && typeof JSZip !== 'undefined') await JSZip.loadAsync(f);
+      return f.size;
+    } catch (e) { fehler = e; try { await dir.removeEntry(name); } catch (x) { /* war nicht da */ } }
+  }
+  throw new Error('Sicherung „' + name + '“ ließ sich nicht fehlerfrei schreiben: ' + (fehler && fehler.message));
+}
+function sichFehler(e) {
+  SICH_STATUS.fehler = { zeit: Date.now(), text: e && e.message ? e.message : String(e) };
+  console.error(e); toast('Sicherung fehlgeschlagen: ' + SICH_STATUS.fehler.text, 'fehler');
+}
+// Legt eine Sicherung der Daten an; Rückgabe = Pfad unterhalb von daten/sicherungen (z. B. „taeglich/…json“) oder null
+async function sicherungAnlegen(txt, grund) {
+  if (!ordnerHandle || !txt || !txt.trim()) return null;
+  const art = sichArtVonName('x_' + grund + '_2000-01-01_0000.json') || 'manuell';
+  const n = DATEINAME.replace(/\.json$/i, '') + '_' + grund + '_' + sichZeitstempel() + '.json';
+  try {
+    const dir = await sichOrdner(art); await sichSchreiben(dir, n, txt); SICH_STATUS.fehler = null;
+    await sichAufraeumen(art);
+    return art + '/' + n;
+  } catch (e) { sichFehler(e); return null; }
+}
+// Aufräumen: je Art nur die neuesten N behalten (0 = alle)
+async function sichAufraeumen(art, dir) {
+  const anzahl = sichAnzahl(art); if (!anzahl) return 0;
+  dir = dir || await sichOrdner(art);
+  const l = [];
+  for await (const e of dir.values()) { if (e.kind === 'file' && sichArtVonName(e.name) === art) l.push({ n: e.name, t: sichZeit(e.name) }); }
+  l.sort(function (a, b) { return b.t - a.t || b.n.localeCompare(a.n); });
+  let weg = 0;
+  for (const x of l.slice(anzahl)) { try { await dir.removeEntry(x.n); weg++; } catch (e) { console.warn(e); } }
+  return weg;
+}
+// Dateien, die ältere Versionen direkt in daten/sicherungen abgelegt haben, in die Unterordner verschieben und aufräumen
+async function sicherungenEinsortieren() {
+  if (!ordnerHandle) return { verschoben: 0, entfernt: 0 };
+  const sd = await sicherungsOrdner(); const arten = {}; let verschoben = 0, entfernt = 0;
+  const dateien = []; for await (const e of sd.values()) { if (e.kind === 'file') dateien.push(e); }
+  for (const e of dateien) {
+    const art = sichArtVonName(e.name); if (!art) continue;
+    try {
+      const ziel = await sd.getDirectoryHandle(art, { create: true });
+      let ok = false;
+      if (typeof e.move === 'function') { try { await e.move(ziel); ok = true; } catch (x) { ok = false; } }
+      if (!ok) { const f = await e.getFile(); await sichSchreiben(ziel, e.name, /\.json$/i.test(e.name) ? await f.text() : f); await sd.removeEntry(e.name); }
+      verschoben++; arten[art] = true;
+    } catch (x) { console.warn('Sicherung nicht einsortiert: ' + e.name, x); }
+  }
+  for (const art of Object.keys(SICH_ARTEN)) { try { entfernt += await sichAufraeumen(art); } catch (x) { console.warn(x); } }
+  return { verschoben: verschoben, entfernt: entfernt };
+}
+// Alle Sicherungen (neueste zuerst): { art, name, pfad, zeit, groesse, handle }. Unbekannte .json direkt im Ordner = „Sonstige“.
+async function sicherungenAlle() {
   if (!ordnerHandle) return [];
   const sd = await sicherungsOrdner(); const l = [];
-  for await (const e of sd.values()) { if (e.kind === 'file' && /\.json$/i.test(e.name)) { let t = 0; try { t = (await e.getFile()).lastModified; } catch (x) { /* egal */ } l.push({ n: e.name, t: t }); } }
-  return l.sort(function (a, b) { return b.t - a.t || b.n.localeCompare(a.n); }).map(function (x) { return x.n; }); // neueste zuerst
+  const rein = async function (e, art, pfad) { let f = null; try { f = await e.getFile(); } catch (x) { return; } l.push({ art: art, name: e.name, pfad: pfad + e.name, zeit: sichZeit(e.name) || f.lastModified, groesse: f.size, handle: e }); };
+  for await (const e of sd.values()) {
+    if (e.kind === 'file') { if (/\.json$/i.test(e.name)) await rein(e, sichArtVonName(e.name) || 'sonstige', ''); }
+    else if (SICH_ARTEN[e.name]) { for await (const f of e.values()) { if (f.kind === 'file' && /\.(json|zip)$/i.test(f.name)) await rein(f, e.name, e.name + '/'); } }
+  }
+  // Unbekannte („Sonstige“) ans Ende, sonst neueste zuerst
+  return l.sort(function (a, b) { return (a.art === 'sonstige') - (b.art === 'sonstige') || b.zeit - a.zeit || b.name.localeCompare(a.name); });
 }
+async function sicherungenListe() { return (await sicherungenAlle()).map(function (x) { return x.pfad; }); }
 async function taeglicheSicherung(erzwingen) {
   if (!D || !ordnerHandle || modus !== 'datei') return null;
   if (!erzwingen && (!einst('sicherungAn') || Date.now() - sicherungGeprueft < 3600000)) return null;
   sicherungGeprueft = Date.now();
   try {
-    const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_';
-    const liste = (await sicherungenListe()).filter(function (n) { return n.indexOf(praefix) === 0; });
+    const dir = await sichOrdner('taeglich'); const marke = '_taeglich_' + heute() + '_';
+    let heuteDa = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(marke) >= 0 && e.name.indexOf(DATEINAME.replace(/\.json$/i, '')) === 0) heuteDa = e.name; }
     let neu = null;
-    if (!liste.some(function (n) { return n.indexOf(praefix + heute()) === 0; })) { neu = await sicherungAnlegen(JSON.stringify(D), 'taeglich'); if (neu) liste.unshift(neu); }
-    const anzahl = Math.max(1, +einst('sicherungAnzahl') || 10);
-    if (liste.length > anzahl) { const sd = await sicherungsOrdner(); for (const n of liste.slice(anzahl)) { try { await sd.removeEntry(n); } catch (e) { console.warn(e); } } }
+    if (!heuteDa && einst('sicherungAn')) neu = await sicherungAnlegen(JSON.stringify(D), 'taeglich');
+    else await sichAufraeumen('taeglich', dir);
+    await sich2Nachziehen();
     return neu;
   } catch (e) { console.warn('Tägliche Sicherung nicht möglich', e); return null; }
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { taeglicheSicherung(false); exportBandZeigen(); } });
+
+// ---------- Zweiter Sicherungsort (1.4.1) ----------
+// Optional je PC (z. B. ein Ordner auf dem PC oder in OneDrive): die tägliche Sicherung und „Jetzt sichern“ werden
+// zusätzlich dorthin kopiert, damit eine Kopie auch dann bleibt, wenn der Stick verloren geht. Der Ordner steht nur im
+// Browser dieses PCs (der Zugriff auf einen Ordner lässt sich nicht mit dem Stick weitergeben).
+const SICH2_KEY = 'sicherung2' + PROFIL;
+const SICH2_LS = 'mxcheck-sicherung2' + PROFIL;
+let sich2Handle = null, sich2Geladen = false;
+async function sich2Laden() { if (!sich2Geladen) { sich2Geladen = true; sich2Handle = fsOk ? await kvGet(SICH2_KEY).catch(function () { return null; }) : null; } return sich2Handle; }
+function sich2Info() { try { return JSON.parse(localStorage.getItem(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
+function sich2InfoSetzen(o) { try { localStorage.setItem(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); } catch (e) { /* egal */ } }
+async function sich2Zugriff(fragen) {
+  await sich2Laden(); if (!sich2Handle) return false;
+  try {
+    let p = await sich2Handle.queryPermission({ mode: 'readwrite' });
+    if (p !== 'granted' && fragen) p = await sich2Handle.requestPermission({ mode: 'readwrite' });
+    return p === 'granted';
+  } catch (e) { return false; }
+}
+// Datei in den zweiten Ort kopieren (geprüft), danach dort die täglichen dieser Datendatei aufräumen
+async function sich2Kopieren(name, inhalt) {
+  if (!(await sich2Zugriff(false))) { if (sich2Handle) sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
+  try {
+    await sichSchreiben(sich2Handle, name, inhalt);
+    const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_'; const l = [];
+    for await (const e of sich2Handle.values()) { if (e.kind === 'file' && e.name.indexOf(praefix) === 0 && sichArtVonName(e.name) === 'taeglich') l.push(e.name); }
+    l.sort(function (a, b) { return sichZeit(b) - sichZeit(a); });
+    for (const n of l.slice(sichAnzahl('taeglich'))) { try { await sich2Handle.removeEntry(n); } catch (e) { console.warn(e); } }
+    sich2InfoSetzen({ zuletzt: Date.now(), datei: name, fehler: null, fehlerZeit: null });
+    return true;
+  } catch (e) { sich2InfoSetzen({ fehler: e.message, fehlerZeit: Date.now() }); toast('Zweiter Sicherungsort: ' + e.message, 'fehler'); return false; }
+}
+// Neueste tägliche Sicherung auch im zweiten Ort? (z. B. nachdem der Zugriff wieder erlaubt wurde)
+async function sich2Nachziehen() {
+  if (!ordnerHandle || !(await sich2Laden())) return false;
+  if (!(await sich2Zugriff(false))) { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
+  const dir = await sichOrdner('taeglich'); const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_';
+  let neueste = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(praefix) === 0 && (!neueste || sichZeit(e.name) > sichZeit(neueste.name))) neueste = e; }
+  if (!neueste) return false;
+  try { await sich2Handle.getFileHandle(neueste.name); return true; } catch (e) { /* fehlt noch */ }
+  return sich2Kopieren(neueste.name, await (await neueste.getFile()).text());
+}
 // Zeiten eines Auftrags einzeln abgleichen (1.0.3): tragen zwei Kollegen auf verschiedenen PCs Zeiten in denselben Auftrag ein,
 // bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
 function auftragZusammen(lok, fr) {

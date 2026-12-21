@@ -49,7 +49,7 @@ function versionsKarte() {
     Object.keys(UPDATE_KANAELE).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="updateKanal" value="' + k + '" data-einst="updateKanal"' + (k === kanal ? ' checked' : '') + '> <b>' + UPDATE_KANAELE[k].t + '</b> – ' + UPDATE_KANAELE[k].x + '</label>'; }).join('') +
     (kanal === 'vorab' ? '<div class="hinweisbox"><b>Hinweis zu Vorabversionen:</b> Sie sind noch nicht freigegeben und können Fehler enthalten. Vor dem Einspielen am besten die Daten exportieren. Zurück auf „Stabil“ wirkt erst ab der nächsten freigegebenen Version, die neuer ist als die eingespielte – ein Zurückspielen auf eine ältere Version gibt es nicht.</div>' : '') +
     updateKarteHtml() +
-    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen“ gesichert.</p>' +
+    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen/programm“ gesichert (die letzten 5 bleiben).</p>' +
     (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst unter „<a href="#/daten">Daten</a>“ → Programmordner den Programmordner wählen.</p>') + '</div>' +
     '<div class="karte"><h3>Versionsverlauf</h3><h4>Geplant</h4>' + geplantHtml() + '<p class="hinweis">Nur die nächsten Schritte, ohne Gewähr.</p>' +
     '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details></div>';
@@ -157,9 +157,11 @@ async function updateEinspielen(file) {
   async function sichern(dir, pfad) { for await (const e of dir.values()) { if (e.kind === 'file') alt.file(pfad + e.name, await e.getFile()); else await sichern(e, pfad + e.name + '/'); } }
   await sichern(await ordnerHandle.getDirectoryHandle('app'), 'app/');
   for (const n of ['Anleitung.txt', 'Changelog.txt', STARTDATEI]) { try { alt.file(n, await (await ordnerHandle.getFileHandle(n)).getFile()); } catch (e) { /* fehlt */ } }
-  const sd = await (await unterordner('daten')).getDirectoryHandle('sicherungen', { create: true });
-  const sichName = 'programm_v' + VERSION + '_' + zeitstempel() + '.zip';
-  await dateiSchreiben(sd, sichName, await alt.generateAsync({ type: 'blob' }));
+  // 1.4.1: in daten/sicherungen/programm, nach dem Schreiben geprüft; es bleiben die letzten 5
+  const sd = await sichOrdner('programm');
+  const sichName = 'programm_v' + VERSION + '_' + sichZeitstempel() + '.zip';
+  await sichSchreiben(sd, sichName, await alt.generateAsync({ type: 'blob' }));
+  try { await sichAufraeumen('programm', sd); } catch (e) { console.warn(e); }
   const gesamt = Object.keys(zip.files).filter(function (n) { const e = zip.files[n]; if (e.dir || n.indexOf(praefix) !== 0) return false; const rel = n.slice(praefix.length); return /^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt'; }).length;
   updFenster(null, 'Sicherung fertig. Neue Programmdateien werden geschrieben …', 20);
   // 2) neue Programmdateien schreiben
@@ -177,7 +179,7 @@ async function updateEinspielen(file) {
     else if (rel === 'mitarbeiter.js') { let da = true; try { await ordnerHandle.getFileHandle('mitarbeiter.js'); } catch (x) { da = false; } if (!da) await schreiben(rel, await e.async('blob')); }
   }
   updateLaeuft = false;
-  updFenster('Update auf Version ' + neuV + ' fertig', anzahl + ' Dateien geschrieben. Sicherung des alten Programms: daten/sicherungen/' + sichName, 100, true);
+  updFenster('Update auf Version ' + neuV + ' fertig', anzahl + ' Dateien geschrieben. Sicherung des alten Programms: daten/sicherungen/programm/' + sichName, 100, true);
   } catch (err) { updateLaeuft = false; updFenster(null); throw err; }
 }
 
