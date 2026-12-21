@@ -7,4 +7,4 @@ echo
 echo "---"
 echo "**Installation:** \`MX-Check_v$V.zip\` herunterladen, entpacken (z. B. auf den USB-Stick) und \`MX Check starten.html\` in Edge oder Chrome öffnen. Das Zip enthält keine Kunden- oder Feedbackdaten."
 echo
-echo "**Update:** In MX Check unter *Einstellungen (Zahnrad) → Update einspielen* das Zip wählen."
+echo "**Update:** In MX Check unter *Einstellungen (Zahnrad) → Version & Update → Update einspielen* das Zip wählen."

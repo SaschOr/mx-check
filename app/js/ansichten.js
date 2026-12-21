@@ -10,7 +10,7 @@ function route() {
   if (!D) return;
   const parts = (location.hash.replace(/^#\/?/, '') || 'menu').split('/').map(decodeURIComponent);
   const name = parts[0];
-  const bereich = { menu: 'menu', kunde: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu' }[name] || name;
+  const bereich = { menu: 'menu', kunde: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu', mitarbeiter: 'einstellungen' }[name] || name;
   $$('nav a').forEach(function (a) { a.classList.toggle('aktiv', a.dataset.bereich === bereich); });
   const ek = document.getElementById('einstKnopf'); if (ek) ek.classList.toggle('aktiv', bereich === 'einstellungen');
   const v = VIEWS[name] || VIEWS.menu;
@@ -21,7 +21,7 @@ function route() {
   if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
   kundeImKopf(parts);
   statusAnzeigen();
-  if (name === 'einstellungen') sicherungInfoZeigen();
+  if (bereich === 'einstellungen') sicherungInfoZeigen();
   if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
   letzteAnsicht = location.hash;
 }
@@ -67,7 +67,8 @@ function umfangText(z) {
 function zKurztitel(z) { return zKuerzel(z) + (z.name && z.name !== zKuerzel(z) ? ' · ' + z.name : ''); }
 // Auswahllisten: Rolle zuerst, z. B. „Unterzentrale 3 · Meldebereiche / Schredder (6-…)“ (1.0.3)
 function zAuswahlName(z) { return zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : ''); }
-function zName(z) { return z ? (z.name || zKuerzel(z)) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
+// 1.4.0: überall gleich „UZ4 · Name“, Technischer Platz in Klammern dahinter bzw. klein darunter
+function zName(z) { return z ? zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : '') : 'ohne Zentrale'; }
 function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
 function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
 function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
@@ -129,7 +130,7 @@ VIEWS.kunde = function (id) {
     '</div><h4>Ansprechpartner</h4>' + ((k.kontakte || []).length ? '<table class="liste eingabe"><thead><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>E-Mail</th><th></th></tr></thead><tbody>' + k.kontakte.map(function (c, i) {
       return '<tr>' + ['name', 'funktion', 'telefon', 'email'].map(function (f) { return '<td><input data-kontakt="' + id + ':' + i + ':' + f + '" value="' + h(c[f] || '') + '"' + (f === 'funktion' ? ' placeholder="z. B. Haustechnik"' : '') + '></td>'; }).join('') + '<td><button class="x" data-a="kontaktWeg" data-id="' + id + '" data-i="' + i + '" title="entfernen">×</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="leer">Noch kein Ansprechpartner.</p>') +
     '<div class="leiste"><button class="btn klein" data-a="kontaktNeu" data-id="' + id + '">+ Ansprechpartner</button></div>' +
-    '<div><div class="gefahr"><button class="btn rot" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></details>' +
+    '<div class="gefahr"><button class="btn loeschen" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></details>' +
 
     '<h3>Brandmeldezentralen</h3>' +
     (zs.length ? '<table class="liste"><thead><tr><th>Technischer Platz</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ Zentrale</th><th class="r">Melder/Elemente</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
@@ -295,7 +296,7 @@ VIEWS.zentrale = function (id, modusZ) {
   const zeilen = z.melder.filter(function (r) { return filterPasst(melderSuchfelder(r, true), f); });
   const jahre = Object.keys(z.pruefjahre).sort().reverse();
   const kopf = '<div class="kopfzeile"><a href="#/kunde/' + z.kundeId + '">← Kundenblatt</a></div>' +
-    '<h2>' + h(z.name || zKuerzel(z)) + ' <small>' + h(z.tp) + ' · ' + h(zKuerzel(z)) + ' (' + h(zentralenArt(z)) + ')</small></h2>' +
+    '<h2>' + h(zKurztitel(z)) + ' <small>' + h(z.tp) + ' · ' + h(zentralenArt(z)) + '</small></h2>' +
     '<div class="tabs"><a class="tab ' + (bearbeiten ? '' : 'aktiv') + '" href="#/zentrale/' + id + '">Ansehen</a><a class="tab ' + (bearbeiten ? 'aktiv' : '') + '" href="#/zentrale/' + id + '/bearbeiten">Bearbeiten</a></div>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }]) + hinweisFeld('anlage', z, 'Zentrale');
   const suche = '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="m' + id + '" value="' + h(ui.filter['m' + id] || '') + '">';
@@ -314,7 +315,8 @@ VIEWS.zentrale = function (id, modusZ) {
   }
   const B = 'anlage:' + id + ':';
   const gw = (z.gwListe || []).map(function (g) { return { gruppe: g.gruppe, modul: g.modul, linie: g.linie, text: g.text, anzahl: z.gwAnzahl[g.gruppe] != null ? z.gwAnzahl[g.gruppe] : 1 }; });
-  const MZ = function (r, k, w) { return '<td><input data-m="' + id + ':' + r.id + ':' + k + '" value="' + h(r[k]) + '"' + (w ? ' style="width:' + w + '"' : '') + '></td>'; };
+  // 1.4.0: voller Text als Tooltip (lange Typ-/Ortsangaben)
+  const MZ = function (r, k, w) { return '<td><input data-m="' + id + ':' + r.id + ':' + k + '" value="' + h(r[k]) + '"' + (r[k] !== '' && r[k] != null ? ' title="' + h(r[k]) + '"' : '') + (w ? ' style="width:' + w + '"' : '') + '></td>'; };
   return kopf + '<div class="karte"><div class="raster">' +
     feld('Technischer Platz', '<input data-tp="' + id + '" value="' + h(z.tp) + '" placeholder="6-012345-678-90">') +
     rollenFelder(rolleArt(z), rolleNr(z), z.kuerzel, B) + feld('Bezeichnung', inp(B + 'name', z.name, 'text', 'placeholder="z. B. Gaslöschung, Halle 3"')) + feld('Typ Zentrale', sel(B + 'zentrale', z.zentrale, ZENTRALEN, '– wählen –')) +
@@ -329,11 +331,11 @@ VIEWS.zentrale = function (id, modusZ) {
       gw.map(function (g) { return '<tr><td>' + h(g.gruppe) + '</td><td>' + h(g.modul) + ' / ' + h(g.linie) + '</td><td>' + h(g.text) + '</td><td><input type="number" min="0" max="99" style="width:60px" data-gw="' + id + ':' + g.gruppe + '" value="' + g.anzahl + '"></td></tr>'; }).join('') + '</tbody></table></details>' : '') +
     '<div class="tabwrap"><table class="liste eingabe"><thead><tr><th>Relais</th><th>Stgrp</th><th>Gruppe</th><th>Melder</th><th>Typ</th><th>Einbau (MM/JJJJ)</th><th>Tausch bis</th><th>Ebene</th><th>Ort</th><th>Modul</th><th>Loop</th><th>Adresse</th><th>Bemerkung (dauerhaft)</th><th></th></tr></thead><tbody>' +
     zeilen.map(function (r) {
-      return '<tr class="art-' + r.art + '">' + MZ(r, 'relais', '44px') + MZ(r, 'stgrp', '56px') + MZ(r, 'gruppe', '56px') + MZ(r, 'melder', '40px') + MZ(r, 'typ', '100px') + MZ(r, 'einbau', '70px') + tauschZelle(r) + MZ(r, 'ebene', '56px') + MZ(r, 'ort', '260px') + MZ(r, 'modul', '76px') + MZ(r, 'loop', '36px') + MZ(r, 'adresse', '44px') + MZ(r, 'bemerkung', '200px') +
+      return '<tr class="art-' + r.art + '">' + MZ(r, 'relais', '44px') + MZ(r, 'stgrp', '56px') + MZ(r, 'gruppe', '56px') + MZ(r, 'melder', '40px') + MZ(r, 'typ', '170px') + MZ(r, 'einbau', '70px') + tauschZelle(r) + MZ(r, 'ebene', '56px') + MZ(r, 'ort', '340px') + MZ(r, 'modul', '76px') + MZ(r, 'loop', '36px') + MZ(r, 'adresse', '44px') + MZ(r, 'bemerkung', '180px') +
         '<td><button class="x" title="Zeile löschen" data-a="zeileWeg" data-id="' + id + '" data-r="' + r.id + '">×</button></td></tr>';
     }).join('') + '</tbody></table></div>' +
     '<p class="hinweis">Zeilenfarben: weiß = Loop-Melder, gelb = Grenzwertlinie, blau = Steuergruppe/Aktor, grün = Relais. Einbau als MM/JJJJ eintragen.</p>' +
-    '<div class="gefahr"><button class="btn rot" data-a="zentraleLoeschen" data-id="' + id + '">Zentrale löschen</button></div>';
+    '<div class="gefahr"><button class="btn loeschen" data-a="zentraleLoeschen" data-id="' + id + '">Zentrale löschen</button></div>';
 };
 
 function exportPfadBeispiel(p) {
@@ -343,7 +345,7 @@ function exportPfadBeispiel(p) {
 // Prüfung (Inspektion/Wartung eines Quartals)
 // 1.2.2: beide Tabellen der Prüfung mit gleichen Spalten (exakt untereinander); Auftrag = Beschreibung fett, darunter Nummer + Stunden
 const PR_COLS = '<colgroup><col style="width:30%"><col style="width:34%"><col style="width:20%"><col style="width:16%"></colgroup>';
-function prZentrale(z) { return z ? '<b>' + h(z.name || zKuerzel(z)) + (z.name ? ' · ' + h(zKuerzel(z)) : '') + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
+function prZentrale(z) { return z ? '<b>' + h(zKurztitel(z)) + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
 function prAuftrag(a) {
   const nr = h(a.auftragsnummer || '(ohne Nr.)'), std = zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.';
   return a.beschreibung ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.beschreibung) + '</b></a><br><small>' + nr + ' · ' + std + '</small>'
@@ -364,7 +366,8 @@ VIEWS.pruefung = function (id) {
     feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div></div>' +
     '<h3>Team dieser ' + h(p.art) + '</h3><div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
     sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
-    (team.length ? '' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
+    (team.length ? '<button class="btn klein dezent" data-a="teamLeeren" data-id="' + id + '" title="Alle aus dem Team nehmen (erfasste Zeiten bleiben)">Leeren</button>' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
+    (function () { const v = p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag); return v ? '<p class="hinweis teamvorschlag">Vorschlag: Team der ' + h(pruefungTitel(v)) + ' übernommen. Wer diesmal nicht dabei ist, mit × abwählen – oder „Leeren“.</p>' : ''; })() +
     '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
     '<h3>Zentralen & Prüflisten</h3>' +
     (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
@@ -387,7 +390,7 @@ VIEWS.pruefung = function (id) {
     '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
     '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Die Stundenberechnung gibt es über den eigenen Knopf oben.</p>' +
     '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn primaer" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>' +
-    '<div class="gefahr"><button class="btn rot" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button> <small class="hinweis">Die Haken in den Prüflisten bleiben erhalten.</small></div>';
+    '<div class="gefahr"><button class="btn loeschen" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button></div>';
 };
 
 // Prüfliste einer Zentrale für ein Jahr
@@ -414,7 +417,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const back = pr ? '#/pruefung/' + pr.id : '#/zentrale/' + id;
   let letzteGruppe = null;
   return '<div class="kopfzeile"><a href="' + back + '">← ' + (pr ? h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr : 'Zentrale') + '</a></div>' +
-    '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(z.name) + ' · ' + h(z.tp) + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
+    '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }, { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) +
     '<div class="karte"><table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
     QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (aq === n ? 'akt' : 'nurlesen') + '"><input data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(d[q[0]]) + '"' + (aq === n ? '' : ' readonly tabindex="-1" title="Nur das ' + aq + '. Quartal ist bearbeitbar"') + '></td>'; }).join('') + '</tr>'; }).join('') +
@@ -479,7 +482,7 @@ VIEWS.auftrag = function (id) {
       '</tbody></table></div>' : '') +
 
     '<div class="leiste"><button class="btn" data-a="exportStunden" data-id="' + id + '">Stundenberechnung (Excel)</button><button class="btn" data-a="inPlanung" data-id="' + id + '">Mitarbeiter in Planung eintragen (Beginn–Ende)</button>' + (a.status !== 'abgeschlossen' ? '<button class="btn" data-a="abschliessen" data-id="' + id + '">Auftrag abschließen</button>' : '') + '</div>' +
-    '<div class="gefahr"><button class="btn rot" data-a="auftragLoeschen" data-id="' + id + '">Auftrag löschen</button></div>';
+    '<div class="gefahr"><button class="btn loeschen" data-a="auftragLoeschen" data-id="' + id + '">Auftrag löschen</button></div>';
 };
 function maAuswahl(a, prf) {
   const frei = aktiveMA().filter(function (m) { return a.mitarbeiter.indexOf(m.id) < 0; });
@@ -626,12 +629,8 @@ VIEWS.planung = function (start) {
     [1, 2, 4].map(function (n) { return '<button class="btn ' + (w === n ? 'aktivbtn' : 'dezent') + '" data-a="planWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
     '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern. Legende: ' + Object.keys(KATEGORIEN).map(function (k) { return '<span class="pe k-' + k + ' inline">' + KATEGORIEN[k] + '</span>'; }).join(' ') + '</p>' + planungsRaster(mo, w, false);
 };
-VIEWS.mitarbeiter = function () {
-  return '<h2>Mitarbeiter <small>Gesamtstamm</small></h2><div class="leiste"><button class="btn primaer" data-a="maNeu">+ Mitarbeiter</button></div><table class="liste eingabe"><thead><tr><th>Name</th><th>Aktiv</th><th></th></tr></thead><tbody>' +
-    maSortiert().map(function (m) {
-      return '<tr><td>' + inp('ma:' + m.id + ':name', m.name) + '</td><td><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td><td><button class="x" data-a="maWeg" data-id="' + m.id + '">×</button></td></tr>';
-    }).join('') + '</tbody></table><p class="hinweis">Das ist der Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du direkt in der jeweiligen Prüfung aus (Team). „Aktiv“ nur bei Kollegen abwählen, die ganz ausgeschieden sind; ihre Zeiten bleiben erhalten.</p>';
-};
+// 1.4.0: Mitarbeiter stehen unter Einstellungen (alter Link #/mitarbeiter führt dorthin)
+VIEWS.mitarbeiter = function () { return VIEWS.einstellungen('mitarbeiter'); };
 VIEWS.auftraege = function () {
   const list = alle('auftraege').filter(function (a) { return a.status !== 'abgeschlossen'; }).sort(function (a, b) { return (a.beginn || '').localeCompare(b.beginn || ''); });
   return '<h2>Offene Aufträge (alle Kunden)</h2>' + auftragsTabelle(list, false);
@@ -648,23 +647,99 @@ VIEWS.daten = function () {
     '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
 };
 
-VIEWS.einstellungen = function () {
-  const w = designWahl();
-  const radios = function (name, werte, akt) { return Object.keys(werte).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="' + name + '" value="' + k + '" data-einst="' + name + '"' + (k === akt ? ' checked' : '') + '> ' + (typeof werte[k] === 'string' ? werte[k] : werte[k].t) + '</label>'; }).join(''); };
-  const st = EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche;
-  return '<h2>Einstellungen <small>' + VERSION_TEXT + '</small></h2>' +
-    '<div class="karte"><h3>Darstellung</h3><p class="hinweis">Gilt nur auf diesem PC. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.</p>' +
-    '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div></div>' +
-    '<div class="karte"><h3>Sicherung</h3>' +
-    '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
-    feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
-    (ordnerHandle ? '<p class="hinweis">Sicherungen liegen im Programmordner „' + h(ordnerHandle.name) + '“ unter „daten/sicherungen“. Ältere tägliche Sicherungen werden automatisch gelöscht, andere Sicherungen (vor Updates, „Jetzt sichern“) bleiben.</p><div id="sicherungInfo" class="hinweis"></div>' : '<p class="warn">Automatische Sicherungen brauchen den Programmordner (unter „Daten“ → Programmordner). Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</p>') +
-    '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>' +
-    '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
-    radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
-    (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') + '</div>' +
-    '<div class="karte"><h3>Programm</h3><p class="hinweis">Versionsverlauf, Online-Update und „Update einspielen“.</p></div>' + versionsKarte();
+// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Version & Update | Mitarbeiter | Papierkorb) ----------
+const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['papierkorb', 'Papierkorb']];
+VIEWS.einstellungen = function (tab) {
+  tab = EINST_TABS.some(function (t) { return t[0] === tab; }) ? tab : 'benutzer';
+  const nPk = papierkorbListe().length;
+  return '<h2>Einstellungen <small>' + VERSION_TEXT + '</small></h2><div class="tabs">' + EINST_TABS.map(function (t) { return '<a class="tab' + (t[0] === tab ? ' aktiv' : '') + '" href="#/einstellungen/' + t[0] + '">' + h(t[1]) + (t[0] === 'papierkorb' && nPk ? ' <small>(' + nPk + ')</small>' : '') + '</a>'; }).join('') + '</div>' +
+    EINST_ANSICHT[tab]();
 };
+const radios = function (name, werte, akt) { return Object.keys(werte).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="' + name + '" value="' + k + '" data-einst="' + name + '"' + (k === akt ? ' checked' : '') + '> ' + (typeof werte[k] === 'string' ? werte[k] : werte[k].t) + '</label>'; }).join(''); };
+function einstOrtHinweis(was) { return '<p class="hinweis">' + was + (ordnerHandle ? ' Gespeichert im Programmordner „' + h(ordnerHandle.name) + '“ (daten/einstellungen.json) – reist also mit dem Stick.' : ' Zurzeit nur in diesem Browser gespeichert (kein Programmordner verbunden).') + '</p>'; }
+const EINST_ANSICHT = {
+  benutzer: function () {
+    const b = benutzer(), w = designWahl(); const st = EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche; const m = b && benutzerMa(b);
+    return '<div class="karte"><h3>Wer arbeitet an diesem PC?</h3>' +
+      (b ? '<p>Angemeldet als <b>' + h(benutzerName(b)) + '</b> · Kürzel <b>' + h(benutzerKuerzel(b)) + '</b>' + (m ? ' <span class="hinweis">(Name und Kürzel änderst du unter <a href="#/einstellungen/mitarbeiter">Mitarbeiter</a>)</span>' : '') + '</p>' +
+        (m ? '' : '<div class="raster">' + feld('Vorname', '<input data-benutzer="vorname" value="' + h(b.vorname) + '">') + feld('Nachname', '<input data-benutzer="nachname" value="' + h(b.nachname) + '">') + feld('Kürzel', '<input data-benutzer="kuerzel" value="' + h(b.kuerzel) + '" placeholder="' + h(maInitialen(b)) + '">') + '</div>') :
+        '<p>Noch kein Name gewählt.</p>') +
+      '<p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur das Kürzel. Kein Passwort – jeder kann wechseln.</p>' +
+      '<div class="leiste"><button class="btn" data-a="benutzerWechseln">' + (b ? 'Benutzer wechseln …' : 'Name wählen …') + '</button></div></div>' +
+      '<div class="karte"><h3>Darstellung</h3>' + einstOrtHinweis('Gilt für ' + (b ? h(benutzerName(b)) : 'die Arbeit ohne Namen') + '. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.') +
+      '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div></div>' +
+      '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
+      radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
+      (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +
+      '<p class="hinweis">Das Datum des letzten Exports gehört zu den Daten (Datendatei), die Erinnerung selbst zum Benutzer.</p></div>';
+  },
+  ordner: function () {
+    return '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten in „daten“, Einstellungen in „daten/einstellungen.json“, Sicherungen in „daten/sicherungen“, Feedback in „feedback“.</p>' : '<p class="warn">Kein Programmordner verbunden (unter „<a href="#/daten">Daten</a>“ wählbar). Die Einstellungen hier gelten dann nur in diesem Browser.</p>') +
+      '<p class="hinweis">Diese Einstellungen gelten für alle, die mit diesem Programmordner arbeiten. Der Update-Kanal steht unter <a href="#/einstellungen/update">Version &amp; Update</a>.</p></div>' +
+      '<div class="karte"><h3>Sicherung</h3>' +
+      '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
+      feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
+      (ordnerHandle ? '<p class="hinweis">Sicherungen liegen unter „daten/sicherungen“. Ältere tägliche Sicherungen werden automatisch gelöscht, andere Sicherungen (vor Updates, vor Importen, „Jetzt sichern“) bleiben.</p><div id="sicherungInfo" class="hinweis"></div>' : '<p class="warn">Automatische Sicherungen brauchen den Programmordner. Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</p>') +
+      '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>';
+  },
+  update: function () { return versionsKarte(); },
+  mitarbeiter: mitarbeiterSeite,
+  papierkorb: papierkorbSeite
+};
+AKT.benutzerWechseln = function () { benutzerWechselnDialog(); };
+// Mitarbeiter (1.4.0): Vor-/Nachname + Kürzel, sortierbar, Zeile zum Neuanlegen; mit Zeiten nur „inaktiv“
+function mitarbeiterSeite() {
+  const s = ui.maSort || { k: 'nachname', ab: false };
+  const wert = function (m) { return s.k === 'aktiv' ? (m.aktiv !== false ? 0 : 1) : s.k === 'kuerzel' ? maKuerzel(m) : String(m[s.k] || ''); };
+  const list = alle('mitarbeiter').slice().sort(function (a, b) { const x = wert(a), y = wert(b); const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'de', { sensitivity: 'base' }); return (s.ab ? -r : r) || String(a.nachname || '').localeCompare(String(b.nachname || ''), 'de') || String(a.vorname || '').localeCompare(String(b.vorname || ''), 'de'); });
+  const kopf = function (k, t, cls) { return '<th class="sortierbar' + (cls ? ' ' + cls : '') + '"><button type="button" data-a="maSortieren" data-k="' + k + '" title="Nach ' + t + ' sortieren">' + t + (s.k === k ? (s.ab ? ' ▼' : ' ▲') : '') + '</button></th>'; };
+  const zeiten = {}; alle('auftraege').forEach(function (a) { a.zeiten.forEach(function (z) { zeiten[z.mitarbeiterId] = (zeiten[z.mitarbeiterId] || 0) + 1; }); });
+  const b = benutzer(); const bm = b && benutzerMa(b);
+  return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' +
+    '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
+    list.map(function (m) {
+      const n = zeiten[m.id] || 0;
+      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
+        '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
+        '<td class="mitte">' + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
+    }).join('') +
+    '<tr class="maneu"><td><input id="maNeuN" placeholder="Nachname"></td><td><input id="maNeuV" placeholder="Vorname"></td><td><input id="maNeuK" placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
+    '</tbody></table>' +
+    '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten.</p></div>';
+}
+// Papierkorb (1.4.0): was in den letzten 30 Tagen gelöscht wurde (ohne das, was mit einem Kunden mitgelöscht wurde)
+const PK_NAMEN = { kunden: 'Kunde', anlagen: 'Zentrale', pruefungen: 'Prüfung', auftraege: 'Auftrag', mitarbeiter: 'Mitarbeiter' };
+function pkTitel(k, r) {
+  if (k === 'kunden') return 'Kunde „' + r.name + '“';
+  if (k === 'anlagen') return 'Zentrale ' + zKurztitel(r);
+  if (k === 'pruefungen') return pruefungTitel(r);
+  if (k === 'auftraege') return 'Auftrag ' + (r.auftragsnummer || '(ohne Nr.)');
+  return 'Mitarbeiter ' + (r.name || '');
+}
+function papierkorbListe() {
+  if (!D) return [];
+  const l = []; const jetzt = new Date();
+  ['kunden', 'anlagen', 'pruefungen', 'auftraege', 'mitarbeiter'].forEach(function (k) { (D[k] || []).forEach(function (r) {
+    if (!r.geloescht || !r.geloeschtAm || r.entfernt || r.zusammengefuehrtMit || pkAblauf(r) <= jetzt) return;
+    if (r.geloeschtMit) { const kd = finde('kunden', r.geloeschtMit); if (kd && kd.geloescht) return; } // hängt am gelöschten Kunden
+    l.push({ k: k, r: r });
+  }); });
+  return l.sort(function (a, b) { return String(b.r.geloeschtAm).localeCompare(String(a.r.geloeschtAm)); });
+}
+function papierkorbSeite() {
+  const l = papierkorbListe();
+  const detail = function (k, r) {
+    if (k === 'kunden') { const n = function (c) { return D[c].filter(function (x) { return x.geloescht && x.geloeschtMit === r.id && !x.entfernt; }).length; }; return [n('anlagen') + ' Zentralen', n('pruefungen') + ' Prüfungen', n('auftraege') + ' Aufträge'].join(' · '); }
+    if (k === 'anlagen') return kundeName(r.kundeId) + (r.tp ? ' · ' + r.tp : '') + ' · ' + (r.melder || []).length + ' Zeilen';
+    if (k === 'pruefungen') return kundeName(r.kundeId);
+    if (k === 'auftraege') return kundeName(r.kundeId) + ' · ' + r.art + ' · ' + zahl(ist(r)) + ' Std.';
+    return '';
+  };
+  return '<div class="karte"><h3>Papierkorb <small>(' + l.length + ')</small></h3><p class="hinweis">Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und Mitarbeiter bleiben ' + PAPIERKORB_TAGE + ' Tage ab dem Löschen wiederherstellbar (die Frist reist mit jedem Export mit). Danach wird der Inhalt endgültig entfernt; nur ein Lösch-Vermerk bleibt, damit ein alter Export eines Kollegen den Eintrag nicht zurückholt.</p>' +
+    (l.length ? '<table class="liste"><thead><tr><th>Was</th><th>Details</th><th>Gelöscht am</th><th>Endgültig weg ab</th><th></th></tr></thead><tbody>' + l.map(function (x) {
+      return '<tr><td><b>' + h(pkTitel(x.k, x.r)) + '</b></td><td><small>' + h(detail(x.k, x.r)) + '</small></td><td>' + h(new Date(x.r.geloeschtAm).toLocaleDateString('de-DE')) + '</td><td>' + h(pkAblauf(x.r).toLocaleDateString('de-DE')) + '</td><td class="r"><button class="btn klein" data-a="wiederherstellen" data-k="' + x.k + '" data-id="' + x.r.id + '">Wiederherstellen</button></td></tr>';
+    }).join('') + '</tbody></table>' : '<p class="leer">Der Papierkorb ist leer.</p>') + '</div>';
+}
 async function sicherungInfoZeigen() {
   const el = $('#sicherungInfo'); if (!el || !ordnerHandle) return;
   try { const l = await sicherungenListe(); const t = l.filter(function (n) { return /_taeglich_/.test(n); }); el.textContent = l.length ? l.length + ' Sicherungen im Ordner, davon ' + t.length + ' tägliche. Neueste: ' + l[0] : 'Noch keine Sicherung im Ordner.'; } catch (e) { el.textContent = ''; }
@@ -682,4 +757,10 @@ document.addEventListener('change', function (e) {
   if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }
   if (k === 'sicherungAnzahl') { const n = Math.max(1, Math.min(365, Math.round(+el.value) || 10)); el.value = n; einstSetzen(k, n); taeglicheSicherung(true).then(sicherungInfoZeigen); toast('Es werden die letzten ' + n + ' täglichen Sicherungen aufbewahrt.', 'ok'); return; }
   if (k === 'exportHinweis') { einstSetzen(k, el.value); exportBandZeigen(); neuZeichnen(); }
+  if (k === 'updateKanal') { einstSetzen(k, el.value); toast('Update-Kanal: ' + UPDATE_KANAELE[el.value].t, 'ok'); updatePruefen(true); }
+});
+// Name des Benutzers ohne Eintrag in der Mitarbeiterliste (Einstellungen → Benutzer)
+document.addEventListener('change', function (e) {
+  const el = e.target; if (!el.dataset || !el.dataset.benutzer) return; const b = benutzer(); if (!b) return;
+  b[el.dataset.benutzer] = el.value.trim(); b.geaendert = Date.now(); esSpeichern(); kopfBenutzer();
 });

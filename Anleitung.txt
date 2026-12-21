@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.0.0, Stand 16.12.2026)
+MX Check – Anleitung (Version 1.4.0, Stand 21.12.2026)
 =======================================================
 
 Start
@@ -6,12 +6,18 @@ Start
 "MX Check starten.html" mit Edge oder Chrome öffnen (läuft ohne Internet, auch vom USB-Stick).
 Beim ersten Start auf einem PC einmal "Programmordner wählen" und den Ordner auswählen, in dem
 "MX Check starten.html" liegt. MX Check legt darin automatisch an:
-  daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten)
+  daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten) und die Einstellungen
+                      (einstellungen.json)
   daten\sicherungen\  Sicherungskopien, z. B. vor dem Umstieg auf eine neue Version
   feedback\           die Feedback-Dateien
 Gibt es im Ordner noch keine Daten, fragt MX Check, ob vorhandene Daten (z. B. aus einer älteren
 Version) übernommen werden sollen. Das Original bleibt dabei unverändert.
 Danach reicht beim Start ein Klick auf "Starten".
+Beim ersten Öffnen fragt MX Check, wer an diesem PC arbeitet (aus der Mitarbeiterliste wählen
+oder eintippen, freiwillig, "Name später angeben" geht auch), und zeigt einen Hinweis zur
+Datensicherung, der mit "Verstanden" bestätigt wird. Der Name dient nur dazu, Exporte
+zuzuordnen: im Dateinamen eines Exports steht das Kürzel. Oben rechts steht der Name; ein
+Klick darauf wechselt den Benutzer (kein Passwort).
 Ältere Datendateien bleiben immer lesbar; vor jeder Umstellung wird automatisch eine Sicherung angelegt.
 Wurde der Programmordner umbenannt oder verschoben, beim Start einfach neu wählen.
 
@@ -54,7 +60,11 @@ Ablauf
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
    Der Pfeil am Tag übernimmt die Zeiten vom vorherigen Tag.
-   Unter "Mitarbeiter" steht nur noch der Gesamtstamm aller Kollegen.
+   Eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor (ohne
+   inaktive Kollegen). Wer nicht dabei ist, mit × abwählen, "Leeren" nimmt alle heraus.
+   Den Gesamtstamm aller Kollegen gibt es unter Einstellungen -> Mitarbeiter
+   (Nachname, Vorname, Kürzel, Aktiv; Spaltenköpfe sortieren, letzte Zeile = neu anlegen).
+   Wer schon Zeiten hat, kann nur auf "inaktiv" gesetzt werden.
    Welche Kollegen eine neue Datendatei schon enthält, steht in "mitarbeiter.js"
    im Programmordner (mit dem Editor änderbar).
 4. Auftrag öffnen: oben Richtzeit, verbraucht, noch übrig und Belastung, unten die Übersicht der
@@ -64,17 +74,32 @@ Ablauf
 
 Abgleich zwischen Rechnern
 --------------------------
-Menü "Daten": Export erzeugt eine JSON-Datei (Name mit Datum und Uhrzeit, Ort frei wählbar),
+Menü "Daten": Export erzeugt eine JSON-Datei (Name mit Datum, Uhrzeit und Kürzel, Ort frei wählbar),
 Import auf dem anderen Rechner führt beide Stände zusammen (jeweils der neuere Datensatz gewinnt).
 Oben rechts steht, wann zuletzt exportiert wurde. Wird länger nicht exportiert, erinnert MX Check
 daran (Einstellungen -> Export-Erinnerung: Wöchentlich, Monatlich oder Aus).
 
 Einstellungen und Sicherung
 ---------------------------
-Zahnrad oben rechts: Darstellung (Hell, Dunkel, wie Windows – auch über das Symbol daneben
-umschaltbar), Sicherung, Export-Erinnerung und Programm (Versionsverlauf, Updates).
+Zahnrad oben rechts, alles an einer Stelle:
+  Benutzer          Name und Kürzel, Darstellung (Hell, Dunkel, wie Windows – auch über das
+                    Symbol oben umschaltbar), Export-Erinnerung. Gilt je Benutzer.
+  Programmordner    Sicherung. Gilt für alle, die mit diesem Ordner arbeiten.
+  Version & Update  Update-Kanal, Update suchen und einspielen, Versionsverlauf.
+  Mitarbeiter       Gesamtstamm aller Kollegen.
+  Papierkorb        Gelöschtes der letzten 30 Tage wiederherstellen.
+Die Einstellungen stehen im Programmordner (daten/einstellungen.json) und reisen mit dem Stick.
 Beim ersten Öffnen des Tages legt MX Check eine Sicherung der Datendatei in "daten/sicherungen"
 an; die letzten 10 bleiben (Anzahl einstellbar). "Jetzt sichern" legt sofort eine weitere an.
+
+Löschen und Papierkorb
+----------------------
+Gelöscht wird nur im Bearbeiten-Bereich (Knopf unten links, rot umrandet). Kunde und Zentrale
+lassen sich erst löschen, wenn der Name eingetippt ist; die Rückfrage zeigt, was alles mit
+gelöscht wird. Alles Gelöschte bleibt 30 Tage ab dem Löschen im Papierkorb (Einstellungen ->
+Papierkorb) und lässt sich dort wiederherstellen; die Frist läuft auch über Exporte weiter.
+Gibt es inzwischen wieder einen gleichnamigen Kunden oder eine Zentrale mit gleichem
+Technischen Platz, fragt MX Check: "Zusammenführen" (empfohlen) oder "Als Kopie".
 
 Feedback
 --------
@@ -106,7 +131,9 @@ Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
 
 Neue Version finden: Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt,
 und zeigt dann oben "MX Check X ist da" mit "Herunterladen". Die Zip-Datei danach wie oben
-einspielen. Von Hand: "Einstellungen" -> "Jetzt prüfen". Alle Versionen:
+einspielen. Von Hand: "Einstellungen" -> "Version & Update" -> "Jetzt prüfen".
+Update-Kanal (je Programmordner): "Stabil" zeigt nur freigegebene Versionen, "Vorabversionen"
+auch Versionen zum Testen (z. B. 1.4.0-vorab.1), bevor sie freigegeben sind. Alle Versionen:
 https://github.com/SaschOr/mx-check/releases
 
 Prüfliste

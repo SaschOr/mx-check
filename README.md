@@ -14,7 +14,7 @@ Bedienung: [Anleitung.txt](Anleitung.txt)
 
 ## Update
 
-Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zeigt dann oben einen Hinweis mit Download. Eingespielt wird die Zip-Datei unter **Einstellungen (Zahnrad) → Update einspielen**. Daten, Feedback, `mitarbeiter.js` und die Startdatei bleiben dabei unverändert; das alte Programm wird vorher gesichert.
+Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zeigt dann oben einen Hinweis mit Download. Eingespielt wird die Zip-Datei unter **Einstellungen (Zahnrad) → Version & Update → Update einspielen**. Daten, Feedback, `mitarbeiter.js` und die Startdatei bleiben dabei unverändert; das alte Programm wird vorher gesichert.
 
 ## Ordner
 
@@ -28,7 +28,7 @@ Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zei
 | `Varianten/` | Andere Startdateien: Testversion (eigene Testdaten) und Variante ohne Profil (alte Speicherschlüssel). Zum Benutzen in den Programmordner kopieren und in „MX Check starten.html“ umbenennen. |
 | `Changelog.txt` | Alle Änderungen pro Version (wird mit dem Programm ausgeliefert) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Dasselbe lesbar für GitHub (wird automatisch erzeugt) |
-| `Geplant.txt` | Die nächsten 2–3 Schritte, die im Programm unter „Einstellungen“ → Programm erscheinen |
+| `Geplant.txt` | Die nächsten 2–3 Schritte, die im Programm unter „Einstellungen“ → Version & Update erscheinen |
 
 ## Datenschutz
 
@@ -38,4 +38,4 @@ Kundendaten, Namen der Kollegen (`mitarbeiter.js`), Datendateien (`*.json`), Fee
 
 Sobald eine neue Versionsnummer (`VERSION` in `app/js/app.js`) hochgeladen wird, legt GitHub automatisch ein Release an (`.github/workflows/release.yml`): Tag `vX.Y.Z`, das leere Zip und der passende Changelog-Abschnitt als Beschreibung. Die Online-Update-Prüfung im Programm fragt genau dieses neueste Release ab.
 
-Neue Versionen erscheinen zuerst als **Vorabversion** (Pre-release). Die Update-Prüfung sieht Vorabversionen nicht, es wird also noch niemandem ein Update angezeigt. Freigegeben wird eine Version, indem ihre Nummer in `.github/freigeben.txt` eingetragen wird; beim nächsten Lauf wird daraus ein normales Release. Steht die Nummer schon beim ersten Hochladen der Version dort, wird sie direkt freigegeben.
+Neue Versionen erscheinen zuerst als **Vorabversion** (Pre-release), ab 1.4.0 durchnummeriert (z. B. `1.4.0-vorab.1`). Die Update-Prüfung sieht Vorabversionen nur mit dem Update-Kanal „Vorabversionen“ (Einstellungen → Version & Update); bei „Stabil“ wird noch niemandem ein Update angezeigt. Freigegeben wird dann die Version ohne Zusatz (z. B. `1.4.0`). Freigegeben wird eine Version, indem ihre Nummer in `.github/freigeben.txt` eingetragen wird; beim nächsten Lauf wird daraus ein normales Release. Steht die Nummer schon beim ersten Hochladen der Version dort, wird sie direkt freigegeben.

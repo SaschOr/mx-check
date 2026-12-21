@@ -307,6 +307,33 @@ table.liste.stundengitter{width:auto}
 .rollenfelder [hidden]{display:none!important}
 .pfadbsp code{font-size:12px;word-break:break-all}
 .infoliste .umfang{display:block;margin-top:2px}
+
+/* 1.4.0: Benutzer im Kopf, Erster Start, Mitarbeiter, Löschen, Papierkorb */
+.benutzerknopf{display:inline-flex;align-items:center;gap:6px;max-width:190px;height:30px;padding:0 10px;border-radius:15px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#eee;font:inherit;font-size:13px;cursor:pointer;flex:none}
+.benutzerknopf span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.benutzerknopf svg{width:16px;height:16px;flex:none}
+.benutzerknopf:hover{background:rgba(255,255,255,.1);color:#fff}
+.benutzerknopf.ohne{border-style:dashed;color:#bbb}
+.disclaimer{background:#fff8e1;border:1px solid #eedc9a;border-radius:6px;padding:10px 12px;margin:6px 0}
+label.verstanden.fehlt{color:var(--rot)}
+.rasterklein{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 12px;margin-top:8px}
+dialog h4{margin:16px 0 6px}
+.gefahr{display:flex;justify-content:flex-start}
+.btn.loeschen{color:var(--rot);border:1.5px solid var(--rot);background:#fff}
+.btn.loeschen:hover{background:#fff1f2}
+.btn.loeschen:disabled{opacity:.45;cursor:not-allowed}
+ul.umfang{margin:4px 0 10px;padding-left:20px}
+ul.umfang li{margin:2px 0}
+.matab{max-width:760px}
+.matab th.sortierbar button{background:none;border:0;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0}
+.matab th.mitte,.matab td.mitte{text-align:center;width:60px}
+.matab input.kz{width:90px}
+.matab tr.inaktiv input{color:#888}
+.matab tr.maneu td{background:#f6f7f9;border-top:2px solid var(--rand)}
+.x.aus{opacity:.3;cursor:not-allowed}
+.tag.vorab{background:#fde68a}
+.teamvorschlag{margin-top:-4px}
+
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -457,4 +484,12 @@ html.dunkel .stundengitter td:first-child{background:#1c1c1c}
 html.dunkel .stundengitter tbody tr:nth-child(even) td{background:#1f2328}
 html.dunkel .stundengitter tbody tr td:nth-child(2){background:#212833}
 html.dunkel .stundengitter tbody tr.summe td{background:#2b2f36;border-top:2px solid #555b63}
+html.dunkel .benutzerknopf{color:#eeeeee}
+html.dunkel .benutzerknopf:hover{color:#ffffff}
+html.dunkel .benutzerknopf.ohne{color:#bbbbbb}
+html.dunkel .disclaimer{background:#3c3417;border:1px solid #837235}
+html.dunkel .btn.loeschen{background:#1c1c1c}
+html.dunkel .btn.loeschen:hover{background:#321315}
+html.dunkel .matab tr.inaktiv input{color:#b4b4b4}
+html.dunkel .matab tr.maneu td{background:#202226}
 }

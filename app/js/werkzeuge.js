@@ -8,13 +8,17 @@ const CHANGELOG = Array.isArray(CFG('CHANGELOG')) ? CFG('CHANGELOG') : [];
 const GEPLANT = Array.isArray(CFG('GEPLANT')) ? CFG('GEPLANT') : [];
 const NEU_KEY = 'mxflow-zuletzt-gesehen' + PROFIL;
 function versionNr(v) { return String(v || '').replace(/^\D+/, '').trim(); }
+// Vorabversionen (1.4.0): 1.4.0-vorab.1 < 1.4.0-vorab.2 < 1.4.0 (Freigabe) < 1.4.1
+const VERSION_RE = /^\d+\.\d+\.\d+(-vorab\.\d+)?$/;
+function versionTeile(v) { const m = versionNr(v).match(/^(\d+)\.(\d+)(?:\.(\d+))?(?:-vorab\.(\d+))?/); return m ? [+m[1], +m[2], +(m[3] || 0), m[4] != null ? +m[4] : Infinity] : [0, 0, 0, Infinity]; }
+function istVorab(v) { return /-vorab\./.test(String(v || '')); }
 // neuer = weiter oben im Changelog (funktioniert auch, wenn die Nummer später neu beginnt); sonst Zahlenvergleich
 function versionVergleich(a, b) {
   a = versionNr(a); b = versionNr(b); if (a === b) return 0;
   const ia = CHANGELOG.findIndex(function (c) { return c.version === a; }), ib = CHANGELOG.findIndex(function (c) { return c.version === b; });
   if (ia >= 0 && ib >= 0) return ia < ib ? 1 : -1;
-  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
-  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1; }
+  const pa = versionTeile(a), pb = versionTeile(b);
+  for (let i = 0; i < 4; i++) { if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1; }
   return 0;
 }
 function changelogHtml(eintraege) {
@@ -32,22 +36,28 @@ function geplantHtml() { return GEPLANT.length ? '<ul>' + GEPLANT.map(function (
 function wasIstNeu(vorherAusDaten) {
   let vorher = null; try { vorher = localStorage.getItem(NEU_KEY); localStorage.setItem(NEU_KEY, VERSION); } catch (e) { return; }
   vorher = vorher || vorherAusDaten; if (!vorher || versionVergleich(vorher, VERSION) >= 0) return;
-  const neu = CHANGELOG.filter(function (c) { return versionVergleich(c.version, vorher) > 0 && versionVergleich(c.version, VERSION) <= 0; });
+  const neu = CHANGELOG.filter(function (c) { return versionVergleich(c.version, vorher) > 0 && versionVergleich(c.version, VERSION_BASIS) <= 0; });
   if (!neu.length) return;
-  dialog('<h3>Was ist neu in ' + VERSION_TEXT + '?</h3><div class="clbox">' + changelogHtml(neu) + '</div><p class="hinweis">Alle Änderungen und was als Nächstes geplant ist: unter „Einstellungen“ (Zahnrad oben rechts) → Programm.</p><div class="leiste"><button class="btn primaer" value="abbr">Alles klar</button></div>', function () {});
+  dialog('<h3>Was ist neu in ' + VERSION_TEXT + '?</h3><div class="clbox">' + changelogHtml(neu) + '</div><p class="hinweis">Alle Änderungen und was als Nächstes geplant ist: unter „Einstellungen“ (Zahnrad oben rechts) → Version &amp; Update.</p><div class="leiste"><button class="btn primaer" value="abbr">Alles klar</button></div>', function () {});
 }
+// 1.4.0: „Version & Update“ als eigene Karte (vorher Rahmen im Rahmen unter „Programm“), Versionsverlauf als zweite Karte
+const UPDATE_KANAELE = { stabil: { t: 'Stabil', x: 'nur freigegebene Versionen (empfohlen)' }, vorab: { t: 'Vorabversionen', x: 'auch Vorabversionen zum Testen, bevor sie freigegeben sind' } };
 function versionsKarte() {
-  return '<div class="karte"><h3>Versionsverlauf <small>' + VERSION_TEXT + '</small></h3>' +
-    '<h4>Geplant</h4>' + geplantHtml() + '<p class="hinweis">Nur die nächsten Schritte, ohne Gewähr.</p>' +
-    '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details>' +
+  const kanal = einst('updateKanal');
+  return '<div class="karte"><h3>Version &amp; Update</h3><p>Hier läuft <b>' + h(VERSION_TEXT) + '</b>' + (istVorab(VERSION) ? ' <span class="tag vorab">Vorabversion</span>' : '') + '.</p>' +
+    '<h4>Update-Kanal <small class="hinweis">gilt für diesen Programmordner</small></h4>' +
+    Object.keys(UPDATE_KANAELE).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="updateKanal" value="' + k + '" data-einst="updateKanal"' + (k === kanal ? ' checked' : '') + '> <b>' + UPDATE_KANAELE[k].t + '</b> – ' + UPDATE_KANAELE[k].x + '</label>'; }).join('') +
     updateKarteHtml() +
-    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.1.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen“ gesichert.</p>' +
-    (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst unter „<a href="#/daten">Daten</a>“ → Programmordner den Programmordner wählen.</p>') + '</div>';
+    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen“ gesichert.</p>' +
+    (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<p class="warn">Dafür zuerst unter „<a href="#/daten">Daten</a>“ → Programmordner den Programmordner wählen.</p>') + '</div>' +
+    '<div class="karte"><h3>Versionsverlauf</h3><h4>Geplant</h4>' + geplantHtml() + '<p class="hinweis">Nur die nächsten Schritte, ohne Gewähr.</p>' +
+    '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details></div>';
 }
 
 // ---------- Online-Update-Prüfung (GitHub, öffentliches Repo SaschOr/mx-check) ----------
 // Beim Start (nur mit Internet) wird die neueste Version abgefragt. Ohne Internet passiert nichts.
 const UPDATE_API = 'https://api.github.com/repos/SaschOr/mx-check/releases/latest';
+const UPDATE_API_ALLE = 'https://api.github.com/repos/SaschOr/mx-check/releases?per_page=30'; // Kanal „Vorabversionen“ (1.4.0)
 const UPDATE_SEITE = 'https://github.com/SaschOr/mx-check/releases/latest';
 const UPD_KEY = 'mxcheck-update-ausgeblendet' + PROFIL;
 let updateInfo = null; // {version, url, zip, notizen, datum} oder {fehler}
@@ -55,13 +65,17 @@ async function updatePruefen(manuell) {
   if (!window.fetch || (location.protocol !== 'file:' && location.protocol !== 'https:' && location.protocol !== 'http:')) return null;
   try {
     const ctl = window.AbortController ? new AbortController() : null; const t = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
-    const r = await fetch(UPDATE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    const vorab = einst('updateKanal') === 'vorab';
+    const r = await fetch(vorab ? UPDATE_API_ALLE : UPDATE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: ctl ? ctl.signal : undefined });
     if (t) clearTimeout(t);
     if (!r.ok) throw new Error('GitHub antwortet mit ' + r.status);
-    const j = await r.json(); const v = versionNr(j.tag_name || j.name || '');
-    if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error('Unbekannte Versionsangabe');
+    let j = await r.json();
+    // Vorabversionen: höchste Version aller veröffentlichten Releases (freigegebene und Vorabversionen)
+    if (vorab) j = (Array.isArray(j) ? j : []).filter(function (x) { return !x.draft && VERSION_RE.test(versionNr(x.tag_name || '')); }).sort(function (x, y) { return versionVergleich(y.tag_name, x.tag_name); })[0] || {};
+    const v = versionNr(j.tag_name || j.name || '');
+    if (!VERSION_RE.test(v)) throw new Error('Unbekannte Versionsangabe');
     const zip = (j.assets || []).find(function (a) { return /\.zip$/i.test(a.name); });
-    updateInfo = { version: v, url: j.html_url || UPDATE_SEITE, zip: zip ? zip.browser_download_url : '', zipName: zip ? zip.name : '', notizen: j.body || '', datum: j.published_at || '' };
+    updateInfo = { version: v, vorab: !!j.prerelease || istVorab(v), url: j.html_url || UPDATE_SEITE, zip: zip ? zip.browser_download_url : '', zipName: zip ? zip.name : '', notizen: j.body || '', datum: j.published_at || '' };
   } catch (e) { updateInfo = { fehler: e.name === 'AbortError' ? 'Zeitüberschreitung' : (e.message || 'keine Verbindung') }; }
   updateInfo.geprueft = new Date();
   updateBandZeigen(manuell);
@@ -74,7 +88,7 @@ function updateBandZeigen(manuell) {
   let weg = null; try { weg = localStorage.getItem(UPD_KEY); } catch (e) { /* egal */ }
   if (!updateNeuer() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
   if (!band) band = bandAnlegen('updateBand');
-  band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
+  band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
     (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
     '<a class="btn klein" href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Was ist neu?</a>' +
     // 1.3.0: Zip direkt aus dem Band einspielen (vorher nur über Einstellungen)
@@ -91,8 +105,8 @@ function updateKarteHtml() {
   let t;
   if (!updateInfo) t = '<p class="hinweis">Noch nicht geprüft.</p>';
   else if (updateInfo.fehler) t = '<p class="hinweis">Prüfung nicht möglich (' + h(updateInfo.fehler) + '). Ohne Internet ist das normal.</p>';
-  else if (updateNeuer()) t = '<p class="warn"><b>Version ' + h(updateInfo.version) + ' ist verfügbar.</b> ' + (updateInfo.zip ? '<a href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">' + h(updateInfo.zipName || 'Zip herunterladen') + '</a> · ' : '') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a><br>Herunterladen und dann hier unten mit „Update einspielen …“ die Zip-Datei wählen.</p>';
-  else t = '<p>Du hast die neueste Version (' + h(VERSION) + ').</p>';
+  else if (updateNeuer()) t = '<p class="warn"><b>Version ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist verfügbar.</b> ' + (updateInfo.zip ? '<a href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">' + h(updateInfo.zipName || 'Zip herunterladen') + '</a> · ' : '') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a><br>Herunterladen und dann hier unten mit „Update einspielen …“ die Zip-Datei wählen.</p>';
+  else t = '<p>Du hast die neueste ' + (einst('updateKanal') === 'vorab' ? 'Version (Vorabversionen eingeschlossen)' : 'freigegebene Version') + ' (' + h(VERSION) + ').</p>';
   return '<h4>Online nach Updates suchen</h4>' + t + '<div class="leiste"><button class="btn" data-a="updatePruefen">Jetzt prüfen</button>' + (updateInfo && updateInfo.geprueft ? '<small class="hinweis">zuletzt geprüft ' + updateInfo.geprueft.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '</small>' : '') + '</div>';
 }
 AKT.updatePruefen = async function () { toast('Suche nach Updates …'); const i = await updatePruefen(true); if (i && i.fehler) toast('Update-Prüfung nicht möglich: ' + i.fehler, 'fehler'); else if (!updateNeuer()) toast('Du hast die neueste Version.', 'ok'); };
@@ -307,7 +321,7 @@ AKT.feedback = function () {
   onOk.werte = ['mail', 'eml'];
   dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit und Browser (' + h(browserInfo()) + ') gespeichert.</p>' +
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
-    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h(localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
+    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
     feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
     feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
     '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
@@ -343,8 +357,8 @@ AKT.ordnerVerbinden = async function () {
     const dd = await dir.getDirectoryHandle('daten', { create: true }); await dir.getDirectoryHandle('feedback', { create: true });
     const fh = await datendateiImOrdner(dd);
     const vorher = ordnerHandle; ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir); if (vorher) await kvSet(ORDNER_GLOBAL + '_vorher', vorher);
-    if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await jetztSpeichern(); return dateiLaden(fh); }
-    await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); neuZeichnen();
+    if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await esAusOrdner(); await jetztSpeichern(); return dateiLaden(fh); }
+    await esAusOrdner(); await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); neuZeichnen();
     toast('Daten in „' + dir.name + '/daten“ übernommen. Ab jetzt wird dort gespeichert.', 'ok');
   } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); }
 };
@@ -430,6 +444,7 @@ function fbDialogEl() { let d = $('#fbDialog'); if (!d) { d = document.createEle
 const DLG_FB = '<button type="button" class="btn klein fb dlgfb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen (mit Bild dieses Fensters)">Feedback</button>';
 function dialog(html, onOk, el) {
   const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + (el ? '' : DLG_FB) + html + '</form>';
+  dlg.oncancel = null; dlg.onsubmit = null;
   dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && ((w === 'mail' && onOk.mitMail) || (onOk.werte && onOk.werte.indexOf(w) >= 0)))) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
   dlg.returnValue = ''; dlg.showModal();
   const f = dlg.querySelector('input:not([type=hidden])'); if (f) f.focus();
@@ -527,3 +542,121 @@ async function stundenPruefungBlob(p) {
   const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz); if (!au.length) return null;
   return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, p.art + ' Q' + p.quartal + '/' + p.jahr)) };
 }
+
+// ---------- Benutzer: Wer arbeitet an diesem PC? (1.4.0) ----------
+// Freiwillig und ohne Passwort: der Name dient nur dazu, Exporte zuzuordnen (im Dateinamen steht das Kürzel).
+// Bewusst KEIN „zuletzt geändert von“ an den Daten.
+const NAME_ZWECK = 'Damit Exporte eindeutig zugeordnet werden können und der Datenaustausch sauber läuft.';
+const DISCLAIMER = 'MX Check speichert alle Daten nur lokal. Trotz täglicher Sicherung gibt es keine Garantie gegen Datenverlust. Bitte exportiere deine Daten regelmäßig und bewahre sie an einem sicheren Ort auf.';
+// passender Eintrag der Mitarbeiterliste (über die ID, sonst über den Namen – IDs können je Datendatei verschieden sein)
+function benutzerMa(b) {
+  if (!b || !D) return null;
+  let m = b.maId ? finde('mitarbeiter', b.maId) : null; if (m && m.zusammengefuehrtMit) m = finde('mitarbeiter', m.zusammengefuehrtMit);
+  if (m && !m.geloescht) return m;
+  const k = maSchluessel([b.vorname, b.nachname].filter(Boolean).join(' '));
+  return alle('mitarbeiter').find(function (x) { return maSchluessel(x.name) === k; }) || null;
+}
+function benutzerName(b) { const m = benutzerMa(b); return m ? m.name : [b.vorname, b.nachname].filter(Boolean).join(' '); }
+function benutzerKuerzel(b) { if (!b) return ''; const m = benutzerMa(b); return m ? maKuerzel(m) : (String(b.kuerzel || '').trim() || maInitialen(b)); }
+function kopfBenutzer() {
+  const k = $('#benutzerKnopf'); if (!k) return; const b = benutzer();
+  k.innerHTML = ICONS.person + '<span>' + h(b ? benutzerName(b) : 'Wer bist du?') + '</span>';
+  k.title = b ? 'Angemeldet als ' + benutzerName(b) + ' (Kürzel ' + benutzerKuerzel(b) + ') – klicken, um den Benutzer zu wechseln' : 'Noch kein Name gewählt – klicken';
+  k.classList.toggle('ohne', !b); k.hidden = !D;
+}
+// Auswahl: bekannte Benutzer dieses Programmordners, Mitarbeiterliste, eintippen (mitOhne: zusätzlich „ohne Namen“)
+function namensWahlHtml(mitBekannten, mitOhne) {
+  const b = benutzer(); const bek = mitBekannten ? ES.benutzer.slice().sort(function (x, y) { return benutzerName(x).localeCompare(benutzerName(y), 'de'); }) : [];
+  const bekMa = bek.map(function (x) { const m = benutzerMa(x); return m && m.id; });
+  const mas = D ? aktiveMA().filter(function (m) { return bekMa.indexOf(m.id) < 0; }) : [];
+  const opt = function (v, t, an) { return '<option value="' + h(v) + '"' + (an ? ' selected' : '') + '>' + h(t) + '</option>'; };
+  return feld('Name', '<select id="nwMa"><option value="">– bitte wählen –</option>' +
+    (bek.length ? '<optgroup label="Hier schon angemeldet">' + bek.map(function (x) { return opt('b:' + x.id, benutzerName(x) + ' (' + benutzerKuerzel(x) + ')', b && b.id === x.id); }).join('') + '</optgroup>' : '') +
+    (mas.length ? '<optgroup label="Mitarbeiterliste">' + mas.map(function (m) { return opt(m.id, m.name); }).join('') + '</optgroup>' : '') +
+    '<optgroup label="Sonstiges">' + opt('__neu', 'Name nicht in der Liste – eintippen …') + (mitOhne ? opt('__ohne', '– ohne Namen arbeiten –', !b) : '') + '</optgroup></select>') +
+    '<div id="nwNeu" hidden><div class="rasterklein">' + feld('Vorname', '<input id="nwV">') + feld('Nachname', '<input id="nwN">') + feld('Kürzel', '<input id="nwK" placeholder="z. B. SM" style="width:90px">') + '</div>' +
+    (D ? '<label class="chk blockchk"><input type="checkbox" id="nwAufnehmen" checked> Auch in die Mitarbeiterliste aufnehmen</label>' : '') + '</div>';
+}
+document.addEventListener('change', function (e) {
+  if (!e.target || e.target.id !== 'nwMa') return; const n = $('#nwNeu'); if (!n) return;
+  n.hidden = e.target.value !== '__neu'; if (!n.hidden) $('#nwV').focus();
+});
+document.addEventListener('input', function (e) { // Kürzel-Vorschlag aus den Initialen
+  if (!e.target || (e.target.id !== 'nwV' && e.target.id !== 'nwN')) return; const k = $('#nwK'); if (k) k.placeholder = maInitialen({ vorname: $('#nwV').value, nachname: $('#nwN').value }) || 'z. B. SM';
+});
+// Ergebnis der Auswahl: null (nichts gewählt), {ohne}, {benutzerId}, {maId} oder {vorname, nachname, kuerzel, aufnehmen}
+function namensWahlLesen() {
+  const v = ($('#nwMa') || {}).value; if (!v) return null;
+  if (v === '__ohne') return { ohne: true };
+  if (v.indexOf('b:') === 0) return { benutzerId: v.slice(2) };
+  if (v !== '__neu') return { maId: v };
+  const vn = $('#nwV').value.trim(), nn = $('#nwN').value.trim(); if (!vn && !nn) return null;
+  return { vorname: vn, nachname: nn, kuerzel: $('#nwK').value.trim(), aufnehmen: $('#nwAufnehmen') ? $('#nwAufnehmen').checked : false };
+}
+function benutzerSetzen(w) {
+  if (!w) return null;
+  if (w.ohne) { ES.aktuell = ''; ES.spaeter = true; esSpeichern(); designAnwenden(); kopfBenutzer(); return null; }
+  let b = w.benutzerId ? ES.benutzer.find(function (x) { return x.id === w.benutzerId; }) : null;
+  if (!b) {
+    let maId = w.maId || '';
+    if (!maId && w.aufnehmen && D) {
+      const key = maSchluessel([w.vorname, w.nachname].filter(Boolean).join(' '));
+      let m = alle('mitarbeiter').find(function (x) { return maSchluessel(x.name) === key; });
+      if (!m) { m = { id: uid(), vorname: w.vorname, nachname: w.nachname, kuerzel: w.kuerzel || '', aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m); D.mitarbeiter.push(m); speichern(); }
+      maId = m.id;
+    }
+    const m = maId ? finde('mitarbeiter', maId) : null;
+    const dt = m ? { maId: m.id, vorname: m.vorname || '', nachname: m.nachname || '', kuerzel: m.kuerzel || '' } : { maId: '', vorname: w.vorname || '', nachname: w.nachname || '', kuerzel: w.kuerzel || '' };
+    const key = maSchluessel([dt.vorname, dt.nachname].filter(Boolean).join(' '));
+    b = ES.benutzer.find(function (x) { return (dt.maId && x.maId === dt.maId) || maSchluessel([x.vorname, x.nachname].filter(Boolean).join(' ')) === key; });
+    // neuer Benutzer übernimmt die bisherige Darstellung dieses PCs
+    if (!b) { b = { id: uid(), design: ES.gast.design, exportHinweis: ES.gast.exportHinweis }; ES.benutzer.push(b); }
+    Object.assign(b, dt); b.geaendert = Date.now();
+  }
+  ES.aktuell = b.id; ES.spaeter = false; esSpeichern(); designAnwenden(); kopfBenutzer();
+  if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen();
+  return b;
+}
+// Erstes Öffnen (auch nach dem Update auf 1.4.0): Name + Hinweis zur Datensicherung, danach „Was ist neu“
+function hinweisVerstanden() { const b = benutzer(); return b ? !!b.hinweisVerstanden : !!ES.verstandenOhneName; }
+function nachDemStart(vorherV) {
+  kopfBenutzer();
+  const weiter = function () { setTimeout(function () { wasIstNeu(vorherV); }, 30); };
+  if ((benutzer() || ES.spaeter) && hinweisVerstanden()) return weiter();
+  ersterStartDialog(weiter);
+}
+function ersterStartDialog(danach) {
+  const b = benutzer();
+  const onOk = function (dlg, wert) {
+    const jetzt = new Date().toISOString();
+    if (wert === 'spaeter') { ES.spaeter = true; ES.verstandenOhneName = jetzt; esSpeichern(); }
+    else { const nb = b || benutzerSetzen(namensWahlLesen()); if (nb) { nb.hinweisVerstanden = jetzt; nb.geaendert = Date.now(); } else { ES.spaeter = true; ES.verstandenOhneName = jetzt; } esSpeichern(); kopfBenutzer(); }
+    if (danach) danach();
+  };
+  onOk.werte = ['spaeter'];
+  dialog('<h3>Willkommen bei MX Check</h3>' +
+    (b ? '<p>Angemeldet als <b>' + h(benutzerName(b)) + '</b>.</p>' :
+      '<h4>Wer arbeitet an diesem PC?</h4><p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur dein Kürzel. Die Angabe ist freiwillig und lässt sich jederzeit oben rechts ändern.</p>' + namensWahlHtml(true, false)) +
+    '<h4>Wichtiger Hinweis zu deinen Daten</h4><div class="disclaimer">' + DISCLAIMER + '</div>' +
+    '<label class="chk blockchk verstanden"><input type="checkbox" id="esVerstanden"> <b>Verstanden</b></label>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Weiter</button>' + (b ? '' : '<button class="btn dezent" value="spaeter">Name später angeben</button>') + '</div>', onOk);
+  const dlg = $('#dialog');
+  dlg.oncancel = function (e) { e.preventDefault(); }; // nur mit „Verstanden“ schließen
+  dlg.onsubmit = function (e) {
+    const wert = e.submitter ? e.submitter.value : 'ok';
+    if (!$('#esVerstanden').checked) { e.preventDefault(); $('.verstanden').classList.add('fehlt'); return toast('Bitte den Hinweis mit „Verstanden“ bestätigen.', 'fehler'); }
+    if (wert === 'ok' && !b && !namensWahlLesen()) { e.preventDefault(); return toast('Bitte einen Namen wählen oder „Name später angeben“.', 'fehler'); }
+  };
+}
+function benutzerWechselnDialog() {
+  const b = benutzer();
+  dialog('<h3>Benutzer wechseln</h3><p class="hinweis">Jeder Benutzer hat eigene Einstellungen (Darstellung, Export-Erinnerung). Es gibt kein Passwort: der Name dient nur dazu, Exporte zuzuordnen.</p>' +
+    (b ? '<p>Zurzeit angemeldet: <b>' + h(benutzerName(b)) + '</b> (' + h(benutzerKuerzel(b)) + ')</p>' : '<p>Zurzeit ohne Namen.</p>') + namensWahlHtml(true, true) +
+    '<div class="leiste"><button class="btn primaer" value="ok">Übernehmen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
+    const w = namensWahlLesen(); if (!w) return;
+    const nb = benutzerSetzen(w); toast(nb ? 'Angemeldet als ' + benutzerName(nb) : 'Ohne Namen angemeldet', 'ok');
+    if (nb && !hinweisVerstanden()) setTimeout(function () { ersterStartDialog(); }, 30);
+  });
+}
+// Kürzel für Dateinamen (leer ohne Benutzer)
+function exportKuerzel() { const b = benutzer(); return b ? dateiname(benutzerKuerzel(b)) : ''; }

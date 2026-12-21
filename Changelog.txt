@@ -1,6 +1,53 @@
 MX Check – Changelog
 ====================
 
+Version 1.4.0 – Vorabversion 1, 21.12.2026
+------------------------------------------
+Neu:
+- Erster Start: MX Check fragt einmal, wer an diesem PC arbeitet (aus der
+  Mitarbeiterliste wählen oder eintippen, freiwillig, auch "Name später
+  angeben"), und zeigt einen Hinweis zur Datensicherung, der mit
+  "Verstanden" bestätigt wird. Der Name dient nur dazu, Exporte
+  zuzuordnen: im Dateinamen eines Exports steht das Kürzel, z. B.
+  mxcheck-export_2026-12-21_0930_SM.json. Ohne Namen fragt MX Check beim
+  ersten Export noch einmal.
+- Oben rechts steht der Name. Ein Klick darauf wechselt den Benutzer
+  (kein Passwort). Jeder Benutzer hat eigene Einstellungen.
+- Einstellungen neu geordnet, alles an einer Stelle: Benutzer (Name,
+  Darstellung, Export-Erinnerung), Programmordner (Sicherung),
+  Version & Update, Mitarbeiter und Papierkorb. Die Einstellungen stehen
+  im Programmordner (daten/einstellungen.json) und reisen mit dem Stick.
+- Update-Kanal je Programmordner: "Stabil" (nur freigegebene Versionen)
+  oder "Vorabversionen" (auch Versionen zum Testen, vor der Freigabe). In
+  der Testversion ist "Vorabversionen" vorgewählt. Vorabversionen sind ab
+  jetzt durchnummeriert, z. B. 1.4.0-vorab.1.
+- Mitarbeiter (jetzt unter Einstellungen): Nachname, Vorname und Kürzel
+  getrennt (bisherige Namen werden automatisch am letzten Leerzeichen
+  getrennt), kompakte Tabelle mit sortierbaren Spalten und einer Zeile zum
+  Neuanlegen. Ohne Kürzel gelten die Initialen. Wer schon Zeiten hat, kann
+  nur auf "inaktiv" gesetzt werden.
+- Neue Prüfung: Das Team der letzten Prüfung desselben Kunden wird
+  vorgeschlagen (ohne inaktive Kollegen, Zeiten werden nicht übernommen).
+  Abwählen mit ×, "Leeren" nimmt alle heraus.
+- Papierkorb: Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und
+  Mitarbeiter bleiben 30 Tage wiederherstellbar (Einstellungen ->
+  Papierkorb). Gibt es inzwischen wieder einen gleichnamigen Kunden oder
+  eine Zentrale mit gleichem Technischen Platz, fragt MX Check:
+  "Zusammenführen" (empfohlen) oder "Als Kopie". Was eine ältere Version
+  gelöscht hat, liegt ab dem Update ebenfalls 30 Tage im Papierkorb.
+
+Geändert:
+- Löschen: Kunde und Zentrale lassen sich nur löschen, wenn der Name
+  eingetippt ist; die Rückfrage zeigt, was alles mit gelöscht wird
+  (Zentralen, Prüfungen, Aufträge, Stunden). Der Löschknopf steht nur
+  noch im Bearbeiten-Bereich unten links (rot umrandet).
+- Zentralen sind überall gleich beschriftet: "UZ4 · Name", der Technische
+  Platz klein darunter oder in Klammern (z. B. auf der Auftragsseite und
+  im Fenster "Auftrag für ...").
+- Aufbau bearbeiten: Typ und Ort sind breiter, der volle Text erscheint
+  beim Überfahren mit der Maus.
+- Feedback: Der Name ist mit dem angemeldeten Benutzer vorbelegt.
+
 Version 1.3.3 – 20.12.2026
 --------------------------
 Aufräum-Version: In der Bedienung ändert sich nichts. Das Hauptprogramm

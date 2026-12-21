@@ -14,6 +14,12 @@ name: Release erstellen
 # eingetragen und auf main gepusht wird. Steht die Nummer schon beim ersten
 # Push der Version drin ("direkt freigeben"), entsteht gleich ein normales
 # Release.
+#
+# Ab 1.4.0 werden Vorabversionen durchnummeriert (1.4.0-vorab.1, -vorab.2 …) und
+# sind immer Vorabversionen. Freigegeben wird dann die Version ohne Zusatz
+# (z. B. 1.4.0): VERSION auf 1.4.0 setzen und 1.4.0 im selben Push in
+# .github/freigeben.txt eintragen ("direkt freigeben"). Programme mit dem
+# Update-Kanal "Vorabversionen" sehen auch die Vorabversionen.
 
 on:
   push:
@@ -36,7 +42,8 @@ jobs:
       - name: Version lesen
         id: v
         run: |
-          VERSION=$(grep -oP "const VERSION = '\K[0-9]+\.[0-9]+\.[0-9]+" app/js/app.js | head -1)
+          # ab 1.4.0 auch durchnummerierte Vorabversionen, z. B. 1.4.0-vorab.1 (immer Vorabversion)
+          VERSION=$(grep -oP "const VERSION = '\K[0-9]+\.[0-9]+\.[0-9]+(-vorab\.[0-9]+)?" app/js/app.js | head -1)
           if [ -z "$VERSION" ]; then echo "Keine VERSION in app/js/app.js gefunden"; exit 1; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION"
@@ -101,6 +108,7 @@ jobs:
         id: frei
         run: |
           V="${{ steps.v.outputs.version }}"
+          if [[ "$V" == *-vorab.* ]]; then echo "vorab=ja" >> "$GITHUB_OUTPUT"; echo "Version $V: durchnummerierte Vorabversion"; exit 0; fi
           if [ -f .github/freigeben.txt ] && grep -qP "^\s*v?\Q$V\E\s*(#.*)?$" .github/freigeben.txt; then
             echo "vorab=nein" >> "$GITHUB_OUTPUT"; echo "Version $V steht in freigeben.txt: normales Release"
           else

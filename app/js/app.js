@@ -126,23 +126,81 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.3.3';
+const VERSION = '1.4.0-vorab.1';
+// Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
+const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
 const NAME = 'MX Check';
 document.addEventListener('DOMContentLoaded', function () { const m = document.querySelector('.marke'); if (m) m.innerHTML = '<span class="logo">MX</span> Check <small class="version">' + VERSION_TEXT + '</small>'; document.title = NAME + ' ' + VERSION_TEXT; kopfKnoepfe(); });
 
+// ---------- Einstellungen (1.4.0): Benutzer und Programmordner getrennt ----------
+// Benutzer-Einstellungen (Name, Darstellung, Export-Erinnerung) gelten je Benutzer, Programmordner-Einstellungen
+// (Update-Kanal, Sicherungen) für den Ordner, in dem MX Check liegt. Beides steht in einer Datei im Programmordner
+// (daten/einstellungen.json, reist mit dem Stick) und als Kopie im Browser (gilt dann auch ohne Programmordner).
+// Die Datendatei bleibt davon unberührt; nur das Datum des letzten Exports steht weiter dort.
+// Aufbau (Version 1, so vorbereitet, dass sich die Datei später exportieren/laden lässt):
+//   { version, aktuell: Benutzer-ID, spaeter, verstandenOhneName, gast: {design, exportHinweis},
+//     benutzer: [{ id, maId, vorname, nachname, kuerzel, design, exportHinweis, hinweisVerstanden, geaendert }],
+//     ordner: { updateKanal, sicherungAn, sicherungAnzahl, geaendert }, geaendert }
+const ES_KEY = 'mxcheck-einstellungen' + PROFIL;
+const ES_DATEI = 'einstellungen.json';
+const DESIGN_KEY = 'mxcheck-design'; // bis 1.3.3: Darstellung je PC; bleibt als Startwert und für den Abgleich zwischen Tabs
+function esNormalisieren(e) {
+  e = e && typeof e === 'object' ? e : {};
+  e.version = 1; e.benutzer = Array.isArray(e.benutzer) ? e.benutzer.filter(function (b) { return b && b.id; }) : [];
+  e.ordner = e.ordner && typeof e.ordner === 'object' ? e.ordner : {}; e.gast = e.gast && typeof e.gast === 'object' ? e.gast : {};
+  if (!e.gast.design) { let d = null; try { d = localStorage.getItem(DESIGN_KEY); } catch (x) { /* egal */ } if (d) e.gast.design = d; }
+  if (e.aktuell && !e.benutzer.some(function (b) { return b.id === e.aktuell; })) e.aktuell = '';
+  return e;
+}
+let ES = (function () { let t = null; try { t = JSON.parse(localStorage.getItem(ES_KEY) || 'null'); } catch (e) { /* egal */ } return esNormalisieren(t); })();
+let esTimer = null;
+function esSpeichern() {
+  ES.geaendert = Date.now();
+  try { localStorage.setItem(ES_KEY, JSON.stringify(ES)); } catch (e) { /* egal */ }
+  clearTimeout(esTimer); esTimer = setTimeout(esInOrdner, 300);
+}
+async function esInOrdner() {
+  if (!ordnerHandle) return;
+  try { await dateiSchreiben(await unterordner('daten'), ES_DATEI, JSON.stringify(ES, null, 1)); } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); }
+}
+// Programmordner gewählt: Datei lesen und mit dem Stand im Browser zusammenführen (je Benutzer gewinnt der neuere Stand)
+async function esAusOrdner() {
+  if (!ordnerHandle) return;
+  let f = null;
+  try { const fh = await (await unterordner('daten')).getFileHandle(ES_DATEI); f = esNormalisieren(JSON.parse(await (await fh.getFile()).text())); } catch (e) { f = null; }
+  if (f) {
+    const lokal = ES; const erg = esNormalisieren(JSON.parse(JSON.stringify(f)));
+    lokal.benutzer.forEach(function (b) { const i = erg.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) erg.benutzer.push(b); else if ((b.geaendert || 0) > (erg.benutzer[i].geaendert || 0)) erg.benutzer[i] = b; });
+    if ((lokal.ordner.geaendert || 0) > (erg.ordner.geaendert || 0)) erg.ordner = lokal.ordner;
+    // Wer zuletzt an diesem Stick gearbeitet hat, steht in der Datei; fehlt dort jemand, gilt der Stand im Browser
+    if (!erg.aktuell && lokal.aktuell) erg.aktuell = lokal.aktuell;
+    if (!erg.verstandenOhneName && lokal.verstandenOhneName) erg.verstandenOhneName = lokal.verstandenOhneName;
+    if (lokal.spaeter && !erg.aktuell) erg.spaeter = true;
+    ES = esNormalisieren(erg);
+  }
+  try { localStorage.setItem(ES_KEY, JSON.stringify(ES)); } catch (e) { /* egal */ }
+  await esInOrdner(); designAnwenden(); kopfBenutzer();
+}
+function benutzer() { return ES.benutzer.find(function (b) { return b.id === ES.aktuell; }) || null; }
+// Benutzer-Einstellung (Gast = ohne Namen); Programmordner-Einstellung
+function bEinst(k) { const b = benutzer(); const q = b || ES.gast; return q[k]; }
+function bEinstSetzen(k, v) { const b = benutzer(); if (b) { b[k] = v; b.geaendert = Date.now(); } else ES.gast[k] = v; esSpeichern(); }
+function oEinst(k) { return ES.ordner[k]; }
+function oEinstSetzen(k, v) { ES.ordner[k] = v; ES.ordner.geaendert = Date.now(); esSpeichern(); }
+
 // ---------- Darstellung: Hell / Dunkel / wie Windows (1.1.0) ----------
-// Gilt je PC (nicht in der Datendatei). Exporte (PDF/Excel) und Druck bleiben immer hell.
-const DESIGN_KEY = 'mxcheck-design';
+// Gilt ab 1.4.0 je Benutzer (vorher je PC). Exporte (PDF/Excel) und Druck bleiben immer hell.
 const DESIGNS = { auto: 'Wie Windows', hell: 'Hell', dunkel: 'Dunkel' };
 const SVG = function (inhalt) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
 const ICONS = {
   hell: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   dunkel: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   auto: SVG('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'),
+  person: SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   zahnrad: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')
 };
-function designWahl() { let v = null; try { v = localStorage.getItem(DESIGN_KEY); } catch (e) { /* egal */ } return DESIGNS[v] ? v : 'auto'; }
+function designWahl() { const v = bEinst('design'); return DESIGNS[v] ? v : 'auto'; }
 const dunkelAbfrage = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function designAnwenden() {
   const w = designWahl(); const dunkel = w === 'dunkel' || (w === 'auto' && !!(dunkelAbfrage && dunkelAbfrage.matches));
@@ -150,17 +208,23 @@ function designAnwenden() {
   const b = document.getElementById('designKnopf');
   if (b) { b.innerHTML = ICONS[w]; b.title = 'Darstellung: ' + DESIGNS[w] + (w === 'auto' ? ' (zurzeit ' + (dunkel ? 'dunkel' : 'hell') + ')' : '') + ' – klicken zum Wechseln'; }
 }
-function designSetzen(w) { try { localStorage.setItem(DESIGN_KEY, w); } catch (e) { /* egal */ } designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
+function designSetzen(w) { bEinstSetzen('design', w); try { localStorage.setItem(DESIGN_KEY, w); } catch (e) { /* egal */ } designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
 designAnwenden();
 if (dunkelAbfrage) { const f = function () { if (designWahl() === 'auto') designAnwenden(); }; if (dunkelAbfrage.addEventListener) dunkelAbfrage.addEventListener('change', f); else if (dunkelAbfrage.addListener) dunkelAbfrage.addListener(f); }
-window.addEventListener('storage', function (e) { if (e.key === DESIGN_KEY) designAnwenden(); });
+// anderer Tab hat Einstellungen geändert (z. B. Darstellung oder Benutzer gewechselt)
+window.addEventListener('storage', function (e) { if (e.key === ES_KEY && e.newValue) { try { ES = esNormalisieren(JSON.parse(e.newValue)); } catch (x) { return; } designAnwenden(); kopfBenutzer(); } });
 function kopfKnoepfe() {
   const fb = document.getElementById('fbKnopf'); if (!fb || document.getElementById('designKnopf')) return;
   const d = document.createElement('button'); d.type = 'button'; d.id = 'designKnopf'; d.className = 'kopficon';
   d.onclick = function () { const folge = { hell: 'dunkel', dunkel: 'auto', auto: 'hell' }; designSetzen(folge[designWahl()]); toast('Darstellung: ' + DESIGNS[designWahl()]); };
   const z = document.createElement('a'); z.id = 'einstKnopf'; z.className = 'kopficon'; z.href = '#/einstellungen'; z.title = 'Einstellungen'; z.innerHTML = ICONS.zahnrad;
-  fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
-  designAnwenden();
+  // 1.4.0: Name des Benutzers im Kopf, Klick = Benutzer wechseln
+  const bk = document.createElement('button'); bk.type = 'button'; bk.id = 'benutzerKnopf'; bk.className = 'benutzerknopf';
+  bk.onclick = function () { if (D) benutzerWechselnDialog(); };
+  fb.parentNode.insertBefore(bk, fb); fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
+  // 1.4.0: Mitarbeiter stehen unter Einstellungen (die Startdatei wird bei Updates nicht ersetzt, darum hier ausblenden)
+  const ma = document.querySelector('nav a[data-bereich="mitarbeiter"]'); if (ma) ma.remove();
+  designAnwenden(); kopfBenutzer();
 }
 const KOLLEKTIONEN = ['mitarbeiter', 'kunden', 'anlagen', 'pruefungen', 'auftraege', 'planung', 'feedback'];
 
@@ -233,6 +297,7 @@ const JSON_TYP = [{ description: 'MX Check Daten', accept: { 'application/json':
 //   1.0.4           doppelte Mitarbeiter zusammenführen (mitarbeiterEntdoppeln)
 //   1.1.0           Export-Erinnerung: Zählbeginn setzen, wenn noch nie exportiert
 //   1.3.0           Rolle HZ/UZ/EZ/Sonstige + Nummer (rolleNormalisieren); Grenzwertlinien mit Loop/„GW“ (gwZeilenNachziehen)
+//   1.4.0           Mitarbeiter: Vor-/Nachname getrennt (maNamenNormalisieren); Papierkorb: Löschdatum + Aufräumen nach 30 Tagen
 function normalisieren(d) {
   KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
   d.meta = d.meta || {};
@@ -270,7 +335,48 @@ function normalisieren(d) {
   d.auftraege = neu;
   d.meta.version = 2;
   mitarbeiterEntdoppeln(d); // 1.0.4
+  d.mitarbeiter.forEach(maNamenNormalisieren); // 1.4.0
+  papierkorbAufraeumen(d); // 1.4.0
   return d;
+}
+// 1.4.0: Vor- und Nachname getrennt, dazu ein Kürzel. `name` (Vor- + Nachname) wird weiter mitgeschrieben, damit ältere
+// Versionen und der Abgleich ihn kennen. Passt `name` nicht mehr zu Vor-/Nachname (z. B. in einer älteren Version
+// geändert), wird neu am letzten Leerzeichen getrennt; ein einzelnes Wort gilt als Nachname.
+function maNameAus(m) { return [m.vorname, m.nachname].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' '); }
+function maNamenNormalisieren(m) {
+  const n = String(m.name || '').trim().replace(/\s+/g, ' ');
+  if ((m.vorname != null || m.nachname != null) && maNameAus(m) === n) return false;
+  const i = n.lastIndexOf(' '); m.vorname = i > 0 ? n.slice(0, i) : ''; m.nachname = i > 0 ? n.slice(i + 1) : n; if (m.kuerzel == null) m.kuerzel = '';
+  return true;
+}
+// Kürzel: eingetragen oder Initialen (Sascha Muster → SM), nur zur Anzeige
+function maInitialen(m) { return ((String(m.vorname || '').trim()[0] || '') + (String(m.nachname || '').trim()[0] || '')).toUpperCase(); }
+function maKuerzel(m) { return m ? (String(m.kuerzel || '').trim() || maInitialen(m)) : ''; }
+// ---------- Papierkorb (1.4.0) ----------
+// Gelöschtes bleibt 30 Tage ab Löschdatum wiederherstellbar (`geloeschtAm`, reist mit jedem Export; ein Export setzt die
+// Frist nicht zurück). Danach wird nur der Inhalt entfernt – der Lösch-Vermerk (id, geloescht, Löschdatum, Name) bleibt,
+// sonst würde ein alter Export eines Kollegen den Eintrag beim Import zurückholen. Was eine ältere Version gelöscht hat
+// (ohne Löschdatum), bekommt beim ersten Laden das heutige Datum und ist damit ebenfalls 30 Tage wiederherstellbar.
+const PAPIERKORB_TAGE = 30;
+const PK_ARTEN = ['kunden', 'anlagen', 'pruefungen', 'auftraege'];
+// was nach 30 Tagen vom Datensatz bleibt (genug für Anzeige von Verweisen, z. B. alter Auftrag auf gelöschte Zentrale)
+const PK_REST = { kunden: ['name'], anlagen: ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel'], pruefungen: ['kundeId', 'jahr', 'quartal', 'art'], auftraege: ['kundeId', 'zentraleId', 'pruefungId', 'auftragsnummer', 'art'] };
+function pkAblauf(rec) { return rec.geloeschtAm ? new Date(new Date(rec.geloeschtAm).getTime() + PAPIERKORB_TAGE * 864e5) : null; }
+function papierkorbAufraeumen(d) {
+  const jetzt = new Date().toISOString(); let n = 0;
+  PK_ARTEN.concat(['mitarbeiter']).forEach(function (k) { (d[k] || []).forEach(function (r) {
+    if (!r.geloescht) { if (r.geloeschtAm) { delete r.geloeschtAm; delete r.geloeschtMit; } return; }
+    if (!r.geloeschtAm && !r.entfernt && !r.zusammengefuehrtMit) {
+      r.geloeschtAm = jetzt;
+      // ältere Version hat den Kunden samt allem gelöscht: beim Wiederherstellen des Kunden mit zurückholen
+      if (k !== 'kunden' && k !== 'mitarbeiter' && r.kundeId && !r.geloeschtMit && (d.kunden || []).some(function (x) { return x.id === r.kundeId && x.geloescht; })) r.geloeschtMit = r.kundeId;
+    }
+    if (k === 'mitarbeiter' || !r.geloeschtAm || pkAblauf(r) > new Date()) return;
+    // auch bei schon entfernten: ein Import kann Inhalt (z. B. Zeiten) wieder angehängt haben
+    Object.keys(r).forEach(function (f) { if (['id', 'geloescht', 'geloeschtAm', 'geloeschtMit', 'geaendert', 'zusammengefuehrtMit', 'entfernt'].concat(PK_REST[k]).indexOf(f) < 0) delete r[f]; });
+    if (!r.entfernt) { r.entfernt = true; n++; }
+  }); });
+  return n;
 }
 // 1.3.0: Grenzwertlinien in der Prüfliste mit Loop = Liniennummer und Adresse „GW“ (bisher leer). Nur leere Felder werden gefüllt.
 function gwZeilenNachziehen(z) {
@@ -340,7 +446,7 @@ async function dateiLaden(handle) {
   await kvSet(HANDLE_KEY, handle);
   await jetztSpeichern();
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
-  wasIstNeu(vorherV); exportBandZeigen(); taeglicheSicherung(false);
+  nachDemStart(vorherV); exportBandZeigen(); taeglicheSicherung(false);
 }
 async function istProgrammordner(dir) {
   try { await dir.getFileHandle(STARTDATEI); return true; } catch (e) { return false; }
@@ -355,6 +461,7 @@ async function ordnerOeffnen(dir, quelle) {
   if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
   ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir);
   const dd = await unterordner('daten'); await unterordner('feedback');
+  await esAusOrdner(); // 1.4.0: Einstellungen aus dem Programmordner (Benutzer, Update-Kanal, Sicherung)
   const fh = await datendateiImOrdner(dd);
   if (fh) return dateiLaden(fh);
   // Noch keine Datendatei im Ordner: vorhandene Daten anbieten
@@ -422,7 +529,7 @@ async function startDialog() {
       else if (b.dataset.s === 'ordnerNeu') { await ordnerWaehlen(); }
       else if (b.dataset.s === 'letzte') { if (await letzter.requestPermission({ mode: 'readwrite' }) !== 'granted') return toast('Zugriff wurde nicht erlaubt.', 'fehler'); await dateiLaden(letzter); }
       else if (b.dataset.s === 'oeffnen') { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) !== 'granted') return; await dateiLaden(hd); }
-      else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); wasIstNeu(roh && (roh.meta || {}).appVersion); exportBandZeigen(); }
+      else if (b.dataset.s === 'lokal') { const roh = lokal ? JSON.parse(lokal) : null; D = normalisieren(roh || leer()); modus = 'lokal'; fileHandle = null; jetztSpeichern(); box.hidden = true; route(); nachDemStart(roh && (roh.meta || {}).appVersion); exportBandZeigen(); }
     } catch (err) { if (err.name !== 'AbortError') { console.error(err); toast('Fehler: ' + err.message, 'fehler'); } }
   };
 }
@@ -441,8 +548,15 @@ function bandAnlegen(id) {
 // ---------- Export-Erinnerung (1.1.0) ----------
 const EXPORT_HINWEIS = { woche: { t: 'Wöchentlich', stufen: [7, 14, 30] }, monat: { t: 'Monatlich', stufen: [30, 45, 60] }, aus: { t: 'Aus', stufen: null } };
 const EXP_WEG_KEY = 'mxcheck-exporthinweis-weg' + PROFIL;
-function einst(k) { const e = (D && D.meta.einstellungen) || {}; const std = { sicherungAn: true, sicherungAnzahl: 10, exportHinweis: 'woche' }; return e[k] !== undefined ? e[k] : std[k]; }
-function einstSetzen(k, v) { D.meta.einstellungen = D.meta.einstellungen || {}; D.meta.einstellungen[k] = v; speichern(); }
+// 1.4.0: Sicherung gilt je Programmordner, Export-Erinnerung je Benutzer. Bis 1.3.3 stand beides in der Datendatei
+// (D.meta.einstellungen) – das bleibt als Vorgabe, bis die Einstellung einmal neu gesetzt wird.
+const EINST_ORDNER = { sicherungAn: true, sicherungAnzahl: true, updateKanal: true };
+function einst(k) {
+  const alt = (D && D.meta.einstellungen) || {}; const std = { sicherungAn: true, sicherungAnzahl: 10, exportHinweis: 'woche', updateKanal: CFG('TEST') ? 'vorab' : 'stabil' };
+  const v = EINST_ORDNER[k] ? oEinst(k) : bEinst(k);
+  return v !== undefined && v !== null ? v : alt[k] !== undefined ? alt[k] : std[k];
+}
+function einstSetzen(k, v) { if (EINST_ORDNER[k]) oEinstSetzen(k, v); else bEinstSetzen(k, v); }
 function exportTage() {
   const ab = D.meta.letzterExport || D.meta.exportZaehlungAb; if (!ab) return 0;
   const a = new Date(ab); a.setHours(0, 0, 0, 0); const j = new Date(); j.setHours(0, 0, 0, 0);

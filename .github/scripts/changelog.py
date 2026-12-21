@@ -108,8 +108,9 @@ def main():
         return
     teile = abschnitte(QUELLE.read_text(encoding="utf-8-sig"))
     if len(sys.argv) >= 3 and sys.argv[1] == "abschnitt":
+        gesucht = re.sub(r"-vorab\.\d+$", "", sys.argv[2])  # Vorabversion 1.4.0-vorab.1 -> Abschnitt 1.4.0
         for t in teile:
-            if t["version"] == sys.argv[2]:
+            if t["version"] == gesucht:
                 print(koerper(t["zeilen"]))
                 return
         sys.exit("Version %s nicht in Changelog.txt gefunden" % sys.argv[2])
