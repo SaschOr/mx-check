@@ -321,6 +321,8 @@ AKT.maAnlegen = function () {
   const m = { id: uid(), vorname: v, nachname: n, kuerzel: k, aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m);
   const dop = alle('mitarbeiter').find(function (x) { return maSchluessel(x.name) === maSchluessel(m.name); });
   if (dop) return toast('„' + m.name + '“ gibt es schon' + (dop.aktiv === false ? ' (inaktiv – Häkchen „Aktiv“ setzen)' : '') + '.', 'fehler');
+  const ali = D.mitarbeiter.find(function (x) { return x.zusammengefuehrtMit && x.zusammenVonHand && maSchluessel(x.name) === maSchluessel(m.name); });
+  if (ali) { const zz = finde('mitarbeiter', ali.zusammengefuehrtMit); return toast('„' + m.name + '“ wurde mit ' + (zz ? zz.name : 'einem anderen Mitarbeiter') + ' zusammengeführt und kann nicht neu angelegt werden.', 'fehler'); }
   D.mitarbeiter.push(m); speichern(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
   const f = $('#maNeuV'); if (f) f.focus();
 };
@@ -330,6 +332,154 @@ AKT.maWeg = function (b) {
   const m = finde('mitarbeiter', b.dataset.id); const n = maZeitenAnzahl(m.id);
   if (n) return toast(m.name + ' hat ' + n + ' Zeiteinträge und kann nur auf „inaktiv“ gesetzt werden (Häkchen „Aktiv“ weg).', 'fehler');
   if (!confirm(m.name + ' löschen? (' + PAPIERKORB_TAGE + ' Tage im Papierkorb wiederherstellbar)')) return; inPapierkorb(m); speichern(); neuZeichnen();
+};
+// ---------- Mitarbeiter zusammenführen (1.5.1) ----------
+// Für Tippfehler-Doppelte (z. B. „M. Muster“ und „Max Muster“): Alles vom Doppelten geht auf den gewählten
+// Mitarbeiter über (Zeiten, Teams der Prüfungen, Aufträge, Planung, Benutzer dieses Programmordners). Der Doppelte bleibt als
+// Verweis (`zusammengefuehrtMit` + `zusammenVonHand`) in den Daten: ältere Exporte mit seiner ID oder seinem Namen landen
+// beim Import automatisch beim richtigen Mitarbeiter (mitarbeiterEntdoppeln), ältere Versionen folgen dem Verweis über die ID.
+function maUmfang(id) {
+  const u = { zeiten: 0, auftraege: 0, pruefungen: 0, planung: 0, benutzer: 0 };
+  alle('auftraege').forEach(function (a) { const n = a.zeiten.filter(function (z) { return z.mitarbeiterId === id; }).length; u.zeiten += n; if (n || a.mitarbeiter.indexOf(id) >= 0) u.auftraege++; });
+  alle('pruefungen').forEach(function (p) { if ((p.mitarbeiter || []).indexOf(id) >= 0) u.pruefungen++; });
+  alle('planung').forEach(function (p) { if (p.mitarbeiterId === id) u.planung++; });
+  u.benutzer = ES.benutzer.filter(function (b) { return b.maId === id; }).length;
+  return u;
+}
+function maUmfangText(u) {
+  const t = [];
+  const z = function (n, e, m) { if (n) t.push(n + ' ' + (n === 1 ? e : m)); };
+  z(u.zeiten, 'Zeiteintrag', 'Zeiteinträge'); z(u.auftraege, 'Auftrag', 'Aufträge'); z(u.pruefungen, 'Prüfungs-Team', 'Prüfungs-Teams'); z(u.planung, 'Planungseintrag', 'Planungseinträge'); z(u.benutzer, 'Benutzer an diesem PC', 'Benutzer an diesem PC');
+  return t.length ? t.join(', ') : 'keine Einträge';
+}
+// gleicher Auftrag + gleicher Tag bei beiden: wird nicht still addiert, sondern nachgefragt
+function maKonflikte(wegId, zielId) {
+  const k = [];
+  alle('auftraege').forEach(function (a) {
+    a.zeiten.forEach(function (zw) {
+      if (zw.mitarbeiterId !== wegId) return;
+      const zz = a.zeiten.find(function (x) { return x.mitarbeiterId === zielId && x.datum === zw.datum; });
+      if (zz) k.push({ a: a, weg: zw, ziel: zz });
+    });
+  });
+  return k.sort(function (x, y) { return String(x.weg.datum).localeCompare(String(y.weg.datum)); });
+}
+function zeitKurz(z) { return (z.von || '?') + '–' + (z.bis || '?') + (z.pauseMin ? ', Pause ' + z.pauseMin + ' min' : '') + ' = ' + zahl(z.std) + ' Std.' + (z.notiz ? ' (' + z.notiz + ')' : ''); }
+function maZusammenAusfuehren(weg, ziel, wahl) {
+  // 1. doppelte Tage: der nicht gewählte Eintrag wird entfernt (mit Grabstein, damit ein Import ihn nicht zurückholt)
+  maKonflikte(weg.id, ziel.id).forEach(function (k, i) {
+    const raus = wahl[i] === 'weg' ? k.ziel : k.weg;
+    const idx = k.a.zeiten.indexOf(raus); if (idx >= 0) zeitEntfernen(k.a, idx);
+    k.a.geaendert = Date.now();
+  });
+  // 2. übrige Zeiten des Doppelten umschreiben (mit Zeitstempel, damit sie beim Abgleich gelten)
+  D.auftraege.forEach(function (a) {
+    let n = 0; (a.zeiten || []).forEach(function (z) { if (z.mitarbeiterId === weg.id) { z.mitarbeiterId = ziel.id; z.geaendert = Date.now(); n++; } });
+    if (n || (a.mitarbeiter || []).indexOf(weg.id) >= 0) a.geaendert = Date.now();
+  });
+  (D.pruefungen || []).forEach(function (p) { if ((p.mitarbeiter || []).indexOf(weg.id) >= 0) p.geaendert = Date.now(); });
+  // 3. Verweis setzen; Teams, Aufträge und Planung schreibt mitarbeiterEntdoppeln um (wie beim Import)
+  if (!String(ziel.kuerzel || '').trim() && String(weg.kuerzel || '').trim()) ziel.kuerzel = weg.kuerzel;
+  if (weg.aktiv !== false && ziel.aktiv === false) ziel.aktiv = true;
+  ziel.nichtGleich = (ziel.nichtGleich || []).filter(function (x) { return x !== weg.id; }); if (!ziel.nichtGleich.length) delete ziel.nichtGleich;
+  D.mitarbeiter.forEach(function (m) { if (m.zusammengefuehrtMit === weg.id) { m.zusammengefuehrtMit = ziel.id; m.geaendert = Date.now(); } }); // frühere Verweise auf den Doppelten
+  weg.geloescht = true; weg.zusammengefuehrtMit = ziel.id; weg.zusammenVonHand = true; weg.zusammenAm = new Date().toISOString(); weg.geaendert = Date.now(); ziel.geaendert = Date.now();
+  mitarbeiterEntdoppeln(D);
+  // gleiche Planung doppelt (beide waren für denselben Tag + Auftrag eingeplant): nur einmal behalten
+  const pl = {};
+  D.planung.forEach(function (p) {
+    if (p.geloescht || p.mitarbeiterId !== ziel.id) return; const s = [p.datum, p.kat, p.auftragId || '', p.text || ''].join('|');
+    if (pl[s]) { p.geloescht = true; p.geaendert = Date.now(); } else pl[s] = p;
+  });
+  // 4. Benutzer dieses Programmordners: Einträge des Doppelten zeigen jetzt auf den richtigen Mitarbeiter
+  const bWeg = ES.benutzer.filter(function (b) { return b.maId === weg.id; });
+  if (bWeg.length) {
+    const bZiel = ES.benutzer.find(function (b) { return b.maId === ziel.id; });
+    bWeg.forEach(function (b) {
+      if (bZiel) { if (ES.aktuell === b.id) ES.aktuell = bZiel.id; ES.benutzer.splice(ES.benutzer.indexOf(b), 1); return; }
+      b.maId = ziel.id; b.vorname = ziel.vorname || ''; b.nachname = ziel.nachname || ''; b.kuerzel = ziel.kuerzel || ''; b.geaendert = Date.now();
+    });
+    esSpeichern(); kopfBenutzer();
+  }
+}
+AKT.maZusammen = function (b) { maZusammenDialog(b.dataset.id, b.dataset.ziel || ''); };
+function maZusammenDialog(wegId, zielId, wahl) {
+  const weg = finde('mitarbeiter', wegId); if (!weg || weg.geloescht) return;
+  const andere = maSortiert().filter(function (m) { return m.id !== weg.id; });
+  const vorschlag = maAehnlichePaare().filter(function (p) { return p[0].id === weg.id || p[1].id === weg.id; }).map(function (p) { return p[0].id === weg.id ? p[1] : p[0]; });
+  const ziel = zielId ? finde('mitarbeiter', zielId) : null;
+  const u = maUmfang(weg.id); const konf = ziel ? maKonflikte(weg.id, ziel.id) : [];
+  wahl = wahl || {};
+  const opt = function (m) { return '<option value="' + m.id + '"' + (ziel && ziel.id === m.id ? ' selected' : '') + '>' + h(m.nachname ? m.nachname + (m.vorname ? ', ' + m.vorname : '') : m.name) + (m.aktiv === false ? ' (inaktiv)' : '') + '</option>'; };
+  dialog('<h3>Mitarbeiter zusammenführen</h3>' +
+    '<p>Doppelter Eintrag (z. B. Tippfehler): <b>' + h(weg.name) + '</b>' + (weg.kuerzel ? ' (' + h(weg.kuerzel) + ')' : '') + '</p>' +
+    feld('Zusammenführen mit (dieser Name bleibt)', '<select id="mzZiel"><option value="">– bitte wählen –</option>' +
+      (vorschlag.length ? '<optgroup label="Ähnlicher Name">' + vorschlag.map(opt).join('') + '</optgroup>' : '') +
+      '<optgroup label="Alle Mitarbeiter">' + andere.filter(function (m) { return vorschlag.indexOf(m) < 0; }).map(opt).join('') + '</optgroup></select>') +
+    (ziel ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> „' + h(weg.name) + '“ verschwindet aus der Liste. Auf <b>' + h(ziel.name) + '</b> gehen über: ' + h(maUmfangText(u)) + '. Vorher wird eine Sicherung angelegt (Art „Vor Zusammenführen“).' +
+      ' Bringt ein Import später noch alte Daten mit „' + h(weg.name) + '“, landen sie automatisch bei ' + h(ziel.name) + '.</div>' : '<p class="hinweis">Übernommen werden: ' + h(maUmfangText(u)) + '.</p>') +
+    (konf.length ? '<h4>Gleicher Tag im selben Auftrag – welcher Eintrag gilt?</h4><p class="hinweis">Beide haben an diesen Tagen im selben Auftrag Zeiten. Pro Tag bleibt ein Eintrag, die Stunden werden nicht addiert.</p>' +
+      '<div class="tabwrap"><table class="liste mzkonf"><thead><tr><th>Tag · Auftrag</th><th>' + h(ziel.name) + '</th><th>' + h(weg.name) + '</th></tr></thead><tbody>' + konf.map(function (k, i) {
+        const nm = 'mzK' + i; const an = wahl[i];
+        return '<tr><td>' + h(de(k.weg.datum)) + '<br><small>' + h(kundeName(k.a.kundeId) + ' · ' + k.a.art + (k.a.auftragsnummer ? ' ' + k.a.auftragsnummer : '')) + '</small></td>' +
+          '<td><label class="chk"><input type="radio" name="' + nm + '" value="ziel" required' + (an === 'ziel' ? ' checked' : '') + '> ' + h(zeitKurz(k.ziel)) + '</label></td>' +
+          '<td><label class="chk"><input type="radio" name="' + nm + '" value="weg" required' + (an === 'weg' ? ' checked' : '') + '> ' + h(zeitKurz(k.weg)) + '</label></td></tr>';
+      }).join('') + '</tbody></table></div>' : '') +
+    '<div class="leiste"><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button></div>', async function (dlg) {
+    const z2 = finde('mitarbeiter', ($('#mzZiel', dlg) || {}).value); if (!z2 || z2.id !== (ziel && ziel.id)) return;
+    const w = {}; konf.forEach(function (k, i) { const r = dlg.querySelector('input[name="mzK' + i + '"]:checked'); w[i] = r ? r.value : ''; });
+    if (konf.some(function (k, i) { return !w[i]; })) { toast('Bitte für jeden doppelten Tag wählen, welcher Eintrag gilt.', 'fehler'); return maZusammenDialog(weg.id, ziel.id, w); }
+    await jetztSpeichern();
+    const vorher = JSON.stringify(D); let gesichert = null;
+    if (ordnerHandle) { gesichert = await sicherungAnlegen(vorher, 'vor-zusammenfuehren'); if (!gesichert) return toast('Abgebrochen: Der jetzige Stand konnte nicht gesichert werden. Nichts wurde verändert.', 'fehler'); }
+    else { gesichert = DATEINAME.replace(/\.json$/i, '') + '_vor-zusammenfuehren_' + sichZeitstempel() + '.json'; download(new Blob([vorher], { type: 'application/json' }), gesichert); }
+    const wegName = weg.name;
+    maZusammenAusfuehren(weg, z2, w);
+    await jetztSpeichern(); neuZeichnen();
+    toast('„' + wegName + '“ mit ' + z2.name + ' zusammengeführt. Sicherung: ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'Downloads (' + gesichert + ')') + '.', 'ok');
+  });
+  // Ziel gewählt: Fenster mit Umfang und doppelten Tagen neu aufbauen
+  const s = $('#mzZiel'); if (s) s.addEventListener('change', function () { const d = $('#dialog'); d.onclose = null; d.close(); maZusammenDialog(weg.id, s.value); });
+}
+// ---------- Ähnliche Namen (1.5.1) ----------
+// Hinweis „vielleicht dieselbe Person?“: Nachname gleich oder nur 1–2 Buchstaben anders (Meier/Maier) UND Vornamen passen
+// zusammen (gleich, einer fehlt, einer ist nur die Abkürzung wie „M.“ zu „Max“, oder 1 Buchstabe anders).
+// Gleicher Vorname bei anderem Nachnamen löst nichts aus. „Ist nicht dieselbe Person“ merkt sich das Paar (`nichtGleich`).
+function levenshtein(a, b) {
+  if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let v = []; for (let j = 0; j <= b.length; j++) v[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    const n = [i];
+    for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    v = n;
+  }
+  return v[b.length];
+}
+function maNorm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+function vornamenPassen(a, b) {
+  a = maNorm(a); b = maNorm(b);
+  if (!a || !b || a === b) return true;
+  const abk = function (x) { return /^[^\s.]{1,2}\.?$/.test(x); };
+  if (abk(a) || abk(b)) return a[0] === b[0];
+  return Math.min(a.length, b.length) >= 4 && levenshtein(a, b) <= 1;
+}
+function maAehnlich(a, b) {
+  if ((a.nichtGleich || []).indexOf(b.id) >= 0 || (b.nichtGleich || []).indexOf(a.id) >= 0) return false;
+  const na = maNorm(a.nachname), nb = maNorm(b.nachname); if (!na || !nb) return false;
+  if (maSchluessel(a.name) === maSchluessel(b.name)) return true;
+  const d = na === nb ? 0 : levenshtein(na, nb); const kurz = Math.min(na.length, nb.length);
+  if (d > 2 || (d === 1 && kurz < 4) || (d === 2 && kurz < 7)) return false;
+  return vornamenPassen(a.vorname, b.vorname);
+}
+function maAehnlichePaare() {
+  const l = maSortiert(); const p = [];
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (maAehnlich(l[i], l[j])) p.push([l[i], l[j]]);
+  return p;
+}
+AKT.maNichtGleich = function (b) {
+  const a = finde('mitarbeiter', b.dataset.a1), c = finde('mitarbeiter', b.dataset.a2); if (!a || !c) return;
+  a.nichtGleich = (a.nichtGleich || []).concat([c.id]).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
+  touch(a); neuZeichnen(); toast('Gemerkt: ' + a.name + ' und ' + c.name + ' sind verschiedene Personen.', 'ok');
 };
 // Export (1.4.0): Kürzel des Benutzers im Dateinamen; ohne Namen wird beim ersten Export einmal gefragt
 AKT.datenExport = function () {

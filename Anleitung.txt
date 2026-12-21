@@ -70,6 +70,9 @@ Ablauf
    Den Gesamtstamm aller Kollegen gibt es unter Einstellungen -> Mitarbeiter
    (Nachname, Vorname, Kürzel, Aktiv; Spaltenköpfe sortieren, letzte Zeile = neu anlegen).
    Wer schon Zeiten hat, kann nur auf "inaktiv" gesetzt werden.
+   Doppelte Einträge (z. B. Tippfehler) mit ⇄ zusammenführen: Zeiten, Teams, Aufträge
+   und Planung gehen auf den gewählten Mitarbeiter über, vorher gibt es eine Sicherung.
+   Ähnliche Namen meldet die Seite selbst ("Zusammenführen" oder "Ist nicht dieselbe Person").
    Welche Kollegen eine neue Datendatei schon enthält, steht in "mitarbeiter.js"
    im Programmordner (mit dem Editor änderbar).
 4. Auftrag öffnen: oben Richtzeit, verbraucht, noch übrig und Belastung, unten die Übersicht der

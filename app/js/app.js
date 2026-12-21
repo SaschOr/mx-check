@@ -152,7 +152,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.5.0';
+const VERSION = '1.5.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -615,6 +615,16 @@ function gwZeilenNachziehen(z) {
 function maSchluessel(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 function mitarbeiterEntdoppeln(d) {
   const map = {}; const gruppen = {};
+  // 1.5.1: Von Hand zusammengeführte Namen (z. B. ein Tippfehler) bleiben ein Verweis auf den richtigen Mitarbeiter.
+  // Bringt ein Import denselben Namen mit einer anderen ID (Datendatei eines Kollegen), landet er automatisch dort.
+  const alias = {};
+  d.mitarbeiter.forEach(function (m) { if (m.zusammengefuehrtMit && m.zusammenVonHand) { const k = maSchluessel(m.name); if (k) alias[k] = m.zusammengefuehrtMit; } });
+  const aliasZiel = function (id) { const ids = {}; d.mitarbeiter.forEach(function (x) { if (x.zusammengefuehrtMit) ids[x.id] = x.zusammengefuehrtMit; }); let n = 0; while (ids[id] && n++ < 20) id = ids[id]; return id; };
+  d.mitarbeiter.forEach(function (m) {
+    if (m.zusammengefuehrtMit || m.geloescht) return; const k = maSchluessel(m.name); if (!k || !alias[k]) return;
+    const z = aliasZiel(alias[k]); if (z === m.id) return;
+    m.geloescht = true; m.zusammengefuehrtMit = z; m.zusammenVonHand = true; m.geaendert = Date.now();
+  });
   d.mitarbeiter.forEach(function (m) {
     if (m.zusammengefuehrtMit) { map[m.id] = m.zusammengefuehrtMit; return; }
     if (m.geloescht) return; const k = maSchluessel(m.name); if (!k) return;
@@ -849,12 +859,13 @@ const SICH_ARTEN = {
   programm: { t: 'Programm vor Update', anzahl: 5, programm: true },
   'vor-import': { t: 'Vor Import', anzahl: 10 },
   'vor-wiederherstellen': { t: 'Vor Wiederherstellen', anzahl: 5 },
+  'vor-zusammenfuehren': { t: 'Vor Zusammenführen', anzahl: 5 },
   manuell: { t: 'Jetzt sichern', anzahl: 0 }
 };
 function sichAnzahl(art) { const a = SICH_ARTEN[art]; return typeof a.anzahl === 'function' ? a.anzahl() : a.anzahl; }
 function sichArtVonName(n) {
   if (/^programm_v.*\.zip$/i.test(n)) return 'programm';
-  const m = String(n).match(/_(taeglich|vor-v[^_]*|vor-import|vor-wiederherstellen|manuell)_\d{4}-\d{2}-\d{2}_\d{4,6}\.json$/i);
+  const m = String(n).match(/_(taeglich|vor-v[^_]*|vor-import|vor-wiederherstellen|vor-zusammenfuehren|manuell)_\d{4}-\d{2}-\d{2}_\d{4,6}\.json$/i);
   if (!m) return null;
   return /^vor-v/i.test(m[1]) ? 'vor-update' : m[1].toLowerCase();
 }
@@ -1069,6 +1080,18 @@ function auftragZusammen(lok, fr) {
   erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
   return erg;
 }
+// 1.5.1: Mitarbeiter beim Import: ein Zusammenführen-Verweis bleibt immer erhalten (auch wenn der andere Rechner den
+// Eintrag später noch geändert hat), „Ist nicht dieselbe Person“ gilt von beiden Seiten.
+function maRecZusammen(lok, fr) {
+  // Rang: von Hand zusammengeführt > automatisch zusammengeführt (gleicher Name) > normal; bei gleichem Rang der neuere
+  const rang = function (m) { return m.zusammengefuehrtMit ? (m.zusammenVonHand ? 2 : 1) : 0; };
+  const rl = rang(lok), rf = rang(fr);
+  const erg = Object.assign({}, rl > rf ? lok : rf > rl ? fr : (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok);
+  const ng = (lok.nichtGleich || []).concat(fr.nichtGleich || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  if (ng.length) erg.nichtGleich = ng; else delete erg.nichtGleich;
+  erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
+  return erg;
+}
 function zusammenfuehren(fremd) {
   fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
   KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
@@ -1076,6 +1099,7 @@ function zusammenfuehren(fremd) {
     if (i < 0) { D[k].push(r); stat.neu++; }
     else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
+    else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
   }); });
   const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;

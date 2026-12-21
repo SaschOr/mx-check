@@ -397,6 +397,14 @@ html.dunkel .hinweisbox.ok{background:#12301c;border-color:#166534;border-left-c
 html.dunkel .hinweisbox.ok>b{color:#4ade80}
 html.dunkel .dezentwahl{color:#b0b5bd}
 
+/* 1.5.1: Mitarbeiter zusammenführen, Hinweis ähnliche Namen */
+.matab td.aktionen{width:70px;white-space:nowrap}
+.x.zus{font-size:16px}
+.x.zus:hover{color:var(--blau)}
+.maaehnlich .mapaar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.mzkonf td{vertical-align:top}
+.mzkonf label.chk{font-weight:normal}
+html.dunkel .x.zus:hover{color:#7aa7ff}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}

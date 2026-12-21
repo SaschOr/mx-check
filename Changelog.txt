@@ -1,6 +1,29 @@
 MX Check – Changelog
 ====================
 
+Version 1.5.1 – Vorabversion 1, 21.12.2026
+------------------------------------------
+Neu:
+- Mitarbeiter zusammenführen: Unter Einstellungen -> Mitarbeiter steht neben
+  dem × ein ⇄. Damit führst du einen doppelten Eintrag (z. B. Tippfehler) mit
+  dem richtigen Mitarbeiter zusammen. Alles vom doppelten Eintrag geht über:
+  Zeiten, Aufträge, Teams der Prüfungen, Planung und der Benutzer an diesem PC.
+- Vorher zeigt MX Check, was übernommen wird (z. B. "3 Zeiteinträge,
+  1 Auftrag"), und legt eine Sicherung an (Art "Vor Zusammenführen").
+- Haben beide am selben Tag im selben Auftrag Zeiten, fragt MX Check, welcher
+  Eintrag gilt. Die Stunden werden nicht addiert.
+- Der doppelte Eintrag bleibt als Verweis in den Daten. Bringt ein Import
+  später noch alte Daten mit dem doppelten Namen, landen sie automatisch beim
+  richtigen Mitarbeiter. Der Name lässt sich nicht neu anlegen.
+- Hinweis "Ähnliche Namen": Die Mitarbeiter-Seite meldet Namen, die
+  vielleicht dieselbe Person sind (Nachname gleich oder nur 1–2 Buchstaben
+  anders, Vorname gleich oder nur abgekürzt). Ein gleicher Vorname allein
+  löst nichts aus. Mit "Ist nicht dieselbe Person" ist der Hinweis für das
+  Paar weg, auch auf anderen PCs nach dem Abgleich.
+Hinweis:
+- Ältere Versionen folgen dem Verweis ebenfalls: Zeiten des doppelten
+  Eintrags erscheinen dort beim richtigen Mitarbeiter.
+
 Version 1.5.0 – Prüfstand – 21.12.2026
 --------------------------------------
 Neu:

@@ -721,17 +721,25 @@ function mitarbeiterSeite() {
   const b = benutzer(); const bm = b && benutzerMa(b);
   const kzAnz = {}; list.forEach(function (m) { const k = maKuerzel(m).toUpperCase(); if (k) kzAnz[k] = (kzAnz[k] || 0) + 1; });
   const kzDoppelt = function (m) { return kzAnz[maKuerzel(m).toUpperCase()] > 1; };
-  return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' +
+  // 1.5.1: ähnliche Namen – vielleicht dieselbe Person (Tippfehler)?
+  const paare = maAehnlichePaare();
+  const aehnlich = paare.length ? '<div class="hinweisbox pruefen maaehnlich"><b>Bitte prüfen: Ähnliche Namen – vielleicht dieselbe Person?</b>' + paare.map(function (p) {
+    // vorgeschlagen bleibt der ausgeschriebene Vorname (nicht „T.“), dann der Eintrag mit mehr Zeiten/Einträgen (im Fenster änderbar)
+    const gew = function (m) { const u = maUmfang(m.id); return (/^[^\s.]{0,2}\.?$/.test(String(m.vorname || '').trim()) ? 0 : 1e9) + u.zeiten * 1000 + (u.auftraege + u.pruefungen + u.planung + u.benutzer) * 10 + String(m.name || '').length / 100; };
+    const ziel = gew(p[0]) >= gew(p[1]) ? p[0] : p[1]; const weg = ziel === p[0] ? p[1] : p[0];
+    return '<div class="mapaar"><span><b>' + h(weg.name) + '</b> und <b>' + h(ziel.name) + '</b></span> <button class="btn klein" data-a="maZusammen" data-id="' + weg.id + '" data-ziel="' + ziel.id + '">Zusammenführen …</button> <button class="btn klein dezent" data-a="maNichtGleich" data-a1="' + p[0].id + '" data-a2="' + p[1].id + '">Ist nicht dieselbe Person</button></div>';
+  }).join('') + '</div>' : '';
+  return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' + aehnlich +
     '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
     list.map(function (m) {
       const n = zeiten[m.id] || 0;
       return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="' + KZ_DOPPELT_TITEL : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
         '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
-        '<td class="mitte">' + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
+        '<td class="mitte aktionen">' + (list.length > 1 ? '<button class="x zus" data-a="maZusammen" data-id="' + m.id + '" title="Mit einem anderen Mitarbeiter zusammenführen (z. B. Tippfehler-Doppelte)">⇄</button>' : '') + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
     }).join('') +
     '<tr class="maneu"><td><input id="maNeuN" placeholder="Nachname"></td><td><input id="maNeuV" placeholder="Vorname"></td><td><input id="maNeuK" placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
     '</tbody></table>' +
-    '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten.</p></div>';
+    '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten. Doppelte Einträge (z. B. Tippfehler) führst du mit ⇄ zusammen.</p></div>';
 }
 // Papierkorb (1.4.0): was in den letzten 30 Tagen gelöscht wurde (ohne das, was mit einem Kunden mitgelöscht wurde)
 const PK_NAMEN = { kunden: 'Kunde', anlagen: 'Zentrale', pruefungen: 'Prüfung', auftraege: 'Auftrag', mitarbeiter: 'Mitarbeiter' };
