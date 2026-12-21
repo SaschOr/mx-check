@@ -340,6 +340,10 @@ html:not(.dunkel) .hinweisbox{background:#fffbeb;border:1px solid #f5c542;border
 html:not(.dunkel) .hinweisbox.pruefen{background:#ffe9a8;border-color:#f0b400;border-left-color:#f59e0b}
 html:not(.dunkel) .hinweisbox.pruefen>b{color:#b45309}
 html:not(.dunkel) .matab input.kz.doppelt{background:#ffe9a8;border:1px solid #f0b400;border-left:6px solid #f59e0b}
+/* dunkel: „Bitte prüfen“ etwas gelber mit oranger Überschrift, „Info“ bleibt */
+html.dunkel .hinweisbox.pruefen{background:#4a3c10;border-left-color:#f59e0b}
+html.dunkel .hinweisbox.pruefen>b{color:#fb923c}
+html.dunkel .matab input.kz.doppelt.kz{background:#4a3c10;border-color:#b8860b;border-left:6px solid #f59e0b}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
