@@ -358,16 +358,17 @@ VIEWS.pruefung = function (id) {
   const B = 'pruefung:' + id + ':';
   const pTeam = p.mitarbeiter = p.mitarbeiter || [];
   const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
+  const tv = p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag);
   return '<div class="kopfzeile"><a href="#/kunde/' + p.kundeId + '">← Kundenblatt</a></div>' +
     '<h2>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' <small>' + h(kundeName(p.kundeId)) + '</small></h2>' +
     '<p class="hinweis">' + (p.art === 'Wartung' ? 'Wartung: alle Melder prüfen.' : 'Inspektion: je Meldegruppe einen Melder prüfen (Melder selbst auswählen).') + '</p>' +
     hinweisAnzeige([{ rec: finde('kunden', p.kundeId), titel: 'Kunde', link: '#/kunde/' + p.kundeId }].concat(zs.map(function (z) { return { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }; }))) +
     '<div class="karte"><div class="raster">' + feld('Art', sel(B + 'art', p.art, ['Inspektion', 'Wartung'])) + feld('Status', sel(B + 'status', p.status, ['offen', 'abgeschlossen'])) +
     feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div></div>' +
-    '<h3>Team dieser ' + h(p.art) + '</h3><div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
+    '<h3>Team dieser ' + h(p.art) + '</h3>' + (tv ? '<div class="hinweisbox teamvorschlag"><b>Bitte prüfen:</b> Team der ' + h(pruefungTitel(tv)) + ' übernommen. Wer diesmal nicht dabei ist, mit × abwählen – oder „Leeren“. <button class="btn klein" data-a="teamPasst" data-id="' + id + '">Passt so</button>' : '') + '<div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
     sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
     (team.length ? '<button class="btn klein dezent" data-a="teamLeeren" data-id="' + id + '" title="Alle aus dem Team nehmen (erfasste Zeiten bleiben)">Leeren</button>' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
-    (function () { const v = p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag); return v ? '<p class="hinweis teamvorschlag">Vorschlag: Team der ' + h(pruefungTitel(v)) + ' übernommen. Wer diesmal nicht dabei ist, mit × abwählen – oder „Leeren“.</p>' : ''; })() +
+    (tv ? '</div>' : '') +
     '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
     '<h3>Zentralen & Prüflisten</h3>' +
     (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
@@ -695,11 +696,13 @@ function mitarbeiterSeite() {
   const kopf = function (k, t, cls) { return '<th class="sortierbar' + (cls ? ' ' + cls : '') + '"><button type="button" data-a="maSortieren" data-k="' + k + '" title="Nach ' + t + ' sortieren">' + t + (s.k === k ? (s.ab ? ' ▼' : ' ▲') : '') + '</button></th>'; };
   const zeiten = {}; alle('auftraege').forEach(function (a) { a.zeiten.forEach(function (z) { zeiten[z.mitarbeiterId] = (zeiten[z.mitarbeiterId] || 0) + 1; }); });
   const b = benutzer(); const bm = b && benutzerMa(b);
+  const kzAnz = {}; list.forEach(function (m) { const k = maKuerzel(m).toUpperCase(); if (k) kzAnz[k] = (kzAnz[k] || 0) + 1; });
+  const kzDoppelt = function (m) { return kzAnz[maKuerzel(m).toUpperCase()] > 1; };
   return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' +
     '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
     list.map(function (m) {
       const n = zeiten[m.id] || 0;
-      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
+      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="Dieses Kürzel haben mehrere Mitarbeiter – zur eindeutigen Zuordnung ein anderes eintragen (z. B. mit zweitem Buchstaben)' : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
         '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
         '<td class="mitte">' + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
     }).join('') +

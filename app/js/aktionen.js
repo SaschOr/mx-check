@@ -92,6 +92,7 @@ AKT.pruefungNeu = function (b) {
   if (vor) { p.mitarbeiter = vor.mitarbeiter.filter(function (m) { const x = finde('mitarbeiter', m); return x && !x.geloescht && x.aktiv !== false; }); if (p.mitarbeiter.length) p.teamVorschlag = vor.id; }
   D.pruefungen.push(p); speichern(); location.hash = '#/pruefung/' + p.id;
 };
+AKT.teamPasst = function (b) { const p = finde('pruefungen', b.dataset.id); delete p.teamVorschlag; touch(p); neuZeichnen(); };
 AKT.teamLeeren = function (b) { const p = finde('pruefungen', b.dataset.id); p.mitarbeiter = []; delete p.teamVorschlag; touch(p); neuZeichnen(); };
 AKT.pruefungLoeschen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz);

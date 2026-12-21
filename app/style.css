@@ -332,8 +332,8 @@ ul.umfang li{margin:2px 0}
 .matab tr.maneu td{background:#f6f7f9;border-top:2px solid var(--rand)}
 .x.aus{opacity:.3;cursor:not-allowed}
 .tag.vorab{background:#fde68a}
-.teamvorschlag{margin-top:-4px}
-
+.hinweisbox.teamvorschlag{padding:8px 12px 2px}.hinweisbox.teamvorschlag .leiste{margin:8px 0 6px}.hinweisbox.teamvorschlag>.btn{margin-left:6px}
+.matab input.kz.doppelt{border-color:#e0a800;background:#fff3c4}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -492,4 +492,5 @@ html.dunkel .btn.loeschen{background:#1c1c1c}
 html.dunkel .btn.loeschen:hover{background:#321315}
 html.dunkel .matab tr.inaktiv input{color:#b4b4b4}
 html.dunkel .matab tr.maneu td{background:#202226}
+html.dunkel .matab input.kz.doppelt{background:#4f451e}
 }
