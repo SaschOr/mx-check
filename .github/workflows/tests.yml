@@ -38,7 +38,7 @@ jobs:
         run: |
           google-chrome --version
           node tests/start.js bauen
-          for m in eval klick spaet; do node tests/diagnose.js $m & node tests/diagnose.js $m & done; wait
+          for i in 1 2 3 4; do mkdir -p /tmp/a$i; cp -r tests/ausgabe/daten /tmp/a$i/; (for r in 1 2 3 4 5; do MXCHECK_TESTAUSGABE=/tmp/a$i node tests/smoke_test.js 2>&1 | grep -E 'FEHLER|rror|grün'; done) & done; wait
 
       - name: Bilder und Ausgaben bei Fehlern aufheben
         if: failure()

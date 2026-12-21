@@ -42,8 +42,14 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     ok(!auffaellig.length, name + ': ' + ansichten.length + ' Ansichten ohne Auffälligkeit ' + auffaellig.join(', '));
 
     // Exporte
+    await page.evaluate(() => { window.__download = []; const o = window.download; window.download = (b, n) => { window.__download.push(n + ', ' + b.size + ' Bytes'); return o(b, n); }; });
     const laden = async (sel, ziel) => {
-      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.$eval(sel, b => b.click())]);
+      const vor = await page.evaluate(() => window.__download.length);
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.$eval(sel, b => b.click())]).catch(async e => {
+        // Wo ist es hängen geblieben? Programm hat nichts erzeugt (Fehler im Programm) oder Browser hat nicht gespeichert
+        const x = await page.evaluate(v => ({ erzeugt: window.__download.slice(v), seite: location.hash, meldungen: [...document.querySelectorAll('.toast')].map(t => t.textContent), sichtbar: document.visibilityState }), vor);
+        throw new Error('Download ' + ziel + ' (' + sel + ') kam nicht an: ' + JSON.stringify(x) + ' ' + log.join(' | ') + ' · ' + e.message.split('\n')[0]);
+      });
       const b = fs.readFileSync(await d.path()); fs.writeFileSync(path.join(dir, ziel + '__' + d.suggestedFilename().replace(/[^\w.\-äöüÄÖÜß]/g, '_')), b); return { b, name: d.suggestedFilename() };
     };
     const anzahl = { zip: 0, xlsx: 0, pdf: 0, stunden: 0 }, falsch = [];
