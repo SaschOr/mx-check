@@ -152,7 +152,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.4.3';
+const VERSION = '1.5.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -421,7 +421,144 @@ function normalisieren(d) {
   mitarbeiterEntdoppeln(d); // 1.0.4
   d.mitarbeiter.forEach(maNamenNormalisieren); // 1.4.0
   papierkorbAufraeumen(d); // 1.4.0
+  // 1.5.0: schon abgeschlossene Prüfungen mit ihrem jetzigen Stand einfrieren (vorher legt dateiLaden die Update-Sicherung an)
+  d.pruefungen.forEach(function (p) { if (p.status === 'abgeschlossen' && !p.stand && !p.geloescht && !p.entfernt) { p.stand = standErzeugen(d, p); p.stand.migriert = true; } });
   return d;
+}
+// ---------- Prüfstand einfrieren (1.5.0) ----------
+// Beim Abschließen („Prüfung abschließen“, nur von Hand) bekommt die Prüfung ihren eigenen Stand: je Zentrale die
+// Melderliste, die Prüfliste des Jahres (Haken, n.m.-Gründe, Bemerkungen, Kopf der Quartale) und die Kopfdaten der
+// Zentrale. Ansicht und Export der Prüfung nutzen danach nur noch diesen Stand – ein neuer Report oder geänderte Melder
+// verändern alte Prüfungen nicht mehr. Abgeschlossen = schreibgeschützt. „Wieder öffnen“: Standard = eingefrorener
+// Melderstand bleibt, nur Haken/Kopf korrigieren (Änderungen gehen in den Stand UND in die Prüfliste der Zentrale);
+// wahlweise aktuellen Aufbau übernehmen (Stand wird verworfen, die Haken stehen ohnehin je Melder in der Zentrale).
+// Aufbau: p.stand = { am, migriert?, wiederGeoeffnet?, zentralen: [{ id, kopf: {…}, melder: […], pj: {…} }] }
+// Ältere Versionen kennen `stand` nicht und lassen das Feld unverändert stehen.
+const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'];
+function kopie(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+function standErzeugen(d, p) {
+  const jahr = String(p.jahr);
+  const zs = (d.anlagen || []).filter(function (z) { return z.kundeId === p.kundeId && !z.geloescht; });
+  return { am: new Date().toISOString(), zentralen: zs.map(function (z) {
+    const kopf = {}; STAND_KOPF.forEach(function (f) { if (z[f] !== undefined) kopf[f] = kopie(z[f]); });
+    // Kopf auch in der Prüfliste der Zentrale vorbelegen (wie bisher beim Öffnen), damit spätere Quartale ihn im Export zeigen
+    z.pruefjahre = z.pruefjahre || {}; let lj = z.pruefjahre[jahr];
+    if (!lj && (z.melder || []).length) lj = z.pruefjahre[jahr] = { quartale: {}, haken: {}, bem: {} };
+    if (lj) { lj.quartale = lj.quartale || {}; lj.haken = lj.haken || {}; lj.bem = lj.bem || {}; kopfVorbelegen(d, p, z, lj); }
+    const pj = kopie(lj || {}); if (!lj) kopfVorbelegen(d, p, z, pj);
+    return { id: z.id, kopf: kopf, melder: kopie(z.melder || []), pj: pj };
+  }) };
+}
+// Kopf der Prüfliste (Quartalsspalte) aus Prüfung und Auftrag vorbelegen, nur leere Felder (bis 1.4.3 beim Öffnen der
+// Prüfliste; 1.5.0 auch beim Einfrieren, damit ein abgeschlossener Stand den Kopf mitbringt)
+function kopfVorbelegen(d, p, z, pj) {
+  const q = p.quartal; pj.quartale = pj.quartale || {}; const k = pj.quartale[q] = pj.quartale[q] || {}; const jahr = String(p.jahr);
+  const a = (d.auftraege || []).find(function (x) { return !x.geloescht && x.pruefungId === p.id && x.zentraleId === z.id && (x.art === 'Inspektion' || x.art === 'Wartung'); });
+  if (!k.jahr) k.jahr = jahr;
+  if (!k.quartal) k.quartal = String(q);
+  const beg = p.beginn || (a && a.beginn), end = p.ende || (a && a.ende);
+  if (!k.zeitraum && beg) k.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
+  if (!k.arbeitsauftrag && a && a.auftragsnummer) k.arbeitsauftrag = a.auftragsnummer;
+  if (!k.geprueft && a) { const n = (d.mitarbeiter || []).filter(function (m) { return !m.geloescht && ((a.zeiten || []).some(function (zz) { return zz.mitarbeiterId === m.id; }) || (a.mitarbeiter || []).indexOf(m.id) >= 0); }).map(function (m) { return m.nachname || String(m.name || '').split(' ').slice(-1)[0]; }); if (n.length) k.geprueft = n.join(', '); }
+}
+function eingefroren(p) { return !!(p && p.stand && p.status === 'abgeschlossen'); }
+function standEintrag(p, zid) { return p && p.stand && Array.isArray(p.stand.zentralen) ? p.stand.zentralen.find(function (e) { return e.id === zid; }) || null : null; }
+// Zentrale so, wie sie im Stand der Prüfung steht (Melder + Prüfliste des Jahres zeigen direkt in den Stand)
+function standZentrale(p, e) {
+  const live = finde('anlagen', e.id) || {};
+  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], pruefjahre: {}, geloescht: false, standVon: p.id });
+  const pj = e.pj = e.pj || {}; pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {};
+  z.gwAnzahl = z.gwAnzahl || {}; z.pruefjahre[String(p.jahr)] = pj;
+  return z;
+}
+function zSortierung(a, b) { return (rollenRang(a) - rollenRang(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }
+// Zentralen einer Prüfung: mit eigenem Stand die eingefrorenen, sonst die heutigen des Kunden
+function pruefungZentralen(p) { return p && p.stand && Array.isArray(p.stand.zentralen) ? p.stand.zentralen.map(function (e) { return standZentrale(p, e); }).sort(zSortierung) : zentralenVon(p.kundeId); }
+// Prüfung mit eigenem Stand, zu der das Quartal dieser Zentrale gehört (dort ist das Quartal in der Prüfliste der Zentrale gesperrt)
+function standPruefungFuer(z, jahr, q) { return alle('pruefungen').find(function (p) { return p.kundeId === z.kundeId && String(p.jahr) === String(jahr) && +p.quartal === +q && standEintrag(p, z.id); }) || null; }
+// Unterschied Stand ↔ heutiger Aufbau (für „Wieder öffnen“ → aktuellen Aufbau übernehmen)
+function standVergleich(p) {
+  const heute = zentralenVon(p.kundeId); const erg = { dazu: 0, weg: 0, zDazu: [], zWeg: [], zeilen: [] };
+  heute.forEach(function (z) {
+    const e = standEintrag(p, z.id); if (!e) { erg.zDazu.push(z); erg.dazu += z.melder.length; return; }
+    const alt = {}; e.melder.forEach(function (r) { alt[r.id] = true; }); const neu = {}; z.melder.forEach(function (r) { neu[r.id] = true; });
+    const d = z.melder.filter(function (r) { return !alt[r.id]; }).length, w = e.melder.filter(function (r) { return !neu[r.id]; }).length;
+    erg.dazu += d; erg.weg += w; if (d || w) erg.zeilen.push({ z: z, dazu: d, weg: w });
+  });
+  p.stand.zentralen.forEach(function (e) { if (!heute.some(function (z) { return z.id === e.id; })) { erg.zWeg.push(standZentrale(p, e)); erg.weg += e.melder.length; } });
+  return erg;
+}
+
+// ---------- Prüflisten-Haken einzeln abgleichen (1.5.0) ----------
+// Bisher gewann beim Import die ganze Zentrale des neueren Stands – haben zwei Kollegen in derselben Prüfliste gehakt,
+// gingen die Haken des einen verloren. Jetzt wird jeder Eintrag einzeln abgeglichen (wie die Zeiten seit 1.0.3):
+// Haken/n.m. je Melder und Quartal, Bemerkung je Melder, jedes Kopffeld je Quartal. Jede Änderung bekommt einen
+// Zeitstempel in pj.stempel ('h|melderId|q', 'b|melderId', 'k|q|feld'); gelöschte Haken behalten ihren Stempel.
+// Bei unterschiedlichen Einträgen gilt der neuere. Ohne Stempel (ältere Versionen) bleibt ein gesetzter Haken vor einem
+// leeren, und sind beide gesetzt, gilt der Stand der zuletzt geänderten Zentrale. Stammdaten und Melderliste der
+// Zentrale kommen weiter vom neueren Stand.
+function stempeln(pj, key, t) { pj.stempel = pj.stempel || {}; pj.stempel[key] = t || Date.now(); }
+function leerWert(v) { return v == null || v === '' || v === false; }
+function pjZusammen(a, b, bNeuer, abw, ctx) {
+  if (!a || !b) return kopie(a || b);
+  const n = bNeuer ? b : a;
+  const erg = kopie(n); erg.quartale = {}; erg.haken = {}; erg.bem = {}; erg.nmGrund = {}; erg.stempel = {};
+  const sa = a.stempel || {}, sb = b.stempel || {};
+  const wahl = function (key, va, vb) {
+    const ta = sa[key] || 0, tb = sb[key] || 0; const t = Math.max(ta, tb); if (t) erg.stempel[key] = t;
+    const la = leerWert(va), lb = leerWert(vb);
+    if (va === vb || (la && lb)) return { s: tb > ta ? 'b' : 'a', konflikt: false };
+    let s; if (ta !== tb) s = ta > tb ? 'a' : 'b'; else if (la !== lb) s = la ? 'b' : 'a'; else s = bNeuer ? 'b' : 'a';
+    return { s: s, konflikt: (!la && !lb) || (la && !!ta) || (lb && !!tb) };
+  };
+  const schluessel = function (feld, praefix, tiefe) {
+    const k = {};
+    [a, b].forEach(function (x) { const o = x[feld] || {}; Object.keys(o).forEach(function (r) { if (tiefe) Object.keys(o[r] || {}).forEach(function (q) { k[r + '|' + q] = 1; }); else k[r] = 1; }); });
+    Object.keys(sa).concat(Object.keys(sb)).forEach(function (s) { if (s.indexOf(praefix) === 0) k[s.slice(praefix.length)] = 1; });
+    return Object.keys(k);
+  };
+  // Haken / n.m. je Melder und Quartal (leere Melder-Einträge bleiben stehen, damit unveränderte Zentralen gleich bleiben)
+  [a, b].forEach(function (x) { Object.keys(x.haken || {}).forEach(function (r) { erg.haken[r] = erg.haken[r] || {}; }); });
+  schluessel('haken', 'h|', true).forEach(function (k) {
+    const i = k.lastIndexOf('|'); const r = k.slice(0, i), q = k.slice(i + 1);
+    const va = ((a.haken || {})[r] || {})[q], vb = ((b.haken || {})[r] || {})[q];
+    const w = wahl('h|' + k, va, vb); const x = w.s === 'a' ? a : b, y = w.s === 'a' ? b : a; const v = w.s === 'a' ? va : vb;
+    if (!leerWert(v)) {
+      (erg.haken[r] = erg.haken[r] || {})[q] = v;
+      const g = (x.nmGrund || {})[r + '_' + q] || (va === vb ? (y.nmGrund || {})[r + '_' + q] : '');
+      if (v === 'nm' && g) erg.nmGrund[r + '_' + q] = g;
+    }
+    if (w.konflikt && abw) abw.push(Object.assign({ melderId: r, quartal: +q, hier: leerWert(va) ? '' : va, import: leerWert(vb) ? '' : vb, gilt: leerWert(v) ? '' : v }, ctx));
+  });
+  // Bemerkung je Melder
+  schluessel('bem', 'b|', false).forEach(function (r) {
+    const va = (a.bem || {})[r], vb = (b.bem || {})[r]; const w = wahl('b|' + r, va, vb); const v = w.s === 'a' ? va : vb;
+    if (!leerWert(v)) erg.bem[r] = v;
+  });
+  // Kopf der Quartale (Jahr, Quartal, Zeitraum, Arbeitsauftrag, Geprüft durch …) je Feld
+  const kk = {};
+  [a, b].forEach(function (x) { Object.keys(x.quartale || {}).forEach(function (q) { Object.keys(x.quartale[q] || {}).forEach(function (f) { kk[q + '|' + f] = 1; }); }); });
+  Object.keys(sa).concat(Object.keys(sb)).forEach(function (s) { if (s.indexOf('k|') === 0) kk[s.slice(2)] = 1; });
+  Object.keys(kk).forEach(function (k) {
+    const i = k.indexOf('|'); const q = k.slice(0, i), f = k.slice(i + 1);
+    const va = ((a.quartale || {})[q] || {})[f], vb = ((b.quartale || {})[q] || {})[f]; const w = wahl('k|' + k, va, vb); const v = w.s === 'a' ? va : vb;
+    erg.quartale[q] = erg.quartale[q] || {}; if (v != null) erg.quartale[q][f] = v;
+  });
+  if (!Object.keys(erg.nmGrund).length && !a.nmGrund && !b.nmGrund) delete erg.nmGrund;
+  if (!Object.keys(erg.stempel).length) delete erg.stempel;
+  return erg;
+}
+function anlageZusammen(lok, fr, abw) {
+  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
+  if (neuer.entfernt || neuer.zusammengefuehrtMit) return neuer;
+  const erg = Object.assign({}, neuer); erg.pruefjahre = {};
+  const pa = lok.pruefjahre || {}, pb = fr.pruefjahre || {};
+  Object.keys(pa).concat(Object.keys(pb)).forEach(function (j) {
+    if (erg.pruefjahre[j]) return;
+    erg.pruefjahre[j] = pjZusammen(pa[j], pb[j], neuer === fr, abw, { zentraleId: lok.id, kundeId: neuer.kundeId, jahr: j });
+  });
+  erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
+  return erg;
 }
 // 1.4.0: Vor- und Nachname getrennt, dazu ein Kürzel. `name` (Vor- + Nachname) wird weiter mitgeschrieben, damit ältere
 // Versionen und der Abgleich ihn kennen. Passt `name` nicht mehr zu Vor-/Nachname (z. B. in einer älteren Version
@@ -672,7 +809,7 @@ const EXP_WEG_KEY = 'mxcheck-exporthinweis-weg' + PROFIL;
 // (D.meta.einstellungen) – das bleibt als Vorgabe, bis die Einstellung einmal neu gesetzt wird.
 const EINST_ORDNER = { sicherungAn: true, sicherungAnzahl: true, updateKanal: true };
 function einst(k) {
-  const alt = (D && D.meta.einstellungen) || {}; const std = { sicherungAn: true, sicherungAnzahl: 10, exportHinweis: 'woche', updateKanal: CFG('TEST') ? 'vorab' : 'stabil' };
+  const alt = (D && D.meta.einstellungen) || {}; const std = { importAbweichungen: true, sicherungAn: true, sicherungAnzahl: 10, exportHinweis: 'woche', updateKanal: CFG('TEST') ? 'vorab' : 'stabil' };
   const v = EINST_ORDNER[k] ? oEinst(k) : bEinst(k);
   return v !== undefined && v !== null ? v : alt[k] !== undefined ? alt[k] : std[k];
 }
@@ -933,11 +1070,12 @@ function auftragZusammen(lok, fr) {
   return erg;
 }
 function zusammenfuehren(fremd) {
-  fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0 };
+  fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
   KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
     const i = D[k].findIndex(function (x) { return x.id === r.id; });
     if (i < 0) { D[k].push(r); stat.neu++; }
     else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
+    else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
   }); });
   const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;

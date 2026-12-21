@@ -374,6 +374,21 @@ html.dunkel .hinweisbox.dringend{background:#3b1818;border-color:#7f1d1d;border-
 html.dunkel .hinweisbox.dringend>b{color:#f87171}
 html.dunkel #lokalBand{background:#3b1818;border-color:#7f1d1d;border-left-color:#ef4444;color:#fecaca}
 
+/* 1.5.0: Prüfstand einfrieren – Stufe Erledigt (grün, selten), schreibgeschützte Felder, Abweichungsliste */
+.hinweisbox.ok{background:#dcfce7;border:1px solid #86efac;border-left:6px solid #22c55e}
+html:not(.dunkel) .hinweisbox.ok{background:#dcfce7;border:1px solid #86efac;border-left:6px solid #22c55e}
+.hinweisbox.ok>b{color:#15803d}
+.hinweisbox.standbox p{margin:4px 0}
+.hinweisbox.standbox .leiste{margin:6px 0 2px}
+fieldset.nurlesen{border:0;padding:0;margin:0;min-width:0}
+fieldset.nurlesen[disabled] input,fieldset.nurlesen[disabled] select{background:var(--grau);color:inherit;opacity:1;cursor:default}
+.statusfeld{display:inline-block;padding:6px 0}
+.dezentwahl{color:#555;margin-top:10px}
+.tabwrap.abwwrap{max-height:320px;margin:8px 0}
+html.dunkel .hinweisbox.ok{background:#12301c;border-color:#166534;border-left-color:#22c55e}
+html.dunkel .hinweisbox.ok>b{color:#4ade80}
+html.dunkel .dezentwahl{color:#b0b5bd}
+
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}

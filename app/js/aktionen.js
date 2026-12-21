@@ -100,6 +100,68 @@ AKT.pruefungLoeschen = function (b) {
     inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId;
   });
 };
+// ---------- 1.5.0: Prüfung abschließen (Stand einfrieren) / wieder öffnen ----------
+function standUmfang(zs) { const m = zs.reduce(function (t, z) { return t + z.melder.length; }, 0); return mehrzahl(zs.length, 'Zentrale', 'Zentralen') + ' mit ' + mehrzahl(m, 'Zeile', 'Zeilen'); }
+AKT.pruefungAbschliessen = function (b) {
+  const p = finde('pruefungen', b.dataset.id); if (!p || eingefroren(p)) return;
+  const zs = pruefungZentralen(p); const st = pruefungStand(p);
+  dialog('<h3>' + h(pruefungTitel(p)) + ' abschließen?</h3>' +
+    '<p>Der heutige Stand wird eingefroren: ' + (p.stand ? 'der schon eingefrorene Melderstand vom ' + h(standDatum(p)) + ' mit den korrigierten Haken' : 'Melderliste, Haken und Kopf der Prüflisten') + ' (' + h(standUmfang(zs)) + ', ' + h(st.text) + ').</p>' +
+    '<p>Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn die Zentralen später geändert oder neu aus einem Report eingelesen werden. Ansehen und Exportieren geht weiter; ändern lässt sie sich über „Wieder öffnen“.</p>' +
+    '<p class="hinweis">Zeiten und Aufträge sind davon nicht betroffen.</p>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Abschließen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
+    if (p.stand) { p.stand.am = new Date().toISOString(); delete p.stand.wiederGeoeffnet; delete p.stand.migriert; } else p.stand = standErzeugen(D, p);
+    p.status = 'abgeschlossen'; touch(p); toast(pruefungTitel(p) + ' abgeschlossen – Stand eingefroren.', 'ok'); neuZeichnen();
+  });
+};
+AKT.pruefungWiederOeffnen = function (b) {
+  const p = finde('pruefungen', b.dataset.id); if (!eingefroren(p)) return;
+  dialog('<h3>' + h(pruefungTitel(p)) + ' wieder öffnen?</h3>' +
+    '<label class="chk blockchk"><input type="radio" name="wo" value="haken" checked> <b>Nur Haken und Kopf korrigieren</b> (empfohlen)<br><small class="hinweis">Der eingefrorene Melderstand vom ' + h(standDatum(p)) + ' bleibt. Beim nächsten „Abschließen“ wird er mit den Korrekturen neu eingefroren.</small></label>' +
+    '<label class="chk blockchk dezentwahl"><input type="radio" name="wo" value="aufbau"> Aktuellen Aufbau der Zentralen übernehmen<br><small class="hinweis">Nur nötig, wenn der Stand beim Abschließen falsch war. Die Haken bleiben je Melder erhalten; vorher kommt eine Rückfrage mit den Unterschieden.</small></label>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Wieder öffnen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function (dlg) {
+    const wahl = (dlg.querySelector('input[name="wo"]:checked') || {}).value;
+    p.status = 'offen'; p.stand.wiederGeoeffnet = new Date().toISOString(); touch(p);
+    if (wahl === 'aufbau') { neuZeichnen(); setTimeout(function () { standAktualisierenDialog(p); }, 0); return; }
+    toast(pruefungTitel(p) + ' wieder geöffnet – Haken und Kopf sind änderbar.', 'ok'); neuZeichnen();
+  });
+};
+AKT.standAktualisieren = function (b) { const p = finde('pruefungen', b.dataset.id); if (p && p.stand && !eingefroren(p)) standAktualisierenDialog(p); };
+function standAktualisierenDialog(p) {
+  const v = standVergleich(p);
+  const zeilen = v.zeilen.map(function (x) { return '<li>' + h(zKurztitel(x.z)) + ': ' + (x.dazu ? '+' + x.dazu + ' neu' : '') + (x.dazu && x.weg ? ', ' : '') + (x.weg ? '−' + x.weg + ' entfallen' : '') + '</li>'; })
+    .concat(v.zDazu.map(function (z) { return '<li>' + h(zKurztitel(z)) + ': Zentrale kommt dazu (' + mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + ')</li>'; }))
+    .concat(v.zWeg.map(function (z) { return '<li>' + h(zKurztitel(z)) + ': Zentrale fällt weg (gibt es nicht mehr)</li>'; }));
+  dialog('<h3>Aktuellen Aufbau übernehmen?</h3>' +
+    (zeilen.length ? '<p>Die ' + h(pruefungTitel(p)) + ' bekommt den heutigen Aufbau der Zentralen: <b>' + mehrzahl(v.dazu, 'Zeile kommt', 'Zeilen kommen') + ' dazu, ' + mehrzahl(v.weg, 'Zeile fällt', 'Zeilen fallen') + ' weg.</b></p><ul>' + zeilen.join('') + '</ul>' : '<p>Der heutige Aufbau der Zentralen ist gleich wie im eingefrorenen Stand. Es ändert sich nichts an der Melderliste.</p>') +
+    '<p>Haken, n.m.-Gründe, Bemerkungen und Kopf bleiben je Melder erhalten. Haken entfallener Melder erscheinen nicht mehr in der Liste.</p>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Übernehmen</button><button class="btn dezent" value="abbr">Abbrechen (eingefrorenen Stand behalten)</button></div>', function () {
+    const jahr = String(p.jahr); const t = Date.now();
+    p.stand.zentralen.forEach(function (e) {
+      const z = finde('anlagen', e.id); if (!z || z.geloescht) return; const pj = pruefjahr(z, jahr); const sj = e.pj || {};
+      // Einträge des Stands, die in der Zentrale fehlen oder abweichen (z. B. durch einen Import), in die Zentrale übernehmen
+      Object.keys(sj.haken || {}).forEach(function (r) { Object.keys(sj.haken[r] || {}).forEach(function (q) { const v = sj.haken[r][q]; if (v && (pj.haken[r] || {})[q] !== v) { (pj.haken[r] = pj.haken[r] || {})[q] = v; const g = (sj.nmGrund || {})[r + '_' + q]; if (v === 'nm' && g) { pj.nmGrund = pj.nmGrund || {}; pj.nmGrund[r + '_' + q] = g; } stempeln(pj, 'h|' + r + '|' + q, t); } }); });
+      Object.keys(sj.bem || {}).forEach(function (r) { if (sj.bem[r] && pj.bem[r] == null) { pj.bem[r] = sj.bem[r]; stempeln(pj, 'b|' + r, t); } });
+      Object.keys(sj.quartale || {}).forEach(function (q) { pj.quartale[q] = pj.quartale[q] || {}; Object.keys(sj.quartale[q] || {}).forEach(function (f) { const w = sj.quartale[q][f]; if (w && !pj.quartale[q][f]) { pj.quartale[q][f] = w; stempeln(pj, 'k|' + q + '|' + f, t); } }); });
+      z.geaendert = t;
+    });
+    delete p.stand; touch(p); toast('Aktueller Aufbau übernommen. Beim nächsten „Abschließen“ wird neu eingefroren.', 'ok'); neuZeichnen();
+  });
+}
+// Nach dem Import: Liste der Haken, die auf beiden Seiten verschieden waren (abschaltbar unter Einstellungen → Benutzer)
+const HAKEN_TEXT = function (v) { return v === true ? 'x' : v === 'nm' ? 'n.m.' : 'leer'; };
+function abweichungenDialog(liste) {
+  const zeilen = liste.slice().sort(function (a, b) { return String(kundeName(a.kundeId)).localeCompare(String(kundeName(b.kundeId)), 'de') || String(a.zentraleId).localeCompare(String(b.zentraleId)) || String(a.jahr).localeCompare(String(b.jahr)) || a.quartal - b.quartal; }).map(function (x) {
+    const z = finde('anlagen', x.zentraleId) || {}; const r = (z.melder || []).find(function (m) { return m.id === x.melderId; }) || {};
+    const wer = r.gruppe !== undefined && r.gruppe !== '' ? 'Gr. ' + r.gruppe + (r.melder !== '' && r.melder != null ? ' / M ' + r.melder : '') : r.stgrp ? 'Stgrp ' + r.stgrp : r.relais ? 'Relais ' + r.relais : x.melderId;
+    return '<tr><td>' + h(kundeName(x.kundeId)) + '<br><small>' + h(z.id ? zKurztitel(z) : '') + '</small></td><td>' + h(x.jahr) + ' Q' + x.quartal + '</td><td>' + h(wer) + (r.ort ? '<br><small>' + h(r.ort) + '</small>' : '') + '</td><td class="r">' + HAKEN_TEXT(x.hier) + '</td><td class="r">' + HAKEN_TEXT(x.import) + '</td><td class="r"><b>' + HAKEN_TEXT(x.gilt) + '</b></td></tr>';
+  });
+  dialog('<h3>Abweichende Haken beim Import (' + liste.length + ')</h3>' +
+    '<p>Diese Einträge waren hier und in der importierten Datei verschieden. Es gilt jeweils der neuere Eintrag. Alle übrigen Haken beider Seiten bleiben erhalten.</p>' +
+    '<div class="tabwrap abwwrap"><table class="liste kompakt"><thead><tr><th>Kunde / Zentrale</th><th>Prüfliste</th><th>Melder</th><th class="r">hier</th><th class="r">Import</th><th class="r">gilt jetzt</th></tr></thead><tbody>' + zeilen.join('') + '</tbody></table></div>' +
+    '<label class="chk"><input type="checkbox" id="abwAus"> Diese Liste nach einem Import nicht mehr zeigen (wieder einschaltbar unter Einstellungen → Benutzer)</label>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">OK</button></div>', function () { if ($('#abwAus') && $('#abwAus').checked) einstSetzen('importAbweichungen', false); });
+}
 function neuerAuftrag(kid, art, extra) {
   const a = Object.assign({ id: uid(), kundeId: kid, zentraleId: '', pruefungId: '', auftragsnummer: '', beschreibung: '', art: art || 'Sonstiges', richtzeit: '', beginn: heute(), ende: '', status: 'geplant', notiz: '', mitarbeiter: [], zeiten: [], geaendert: Date.now() }, extra || {});
   D.auftraege.push(a); speichern(); return a;
@@ -132,48 +194,71 @@ AKT.zuordnenJa = function (b) {
 AKT.zuordnenNein = function (b) { b.dataset.ids.split(',').forEach(function (i) { const a = finde('auftraege', i); if (a) { a.zuordnungNein = true; touch(a); } }); neuZeichnen(); };
 AKT.prueflisteOeffnen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const z = finde('anlagen', b.dataset.z);
-  const jahr = String(p.jahr), q = p.quartal; const vorher = JSON.stringify(z.pruefjahre[jahr]);
-  const pj = pruefjahr(z, jahr); const d = pj.quartale[q] = pj.quartale[q] || {};
-  const a = auftraegeDerPruefung(p).haupt.find(function (x) { return x.zentraleId === z.id; });
-  if (!d.jahr) d.jahr = jahr;
-  if (!d.quartal) d.quartal = String(q);
-  const beg = p.beginn || (a && a.beginn), end = p.ende || (a && a.ende);
-  if (!d.zeitraum && beg) d.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
-  if (!d.arbeitsauftrag && a && a.auftragsnummer) d.arbeitsauftrag = a.auftragsnummer;
-  if (!d.geprueft && a) { const n = alle('mitarbeiter').filter(function (m) { return a.zeiten.some(function (zz) { return zz.mitarbeiterId === m.id; }) || a.mitarbeiter.indexOf(m.id) >= 0; }).map(function (m) { return m.nachname || m.name.split(' ').slice(-1)[0]; }); if (n.length) d.geprueft = n.join(', '); }
+  const jahr = String(p.jahr), q = p.quartal;
+  // 1.5.0: mit eigenem Stand nichts vorbelegen (abgeschlossen = schreibgeschützt; wieder geöffnet = Kopf steht schon im Stand)
+  if (p.stand || !z) { location.hash = '#/pruefliste/' + b.dataset.z + '/' + jahr + '/' + p.id; return; }
+  const vorher = JSON.stringify(z.pruefjahre[jahr]);
+  kopfVorbelegen(D, p, z, pruefjahr(z, jahr));
   ui.quartal[z.id] = q;
   // 1.3.2: nur als geändert markieren, wenn der Kopf wirklich ergänzt wurde (sonst gewinnt beim Import ein bloßes Öffnen gegen echte Haken)
   if (JSON.stringify(z.pruefjahre[jahr]) !== vorher) touch(z);
   location.hash = '#/pruefliste/' + z.id + '/' + jahr + '/' + p.id;
 };
 AKT.quartal = function (b) { ui.quartal[b.dataset.id] = +b.dataset.q; neuZeichnen(); };
+// 1.5.0: Ziel einer Änderung in der Prüfliste. Ist die Prüfliste aus einer Prüfung mit eigenem Stand geöffnet (wieder
+// geöffnet), geht jede Änderung in den Stand UND in die Prüfliste der Zentrale (je Melder), sonst nur in die Zentrale.
+// Jede Änderung bekommt einen Zeitstempel für den Abgleich beim Import (pj.stempel).
+function plZiel(zid, jahr) {
+  const live = finde('anlagen', zid);
+  const m = location.hash.match(/^#\/pruefliste\/([^/]+)\/([^/]+)\/([^/?]+)/);
+  const p = m && decodeURIComponent(m[1]) === zid ? finde('pruefungen', decodeURIComponent(m[3])) : null;
+  const e = standEintrag(p, zid);
+  if (e) { const vz = standZentrale(p, e); return { z: vz, live: live && !live.geloescht ? live : null, p: p, pjs: [pruefjahr(vz, jahr)].concat(live && !live.geloescht ? [pruefjahr(live, jahr)] : []), gesperrt: eingefroren(p) }; }
+  const sp = live && standPruefungFuer(live, jahr, ui.quartal[zid] || aktQuartal());
+  return { z: live, live: live, p: null, pjs: [pruefjahr(live, jahr)], gesperrt: !!sp, sp: sp };
+}
+function plGesperrt(ziel) {
+  if (!ziel.gesperrt) return false;
+  toast(ziel.sp ? 'Dieses Quartal gehört zur ' + pruefungTitel(ziel.sp) + ' mit eigenem Stand – bitte dort ändern.' : 'Die Prüfung ist abgeschlossen. Zum Ändern auf der Prüfungsseite „Wieder öffnen“ wählen.', 'hinweis'); return true;
+}
+function plFertig(ziel) { if (ziel.p) ziel.p.geaendert = Date.now(); if (ziel.live) touch(ziel.live); else speichern(); }
+function hakenSetzen(ziel, rid, q, v, grund, t) {
+  t = t || Date.now();
+  ziel.pjs.forEach(function (pj) {
+    const hk = pj.haken[rid] = pj.haken[rid] || {};
+    if (v) hk[q] = v; else delete hk[q];
+    if (v === 'nm' && grund) { pj.nmGrund = pj.nmGrund || {}; pj.nmGrund[rid + '_' + q] = grund; } else if (pj.nmGrund) delete pj.nmGrund[rid + '_' + q];
+    stempeln(pj, 'h|' + rid + '|' + q, t);
+  });
+}
 AKT.haken = function (b) {
-  const z = finde('anlagen', b.dataset.id); const pj = pruefjahr(z, b.dataset.j);
-  const hk = pj.haken[b.dataset.r] = pj.haken[b.dataset.r] || {}; const q = b.dataset.q;
-  if (hk[q]) { delete hk[q]; if (pj.nmGrund) delete pj.nmGrund[b.dataset.r + '_' + q]; } else hk[q] = true; touch(z); neuZeichnen();
+  const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return;
+  const rid = b.dataset.r, q = b.dataset.q; const an = (ziel.pjs[0].haken[rid] || {})[q];
+  hakenSetzen(ziel, rid, q, an ? null : true); plFertig(ziel); neuZeichnen();
 };
 AKT.nichtMoeglich = function (b) {
-  const z = finde('anlagen', b.dataset.id); const pj = pruefjahr(z, b.dataset.j); const rid = b.dataset.r, q = b.dataset.q;
+  const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const rid = b.dataset.r, q = b.dataset.q;
   const r = z.melder.find(function (x) { return x.id === rid; }) || {};
   const vorschl = ['nicht zugänglich', 'Raum verschlossen', 'Hubsteiger / Leiter nötig', 'Bereich in Betrieb', 'Melder demontiert', 'auf Betreiberwunsch nicht möglich'];
   dialog('<h3>Prüfen nicht möglich</h3><p class="hinweis">Gruppe ' + h(r.gruppe || r.stgrp || '') + ' / Melder ' + h(r.melder || '') + ' · ' + h(r.ort || '') + ' · ' + q + '. Quartal</p>' +
     feld('Begründung (optional)', '<input id="nmGrund" placeholder="z. B. nicht zugänglich">') +
     '<div class="leiste">' + vorschl.map(function (v) { return '<button type="button" class="btn klein dezent" onclick="document.getElementById(\'nmGrund\').value=this.textContent">' + h(v) + '</button>'; }).join('') + '</div>' +
     '<div class="leiste"><button class="btn primaer" value="ok">Als „nicht möglich“ markieren</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
-    const hk = pj.haken[rid] = pj.haken[rid] || {}; hk[q] = 'nm'; pj.nmGrund = pj.nmGrund || {};
-    const g = $('#nmGrund').value.trim(); if (g) pj.nmGrund[rid + '_' + q] = g; else delete pj.nmGrund[rid + '_' + q];
-    touch(z); neuZeichnen();
+    hakenSetzen(ziel, rid, q, 'nm', $('#nmGrund').value.trim()); plFertig(ziel); neuZeichnen();
   });
 };
 AKT.alleHaken = function (b) {
-  const z = finde('anlagen', b.dataset.id); const pj = pruefjahr(z, b.dataset.j); const q = +b.dataset.q || ui.quartal[z.id] || aktQuartal();
-  const f = (ui.filter['p' + z.id] || '').toLowerCase(); const an = b.dataset.v === '1';
+  const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const pj = ziel.pjs[0]; const q = +b.dataset.q || ui.quartal[z.id] || aktQuartal();
+  const f = (ui.filter['p' + z.id] || '').toLowerCase(); const an = b.dataset.v === '1'; const t = Date.now();
   if (!an && !confirm('Haken in ' + q + 'Q für alle angezeigten Zeilen entfernen?')) return;
-  z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r), f)) return; const hk = pj.haken[r.id] = pj.haken[r.id] || {}; if (an) { if (!hk[q]) hk[q] = true; } else delete hk[q]; });
-  touch(z); neuZeichnen();
+  z.melder.forEach(function (r) {
+    if (!filterPasst(melderSuchfelder(r), f)) return; const v = (pj.haken[r.id] || {})[q];
+    if (an && !v) hakenSetzen(ziel, r.id, q, true, '', t); else if (!an && v) hakenSetzen(ziel, r.id, q, null, '', t);
+  });
+  plFertig(ziel); neuZeichnen();
 };
-AKT.exportPLxlsx = async function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };
-AKT.exportPLpdf = function (b) { const z = finde('anlagen', b.dataset.id); const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.pdf'); };
+AKT.exportPLxlsx = async function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };
+AKT.exportPLpdf = function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.pdf'); };
 function exportHinweis(r) { return r.ohneMelder.length ? ' ' + r.ohneMelder.join(', ') + ' ohne Melder übersprungen.' : ''; }
 AKT.exportOrdner = async function (b) {
   const p = finde('pruefungen', b.dataset.id);
@@ -431,8 +516,8 @@ document.addEventListener('change', async function (e) {
     }
     if (el.dataset.m) { const p = el.dataset.m.split(':'); const z = finde('anlagen', p[0]); const r = z.melder.find(function (x) { return x.id === p[1]; }); if (r) { r[p[2]] = val; touch(z); if (p[2] === 'einbau') { const td = el.closest('td').nextElementSibling; if (td && td.classList.contains('tausch')) td.outerHTML = tauschZelle(r); const ti = $('.tauschinfo'); if (ti) ti.outerHTML = tauschHinweis(z.melder); } } return; }
     if (el.dataset.gw) { const p = el.dataset.gw.split(':'); const z = finde('anlagen', p[0]); z.gwAnzahl[p[1]] = Math.max(0, Math.min(99, parseInt(val, 10) || 0)); if (z.report) melderNeuAufbauen(z); touch(z); return neuZeichnen(); }
-    if (el.dataset.q) { const p = el.dataset.q.split(':'); const z = finde('anlagen', p[0]); const pj = pruefjahr(z, p[1]); pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; touch(z); return; }
-    if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const z = finde('anlagen', p[0]); const pj = pruefjahr(z, p[1]); if (val) pj.bem[p[2]] = val; else delete pj.bem[p[2]]; touch(z); return; }
+    if (el.dataset.q) { const p = el.dataset.q.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; stempeln(pj, 'k|' + p[2] + '|' + p[3], t); }); plFertig(ziel); return; }
+    if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { if (val) pj.bem[p[2]] = val; else delete pj.bem[p[2]]; stempeln(pj, 'b|' + p[2], t); }); plFertig(ziel); return; }
     if (el.dataset.import != null) {
       const file = el.files[0]; el.value = ''; if (!file) return; const z = finde('anlagen', el.dataset.import);
       const res = await reportLesen(file);
@@ -445,7 +530,8 @@ document.addEventListener('change', async function (e) {
       const fremd = JSON.parse(await file.text());
       // 1.3.2: vor dem Zusammenführen den bisherigen Stand sichern (daten/sicherungen, …_vor-import_…)
       const sich = await sicherungAnlegen(JSON.stringify(D), 'vor-import');
-      const st = zusammenfuehren(fremd); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : '') + (sich ? '. Stand vorher gesichert: daten/sicherungen/' + sich : ''), 'ok');
+      const st = zusammenfuehren(fremd); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : '') + (st.abweichungen.length ? ', ' + mehrzahl(st.abweichungen.length, 'abweichender Haken', 'abweichende Haken') + ' abgeglichen (der neuere gilt)' : '') + (sich ? '. Stand vorher gesichert: daten/sicherungen/' + sich : ''), 'ok');
+      if (st.abweichungen.length && einst('importAbweichungen') !== false) abweichungenDialog(st.abweichungen);
     }
   } catch (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }
 });

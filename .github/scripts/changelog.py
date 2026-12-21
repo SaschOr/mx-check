@@ -3,6 +3,7 @@
 
   changelog.py md                 -> ganzes CHANGELOG.md auf stdout
   changelog.py abschnitt 2.5.0    -> nur den Abschnitt dieser Version (für Release-Text)
+  changelog.py name 1.5.0         -> Name der Version ("Prüfstand"), leer wenn keiner (für Release-Titel)
   changelog.py js [Changelog.txt] [Geplant.txt]
                                   -> app/js/changelog.js (Versionsverlauf + "Geplant" im Programm)
 """
@@ -107,6 +108,16 @@ def main():
         sys.stdout.write(js(cl, gp))
         return
     teile = abschnitte(QUELLE.read_text(encoding="utf-8-sig"))
+    if len(sys.argv) >= 3 and sys.argv[1] == "name":
+        # ab 1.5.0: Y-Versionen haben einen Namen, Kopf "Version 1.5.0 – Prüfstand – 21.12.2026"
+        gesucht = re.sub(r"-vorab\.\d+$", "", sys.argv[2])
+        for t in teile:
+            if t["version"] == gesucht:
+                teil = t["titel"].split(" – ")
+                print(teil[1].strip() if len(teil) >= 3 else "")
+                return
+        print("")
+        return
     if len(sys.argv) >= 3 and sys.argv[1] == "abschnitt":
         gesucht = re.sub(r"-vorab\.\d+$", "", sys.argv[2])  # Vorabversion 1.4.0-vorab.1 -> Abschnitt 1.4.0
         for t in teile:

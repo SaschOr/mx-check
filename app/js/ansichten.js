@@ -79,7 +79,7 @@ function zName(z) { return z ? zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : '') :
 function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
 function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
 function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
-function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(function (a, b) { return (rollenRang(a) - rollenRang(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }); }
+function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(zSortierung); }
 // Summe der Stunden einer Liste von Zeiteinträgen (fehlende Werte zählen 0)
 function stdSumme(zeiten) { return zeiten.reduce(function (s, z) { return s + (Number(z.std) || 0); }, 0); }
 function stdVonMa(a, maId) { return stdSumme(a.zeiten.filter(function (z) { return z.mitarbeiterId === maId; })); }
@@ -291,7 +291,7 @@ function zentraleQuartalStand(z, jahr, q, art) {
 }
 function pruefungStand(p) {
   let i = 0, s = 0;
-  zentralenVon(p.kundeId).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art); i += st.ist; s += st.soll; });
+  pruefungZentralen(p).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art); i += st.ist; s += st.soll; });
   return { prozent: s ? Math.round(i / s * 100) : 0, text: i + ' / ' + s + (p.art === 'Wartung' ? ' Melder' : ' Gruppen') + ' geprüft' };
 }
 
@@ -346,7 +346,7 @@ VIEWS.zentrale = function (id, modusZ) {
 };
 
 function exportPfadBeispiel(p) {
-  const k = finde('kunden', p.kundeId) || {}; const z = zentralenVon(p.kundeId).filter(function (x) { return x.melder.length; })[0];
+  const k = finde('kunden', p.kundeId) || {}; const z = pruefungZentralen(p).filter(function (x) { return x.melder.length; })[0];
   return [ordnerName(k.ort, 'Ohne Ort'), ordnerName(k.name, 'Ohne Kundenname'), z ? ordnerName(z.tp, 'Ohne TP') : 'TP', '01_Melderprüfliste', (z ? prueflistenName(z, p.jahr) : 'HZ1_Melderprüfliste_' + p.jahr) + '.xlsx'].join('\\');
 }
 // Prüfung (Inspektion/Wartung eines Quartals)
@@ -358,34 +358,44 @@ function prAuftrag(a) {
   return a.beschreibung ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.beschreibung) + '</b></a><br><small>' + nr + ' · ' + std + '</small>'
     : '<a href="#/auftrag/' + a.id + '"><b>' + nr + '</b></a><br><small>' + std + '</small>';
 }
+// 1.5.0: Abschließen / Wieder öffnen
+function standDatum(p) { return p.stand && p.stand.am ? new Date(p.stand.am).toLocaleDateString('de-DE') : ''; }
+function standBlock(p) {
+  if (eingefroren(p)) return '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + (p.stand.migriert ? 'beim Update auf 1.5.0 ' : 'am ' + standDatum(p) + ' ') + 'eingefroren</b>' +
+    '<p>Melderliste, Haken und Kopf der Prüflisten bleiben so, auch wenn die Zentralen später geändert oder neu aus einem Report eingelesen werden. Ansehen und Exportieren geht weiter, ändern erst nach „Wieder öffnen“.</p>' +
+    '<div class="leiste"><button class="btn" data-a="pruefungWiederOeffnen" data-id="' + p.id + '">Wieder öffnen …</button></div></div>';
+  return (p.stand ? '<div class="hinweisbox standbox"><b>Wieder geöffnet</b><p>Diese Prüfung arbeitet weiter mit dem eingefrorenen Melderstand vom ' + standDatum(p) + '. Haken und Kopf sind wieder änderbar; spätere Änderungen am Aufbau der Zentralen gelten hier nicht. ' +
+    '<button class="btn klein dezent" data-a="standAktualisieren" data-id="' + p.id + '">Aktuellen Aufbau übernehmen …</button></p></div>' : '') +
+    '<div class="leiste"><button class="btn" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">Prüfung abschließen …</button></div>';
+}
 VIEWS.pruefung = function (id) {
   const p = finde('pruefungen', id); if (!p || p.geloescht) return '<p>Prüfung nicht gefunden.</p>';
-  const zs = zentralenVon(p.kundeId);
+  const zs = pruefungZentralen(p); const zu = eingefroren(p);
   const ag = auftraegeDerPruefung(p); const au = ag.haupt;
   const B = 'pruefung:' + id + ':';
   const pTeam = p.mitarbeiter = p.mitarbeiter || [];
   const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
-  const tv = p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag);
+  const tv = !eingefroren(p) && p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag);
   return '<div class="kopfzeile"><a href="#/kunde/' + p.kundeId + '">← Kundenblatt</a></div>' +
     '<h2>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' <small>' + h(kundeName(p.kundeId)) + '</small></h2>' +
     '<p class="hinweis">' + (p.art === 'Wartung' ? 'Wartung: alle Melder prüfen.' : 'Inspektion: je Meldegruppe einen Melder prüfen (Melder selbst auswählen).') + '</p>' +
     hinweisAnzeige([{ rec: finde('kunden', p.kundeId), titel: 'Kunde', link: '#/kunde/' + p.kundeId }].concat(zs.map(function (z) { return { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }; }))) +
-    '<div class="karte"><div class="raster">' + feld('Art', sel(B + 'art', p.art, ['Inspektion', 'Wartung'])) + feld('Status', sel(B + 'status', p.status, ['offen', 'abgeschlossen'])) +
-    feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div></div>' +
-    '<h3>Team dieser ' + h(p.art) + '</h3>' + (tv ? '<div class="hinweisbox pruefen teamvorschlag"><b>Bitte prüfen:</b> Team der ' + h(pruefungTitel(tv)) + ' übernommen. Wer diesmal nicht dabei ist, mit × abwählen – oder „Leeren“. <button class="btn klein" data-a="teamPasst" data-id="' + id + '">Passt so</button>' : '') + '<div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button></span>'; }).join('') +
+    '<div class="karte"><fieldset class="nurlesen"' + (zu ? ' disabled' : '') + '><div class="raster">' + feld('Art', sel(B + 'art', p.art, ['Inspektion', 'Wartung'])) + feld('Status', '<span class="statusfeld">' + STATUS_TAG(p.status) + '</span>') +
+    feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div></fieldset>' + standBlock(p) + '</div>' +
+    '<h3>Team dieser ' + h(p.art) + '</h3>' + (tv ? '<div class="hinweisbox pruefen teamvorschlag"><b>Bitte prüfen:</b> Team der ' + h(pruefungTitel(tv)) + ' übernommen. Wer diesmal nicht dabei ist, mit × abwählen – oder „Leeren“. <button class="btn klein" data-a="teamPasst" data-id="' + id + '">Passt so</button>' : '') + '<div class="leiste">' + team.map(function (m) { return '<span class="chip">' + h(m.name) + (zu ? '' : ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="entfernen">×</button>') + '</span>'; }).join('') + (zu ? (team.length ? '' : '<span class="hinweis">Kein Team eingetragen.</span>') : 
     sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
-    (team.length ? '<button class="btn klein dezent" data-a="teamLeeren" data-id="' + id + '" title="Alle aus dem Team nehmen (erfasste Zeiten bleiben)">Leeren</button>' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>') + '</div>' +
+    (team.length ? '<button class="btn klein dezent" data-a="teamLeeren" data-id="' + id + '" title="Alle aus dem Team nehmen (erfasste Zeiten bleiben)">Leeren</button>' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(p.art) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>')) + '</div>' +
     (tv ? '</div>' : '') +
     '<div class="leiste"><a class="btn primaer" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
     '<h3>Zentralen & Prüflisten</h3>' +
-    (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
+    (zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand' + (p.stand ? ' <small>(Stand ' + de(String(p.stand.am).slice(0, 10)) + ')</small>' : '') + '</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
       const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art);
       const a = au.find(function (x) { return x.zentraleId === z.id; });
       const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0;
       return '<tr><td>' + prZentrale(z) + '</td>' +
         '<td>' + (a ? prAuftrag(a) : '<button class="btn klein" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
         '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + st.ist + ' / ' + st.soll + ' ' + st.einheit + '</small></td>' +
-        '<td class="r"><button class="btn primaer" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste bearbeiten</button></td></tr>';
+        '<td class="r"><button class="btn' + (zu ? '' : ' primaer') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>';
     }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>') +
     '<h3>Weitere Aufträge <small>(Reparatur, Erweiterung, Sonstiges)</small></h3>' +
     (ag.zusatz.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Art</th><th class="r">Status</th></tr></thead><tbody>' + ag.zusatz.map(function (a) {
@@ -407,10 +417,15 @@ function pruefjahr(z, jahr) {
   pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {}; return pj;
 }
 VIEWS.pruefliste = function (id, jahr, pruefungId) {
-  const z = finde('anlagen', id); if (!z || z.geloescht) return '<p>Zentrale nicht gefunden.</p>';
   const pr = pruefungId && finde('pruefungen', pruefungId);
+  // 1.5.0: Prüfung mit eigenem Stand → Melderliste und Prüfliste aus dem Stand
+  const se = standEintrag(pr, id);
+  if (pr && pr.stand && !se) return '<div class="kopfzeile"><a href="#/pruefung/' + pr.id + '">← ' + h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr + '</a></div><p class="leer">Diese Zentrale gehört nicht zum eingefrorenen Stand der Prüfung (später angelegt).</p>';
+  const z = se ? standZentrale(pr, se) : finde('anlagen', id); if (!z || (!se && z.geloescht)) return '<p>Zentrale nicht gefunden.</p>';
   const pj = pruefjahr(z, jahr);
   const aq = pr ? pr.quartal : (ui.quartal[id] || aktQuartal()); // nur dieses Quartal ist bearbeitbar
+  const zu = eingefroren(pr); const sp = !pr ? standPruefungFuer(z, jahr, aq) : null; const nurLesen = zu || !!sp;
+  const bearb = function (n) { return aq === n && !nurLesen; };
   const art = pr ? pr.art : '';
   const f = (ui.filter['p' + id] || '').toLowerCase();
   const nurOffen = ui.filter['po' + id];
@@ -427,15 +442,18 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   return '<div class="kopfzeile"><a href="' + back + '">← ' + (pr ? h(pr.art) + ' Q' + pr.quartal + '/' + pr.jahr : 'Zentrale') + '</a></div>' +
     '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }, { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) +
+    (zu ? '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + (pr.stand.migriert ? 'beim Update auf 1.5.0' : 'am ' + standDatum(pr)) + ' eingefroren</b><p>Nur ansehen und exportieren. Ändern nach „Wieder öffnen“ auf der Seite der <a href="#/pruefung/' + pr.id + '">' + h(pr.art) + '</a>.</p></div>' :
+      se ? '<div class="hinweisbox standbox"><b>Wieder geöffnet – eingefrorener Melderstand vom ' + standDatum(pr) + '</b><p>Haken, Bemerkungen und Kopf sind änderbar. Änderungen am Aufbau der Zentrale gelten hier nicht.</p></div>' :
+      sp ? '<div class="hinweisbox standbox"><b>' + aq + '. Quartal nur zum Ansehen</b><p>Es gehört zur ' + (eingefroren(sp) ? 'abgeschlossenen ' : '') + '<a href="#/pruefliste/' + z.id + '/' + h(jahr) + '/' + sp.id + '">' + h(pruefungTitel(sp)) + '</a> mit eigenem Stand. Dort ansehen' + (eingefroren(sp) ? ' oder nach „Wieder öffnen“ ändern' : ' und ändern') + '.</p></div>' : '') +
     '<div class="karte"><table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (aq === n ? 'akt' : 'nurlesen') + '"><input data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(d[q[0]]) + '"' + (aq === n ? '' : ' readonly tabindex="-1" title="Nur das ' + aq + '. Quartal ist bearbeitbar"') + '></td>'; }).join('') + '</tr>'; }).join('') +
+    QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (bearb(n) ? 'akt' : 'nurlesen') + '"><input data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(d[q[0]]) + '"' + (bearb(n) ? '' : ' readonly tabindex="-1" title="' + (nurLesen ? 'Nur ansehen' : 'Nur das ' + aq + '. Quartal ist bearbeitbar') + '"') + '></td>'; }).join('') + '</tr>'; }).join('') +
     '</tbody></table></div>' +
     '<div class="fortschritt"><b>' + aq + '. Quartal:</b> ' + st.ist + ' / ' + st.soll + ' ' + st.einheit + ' erledigt' + (st.nm ? ' (davon ' + st.nm + ' nicht prüfbar)' : '') + '<div class="balken breit"><i style="width:' + (st.soll ? Math.round(st.ist / st.soll * 100) : 0) + '%"></i></div></div>' +
-    '<div class="leiste">' + (pr ? '<span>Bearbeitbar: <b>' + aq + 'Q</b> (' + h(pr.art) + ' ' + aq + '. Quartal); andere Quartale nur ansehen.</span>' : '<span>Quartal:</span>' + [1, 2, 3, 4].map(function (n) { return '<button class="btn ' + (aq === n ? 'primaer' : '') + '" data-a="quartal" data-id="' + id + '" data-q="' + n + '">' + n + 'Q</button>'; }).join('')) +
+    '<div class="leiste">' + (pr ? (zu ? '<span>Abgeschlossen: nur ansehen.</span>' : '<span>Bearbeitbar: <b>' + aq + 'Q</b> (' + h(pr.art) + ' ' + aq + '. Quartal); andere Quartale nur ansehen.</span>') : '<span>Quartal:</span>' + [1, 2, 3, 4].map(function (n) { return '<button class="btn ' + (aq === n ? 'primaer' : '') + '" data-a="quartal" data-id="' + id + '" data-q="' + n + '">' + n + 'Q</button>'; }).join('')) +
     '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="p' + id + '" value="' + h(ui.filter['p' + id] || '') + '">' +
     '<label class="chk"><input type="checkbox" data-filterchk="po' + id + '"' + (nurOffen ? ' checked' : '') + '> ' + (art === 'Inspektion' ? 'nur Gruppen ohne geprüften Melder' : 'nur offene') + '</label>' +
-    (art !== 'Inspektion' ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten in ' + aq + 'Q abhaken</button>' : '') +
-    '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="0">Haken in ' + aq + 'Q zurücksetzen …</button></div>' +
+    (art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten in ' + aq + 'Q abhaken</button>' : '') +
+    (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="0">Haken in ' + aq + 'Q zurücksetzen …</button>') + '</div>' +
     '<div class="leiste"><button class="btn primaer" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '">Excel (Original-Vorlage)</button><button class="btn primaer" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></div>' +
     '<div class="tabwrap"><table class="liste pruef"><thead><tr><th>Relais</th><th>Stgrp</th><th>Gruppe</th><th>Melder</th><th>Typ</th><th>Einbau</th><th>Tausch bis</th><th>Ebene</th><th>Ort</th>' + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + '<th>Modul</th><th>Loop</th><th>Adr.</th><th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>' +
     zeilen.map(function (r) {
@@ -445,10 +463,10 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
       return '<tr class="art-' + r.art + (hk[aq] ? ' erledigt' : '') + (neueGruppe ? ' gstart' : '') + (gOk && !hk[aq] ? ' gruppeok' : '') + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td>' + h(r.gruppe) + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td class="ort">' + h(r.ort) + '</td>' +
         [1, 2, 3, 4].map(function (n) {
           const nm = hk[n] === 'nm'; const grund = (pj.nmGrund || {})[r.id + '_' + n] || '';
-          if (aq !== n) return '<td class="q nurlesen"><span class="haken fix' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '"' + (nm && grund ? ' title="Prüfen nicht möglich: ' + h(grund) + '"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</span></td>';
+          if (!bearb(n)) return '<td class="q nurlesen"><span class="haken fix' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '"' + (nm && grund ? ' title="Prüfen nicht möglich: ' + h(grund) + '"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</span></td>';
           return '<td class="q ' + (aq === n ? 'akt' : '') + '"><button class="haken' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '" data-a="haken" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '"' + (nm ? ' title="Prüfen nicht möglich' + (grund ? ': ' + h(grund) : '') + ' – Klick entfernt"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</button>' +
             (aq === n && !hk[n] ? '<button class="nmknopf" data-a="nichtMoeglich" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '" title="Prüfen nicht möglich">n.m.</button>' : '') + '</td>'; }).join('') +
-        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"></td></tr>';
+        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"' + (nurLesen ? ' readonly tabindex="-1"' : '') + '></td></tr>';
     }).join('') + '</tbody></table></div>' +
     '<p class="hinweis">' + (art === 'Inspektion' ? 'Grau hinterlegt = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich (mit Begründung); steht im Export als „n.m.“, die Begründung in der Bemerkung.</p>';
 };
@@ -679,7 +697,9 @@ const EINST_ANSICHT = {
       '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
       radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
       (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +
-      '<p class="hinweis">Das Datum des letzten Exports gehört zu den Daten (Datendatei), die Erinnerung selbst zum Benutzer.</p></div>';
+      '<p class="hinweis">Das Datum des letzten Exports gehört zu den Daten (Datendatei), die Erinnerung selbst zum Benutzer.</p></div>' +
+      '<div class="karte"><h3>Datenimport</h3><p>Beim Import werden die Prüflisten-Haken je Melder abgeglichen: Haken beider Seiten bleiben erhalten. Hat derselbe Melder auf beiden Seiten verschiedene Einträge, gilt der neuere.</p>' +
+      '<label class="chk blockchk"><input type="checkbox" data-einst="importAbweichungen"' + (einst('importAbweichungen') !== false ? ' checked' : '') + '> Nach dem Import eine kurze Liste der abweichenden Haken zeigen</label></div>';
   },
   ordner: function () {
     return '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten in „daten“, Einstellungen in „daten/einstellungen.json“, Sicherungen in „daten/sicherungen“, Feedback in „feedback“.</p>' : '<p class="warn">Kein Programmordner verbunden (unter „<a href="#/daten">Daten</a>“ wählbar). Die Einstellungen hier gelten dann nur in diesem Browser.</p>') +
@@ -875,6 +895,7 @@ document.addEventListener('change', function (e) {
   const k = el.dataset.einst;
   if (k === 'design') return designSetzen(el.value);
   if (!D) return;
+  if (k === 'importAbweichungen') { einstSetzen(k, el.checked); return; }
   if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }
   if (k === 'sicherungAnzahl') { const n = Math.max(1, Math.min(365, Math.round(+el.value) || 10)); el.value = n; einstSetzen(k, n); taeglicheSicherung(true).then(sicherungInfoZeigen); toast('Es werden die letzten ' + n + ' täglichen Sicherungen aufbewahrt.', 'ok'); return; }
   if (k === 'exportHinweis') { einstSetzen(k, el.value); exportBandZeigen(); neuZeichnen(); }

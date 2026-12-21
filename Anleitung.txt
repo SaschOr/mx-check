@@ -60,6 +60,11 @@ Ablauf
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
    Der Pfeil am Tag übernimmt die Zeiten vom vorherigen Tag.
+   Ist die Prüfung fertig: "Prüfung abschließen ..." friert den Stand ein (Melderliste, Haken,
+   Kopf der Prüflisten). Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn
+   eine Zentrale später neu aus einem Report eingelesen wird. Abgeschlossen = nur ansehen und
+   exportieren. "Wieder öffnen ..." lässt Haken und Kopf korrigieren (eingefrorener
+   Melderstand bleibt) oder übernimmt auf Wunsch den aktuellen Aufbau der Zentralen.
    Eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor (ohne
    inaktive Kollegen). Wer nicht dabei ist, mit × abwählen, "Leeren" nimmt alle heraus.
    Den Gesamtstamm aller Kollegen gibt es unter Einstellungen -> Mitarbeiter
@@ -76,6 +81,9 @@ Abgleich zwischen Rechnern
 --------------------------
 Menü "Daten": Export erzeugt eine JSON-Datei (Name mit Datum, Uhrzeit und Kürzel, Ort frei wählbar),
 Import auf dem anderen Rechner führt beide Stände zusammen (jeweils der neuere Datensatz gewinnt).
+Die Haken der Prüflisten werden dabei je Melder abgeglichen: Haken beider Kollegen bleiben
+erhalten, bei verschiedenen Einträgen für denselben Melder gilt der neuere. Danach zeigt eine
+kurze Liste die abweichenden Haken (abschaltbar unter Einstellungen -> Benutzer).
 Oben rechts steht, wann zuletzt exportiert wurde. Wird länger nicht exportiert, erinnert MX Check
 daran (Einstellungen -> Export-Erinnerung: Wöchentlich, Monatlich oder Aus).
 
@@ -83,7 +91,8 @@ Einstellungen und Sicherung
 ---------------------------
 Zahnrad oben rechts, alles an einer Stelle:
   Benutzer          Name und Kürzel, Darstellung (Hell, Dunkel, wie Windows – auch über das
-                    Symbol oben umschaltbar), Export-Erinnerung. Gilt je Benutzer.
+                    Symbol oben umschaltbar), Export-Erinnerung, Liste nach dem Import.
+                    Gilt je Benutzer.
   Programmordner    Welcher Ordner verbunden ist.
   Sicherungen       Tägliche Sicherung, "Jetzt sichern", zweiter Sicherungsort, Sicherung
                     wiederherstellen. Gilt für alle, die mit diesem Ordner arbeiten.

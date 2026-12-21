@@ -2,6 +2,26 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.5.0 – Prüfstand – Vorabversion 1, 21.12.2026
+
+**Neu:**
+
+- Prüfung abschließen: Auf der Seite einer Prüfung gibt es den Knopf "Prüfung abschließen ...". Dabei wird der Stand eingefroren: Melderliste, Haken und Kopf der Prüflisten aller Zentralen. Die Prüfung und ihr Export bleiben danach so, auch wenn eine Zentrale später geändert oder neu aus einem Report eingelesen wird. Abgeschlossen wird nur von Hand, nie automatisch.
+- Abgeschlossene Prüfungen sind schreibgeschützt: Ansehen und Exportieren geht, Ändern nicht. In der Prüfliste der Zentrale ist das Quartal einer abgeschlossenen Prüfung nur zum Ansehen.
+- "Wieder öffnen ...": Standard ist "Nur Haken und Kopf korrigieren", der eingefrorene Melderstand bleibt; beim nächsten "Abschließen" wird neu eingefroren. Wahlweise "Aktuellen Aufbau der Zentralen übernehmen" mit Rückfrage, wie viele Zeilen dazukommen oder wegfallen. Die Haken bleiben je Melder erhalten.
+- Datenimport: Die Prüflisten-Haken werden jetzt je Melder abgeglichen (wie die Zeiten). Haken beider Kollegen bleiben erhalten. Hat derselbe Melder auf beiden Seiten verschiedene Einträge, gilt der neuere. Das gilt auch für "n.m.", Bemerkungen und den Kopf der Prüfliste.
+- Nach dem Import zeigt eine kurze Liste, wo Haken verschieden waren und was jetzt gilt. Abschaltbar unter Einstellungen -> Benutzer -> Datenimport.
+- Größere Versionen haben jetzt einen Namen, z. B. "1.5.0 – Prüfstand", auch rückwirkend im Versionsverlauf.
+
+**Geändert:**
+
+- Prüfungen, die schon "abgeschlossen" waren, werden beim ersten Start von 1.5.0 mit ihrem jetzigen Stand eingefroren. Vorher legt MX Check wie bei jedem Update eine Sicherung an.
+- Der Status einer Prüfung wird nicht mehr über die Auswahl "offen / abgeschlossen" gesetzt, sondern über "Prüfung abschließen" und "Wieder öffnen". Zeiten und Aufträge sind davon nicht betroffen.
+
+**Hinweis:**
+
+- Haken aus älteren Versionen haben noch keinen Zeitpunkt. Dort bleibt beim Import ein gesetzter Haken vor einem leeren; sind beide gesetzt und verschieden, gilt der Stand der zuletzt geänderten Zentrale.
+
 ## Version 1.4.3 – 21.12.2026
 
 **Neu:**
@@ -43,7 +63,7 @@ Der helle Modus bleibt unverändert.
 - Der Vergleich beim Wiederherstellen zeigt auch die Anzahl der Prüflisten-Haken.
 - Zweiter Sicherungsort: Die Frage nach dem Zugriff kommt höchstens einmal am Tag (wenn die tägliche Kopie fällig ist), nicht bei jedem Öffnen.
 
-## Version 1.4.0 – 21.12.2026
+## Version 1.4.0 – Erster Start und Mitarbeiter – 21.12.2026
 
 **Neu:**
 
@@ -88,7 +108,7 @@ Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde n
 - Report-Import: Sind nur Schaltplan-Seiten am Ende des PDFs beschädigt, erscheint kein Warnfenster mehr, sondern ein kurzer Hinweis "Melderdaten vollständig". Fehlen Seiten mitten im Report, kommt weiter die Warnung.
 - Aufbau bearbeiten: Das Feld "Modul" ist breiter, damit FMZ-6000-Module wie "S1-M5" oder "S12-M12" ganz zu sehen sind.
 
-## Version 1.3.0 – 20.12.2026
+## Version 1.3.0 – Export und FMZ 6000 – 20.12.2026
 
 **Neu:**
 
@@ -163,7 +183,7 @@ Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde n
 
 - Belastungsbalken hatten bei gleicher Auslastung verschiedene Farben (einmal gelb, einmal grün). Jetzt überall gleich: grün bis 85 %, gelb bis 100 %, rot darüber.
 
-## Version 1.2.0 – 18.12.2026
+## Version 1.2.0 – Aufträge je Prüfung – 18.12.2026
 
 **Neu:**
 
@@ -186,7 +206,7 @@ Aufräum-Version: In der Bedienung ändert sich nichts. Der Programmcode wurde n
 
 - Feedback ging nicht, solange ein Fenster offen war (z. B. "Prüfen nicht möglich"). Jetzt hat jedes Fenster oben rechts einen eigenen Feedback-Knopf. Das Feedback-Fenster öffnet sich darüber, das Fenster darunter bleibt offen und ist auf dem Bildschirmfoto mit drauf.
 
-## Version 1.1.0 – 17.12.2026
+## Version 1.1.0 – Einstellungen – 17.12.2026
 
 **Neu:**
 

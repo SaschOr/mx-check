@@ -532,7 +532,7 @@ async function pruefungDateien(p) {
   const files = []; const jahr = String(p.jahr); const k = finde('kunden', p.kundeId) || {};
   const basisPfad = [ordnerName(k.ort, 'Ohne Ort'), ordnerName(k.name, 'Ohne Kundenname')];
   const ohne = [];
-  for (const z of zentralenVon(p.kundeId)) {
+  for (const z of pruefungZentralen(p)) { // 1.5.0: mit eigenem Stand die eingefrorenen Zentralen
     if (!z.melder.length) { ohne.push(zKuerzel(z)); continue; }
     const d = prueflistenDaten(z, jahr); const n = prueflistenName(z, jahr);
     const pfad = basisPfad.concat([ordnerName(z.tp, 'Ohne TP ' + ordnerName(zKuerzel(z), '')), '01_Melderprüfliste']);

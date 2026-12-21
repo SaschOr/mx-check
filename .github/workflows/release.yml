@@ -100,7 +100,8 @@ jobs:
             if [ "$VOR" != "true" ]; then continue; fi
             HOECHSTE=$(gh release list --limit 200 --exclude-pre-releases --exclude-drafts --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)
             if [ -z "$HOECHSTE" ] || [ "$(printf '%s\n%s\n' "$HOECHSTE" "$V" | sort -V | tail -1)" = "$V" ]; then LATEST=true; else LATEST=false; fi
-            gh release edit "v$V" --prerelease=false --latest=$LATEST --title "MX Check $V"
+            N=$(python3 .github/scripts/changelog.py name "$V"); T="MX Check $V"; [ -n "$N" ] && T="$T – $N"
+            gh release edit "v$V" --prerelease=false --latest=$LATEST --title "$T"
             echo "v$V freigegeben (neueste: $LATEST)"
           done
 
@@ -139,16 +140,18 @@ jobs:
         run: |
           V="${{ steps.v.outputs.version }}"
           bash .github/scripts/notizen.sh "$V" > notes.md
+          # ab 1.5.0: Name der Version im Titel, z. B. "MX Check 1.5.0 – Prüfstand"
+          N=$(python3 .github/scripts/changelog.py name "$V"); T="MX Check $V"; [ -n "$N" ] && T="$T – $N"
           if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then
             gh release create "v$V" "MX-Check_v$V.zip" \
               --target "$(git rev-parse HEAD)" \
-              --title "MX Check $V (Vorabversion)" \
+              --title "$T (Vorabversion)" \
               --prerelease --latest=false \
               --notes-file notes.md
           else
             gh release create "v$V" "MX-Check_v$V.zip" \
               --target "$(git rev-parse HEAD)" \
-              --title "MX Check $V" \
+              --title "$T" \
               --notes-file notes.md
           fi
 
