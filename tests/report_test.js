@@ -35,6 +35,12 @@ const SOLL = [
   const k5 = (await lesen(Z.KNIFFLIG_5000)).res, k6 = (await lesen(Z.KNIFFLIG_6000)).res;
   if (k5) ok(k5.loopMelder.some(m => m.typ === 'TMX100') && k5.loopMelder.some(m => m.typ === 'TFX300 IR'), 'FMZ 5000: Kurztyp aus dem Teilnehmertext');
   if (k6) ok(k6.loopMelder[0].typ === 'TMX SA-1' && k6.projekt.zentralentyp === 'Unterzentrale' && k6.projekt.zentralennummer === '3', 'FMZ 6000: Kurztyp, Zentralentyp und Nummer');
+  // 6000er: Report in Loop-Reihenfolge, Prüfliste nach Gruppe, dann Melder; der Rest dahinter
+  if (k6) {
+    const z = await page.evaluate(r => MXReport.toRows(r).map(x => [x.art, x.gruppe, x.melder]), Object.assign({}, k6, { loopMelder: k6.loopMelder.slice().reverse() }));
+    const lo = z.filter(x => x[0] === 'loop'), davor = z.findIndex(x => x[0] !== 'loop');
+    ok(lo.length === k6.loopMelder.length && davor === lo.length && lo.every((x, i) => !i || lo[i - 1][1] < x[1] || (lo[i - 1][1] === x[1] && lo[i - 1][2] <= x[2])), 'FMZ 6000: Zeilen nach Gruppe und Melder');
+  }
   const alt = await lesen(Z.ALTES_LAYOUT); ok(/keine Melder gefunden/.test(alt.fehler || ''), 'Älteres Layout: Fehlermeldung statt stiller Leer-Import: ' + (alt.fehler || '–').slice(0, 60));
   const unl = await lesen(Z.EINE_ZEILE_UNLESBAR); ok(unl.res && unl.res.loopMelder.length === 5 && /1 Zeile\(n\)/.test(unl.res.warnungen.join()), 'Unlesbare Zeile: Rest gelesen + Warnung');
   ok(!errs.length, 'keine Fehler im Browser ' + errs.join(' | '));

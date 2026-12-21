@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.6.0, Stand 21.12.2026)
+MX Check – Anleitung (Version 1.6.0, Stand 22.12.2026)
 =======================================================
 
 Start
@@ -135,7 +135,8 @@ Technischen Platz, fragt MX Check: "Zusammenführen" (empfohlen) oder "Als Kopie
 Feedback
 --------
 Oben rechts auf "Feedback" klicken: Art (Fehler/Verbesserung/Frage) wählen und kurz beschreiben.
-Name, Seite, Datum, Uhrzeit und Versionsnummer werden automatisch dazu gespeichert, im Ordner
+Name, Seite, Datum, Uhrzeit, Versionsnummer und Darstellung (hell/dunkel, Schriftgröße, Fenster,
+Zoom) werden automatisch dazu gespeichert, im Ordner
 "feedback" als MX-Check-Feedback_<Name>_v<Version>.txt (eine Datei je Person und Version).
 Alle Meldungen stehen außerdem unter "Daten" -> Feedback; erledigte sind dort ausgeblendet
 (Schalter "Erledigte anzeigen").
@@ -174,3 +175,4 @@ ausfüllen; die anderen Quartale sind nur zum Ansehen.
 Der Prüflisten-Kopf (Zeitraum, Arbeitsauftrag, Geprüft durch) ist eingeklappt; Klick darauf öffnet ihn.
 Ein Klick auf einen Spaltenkopf (z. B. Gruppe oder Adr.) sortiert die Ansicht, ein zweiter dreht die
 Richtung um, ein dritter stellt die normale Reihenfolge wieder her. Excel und PDF ändern sich dadurch nicht.
+Tastatur: Pfeil hoch/runter springt zum Kästchen in der Zeile darüber/darunter, Leertaste setzt den Haken.

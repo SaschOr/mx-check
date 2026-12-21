@@ -641,6 +641,11 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Enter' && e.target.matches && e.target.matches('.suche[data-filter="kunden"]')) { const k = $('.kundenkarte'); if (k) location.hash = k.getAttribute('href'); }
+  // Prüfliste (1.6.0): Pfeil hoch/runter springt zum Kästchen derselben Spalte in der Zeile darüber/darunter
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.target.matches && e.target.matches('table.pruef button.haken')) {
+    e.preventDefault(); const tr = e.target.closest('tr'), n = e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling;
+    const k = n && n.querySelector('button.haken[data-q="' + e.target.dataset.q + '"]'); if (k) { k.focus({ preventScroll: true }); k.scrollIntoView({ block: 'nearest' }); }
+  }
   if (e.key === 'Enter' && e.target.matches && e.target.matches('.maneu input') && D) { e.preventDefault(); AKT.maAnlegen(); }
 });
 function setzePfad(obj, pfad, wert) { const p = pfad.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = wert; }

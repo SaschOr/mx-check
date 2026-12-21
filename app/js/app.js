@@ -61,7 +61,7 @@ function dateiname(s) { return String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').r
 // Sie stapeln sich übereinander statt sich zu verdecken. Rot (fehler) bleibt stehen, bis man sie mit ✕ oder einer
 // Aktion bestätigt. Gelb (hinweis) bleibt ca. 10 s, grün/normal 3 s (lange Texte 6 s). Alle selbst verschwindenden
 // pausieren, solange der Mauszeiger darauf liegt. Gleicher Text zweimal = nur eine Meldung.
-// opt: { aktionen: [{ t: 'Neu wählen', f: function }], bleibt: true }. Rückgabe: Element mit .schliessen().
+// opt: { aktionen: [{ t: 'Neu wählen', f: function }], bleibt: true, dauer: Millisekunden }. Rückgabe: Element mit .schliessen().
 function toastStapel() { let s = document.getElementById('toastStapel'); if (!s) { s = document.createElement('div'); s.id = 'toastStapel'; document.body.appendChild(s); } return s; }
 function toast(msg, typ, opt) {
   opt = opt || {}; const stapel = toastStapel();
@@ -70,7 +70,7 @@ function toast(msg, typ, opt) {
   const t = document.createElement('div'); t.className = 'toast ' + (typ || ''); t.dataset.text = msg; t.setAttribute('role', typ === 'fehler' ? 'alert' : 'status');
   const txt = document.createElement('span'); txt.className = 'toasttext'; txt.textContent = msg; t.appendChild(txt);
   const bleibt = typ === 'fehler' || opt.bleibt;
-  let timer = null, rest = typ === 'hinweis' ? 10000 : (msg && msg.length > 120 ? 6000 : 3000), start = 0;
+  let timer = null, rest = opt.dauer ? opt.dauer : typ === 'hinweis' ? 10000 : (msg && msg.length > 120 ? 6000 : 3000), start = 0;
   t.schliessen = function () { if (t.classList.contains('weg')) return; clearTimeout(timer); t.classList.add('weg'); setTimeout(function () { t.remove(); }, 400); };
   if ((opt.aktionen || []).length || bleibt) {
     const l = document.createElement('span'); l.className = 'toastknoepfe';
@@ -154,7 +154,7 @@ const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.6.0-vorab.1';
+const VERSION = '1.6.0-vorab.2';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -422,6 +422,8 @@ function normalisieren(d) {
     a.tp = a.tp || '';
     rolleNormalisieren(a);
     gwZeilenNachziehen(a);
+    // 1.6.0: FMZ 6000 nach Gruppe/Melder wie die FMZ 5000 (bis 1.5.1 in Loop-Reihenfolge des Reports). Eingefrorene Stände bleiben, wie sie sind.
+    if (a.report && a.report.typ === '6000') a.melder = MXReport.nachGruppe(a.melder);
   });
   const neu = [];
   d.auftraege.forEach(function (a) {

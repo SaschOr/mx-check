@@ -281,9 +281,18 @@
     res.relais.filter(function (r) { return r.text || r.gruppe; }).forEach(function (r) {
       rows.push({ art: 'relais', relais: num(r.relais), stgrp: num(r.gruppe), gruppe: '', melder: '', typ: 'Relais', einbau: '', ebene: '', ort: r.text, modul: num(r.modul), loop: '', adresse: '', bemerkung: '' });
     });
-    return rows;
+    return res.typ === '6000' ? nachGruppe(rows) : rows;
+  }
+  // FMZ 6000: Der Report nennt die Melder in Loop-Reihenfolge. Prüfliste und Export stehen wie bei der FMZ 5000 nach Gruppe, dann Melder;
+  // danach Steuergruppen, Aktoren, Relais und eigene Zeilen in ihrer bisherigen Reihenfolge.
+  function nachGruppe(rows) {
+    const vgl = new Intl.Collator('de', { numeric: true });
+    const text = function (v) { return String(v == null ? '' : v).trim(); };
+    const nach = function (a, b) { const x = text(a.gruppe), y = text(b.gruppe); if (!x !== !y) return x ? -1 : 1; return vgl.compare(x, y) || vgl.compare(text(a.melder), text(b.melder)); };
+    const nur = function (art) { return rows.filter(function (r) { return r.art === art; }).sort(nach); };
+    return nur('loop').concat(nur('grenzwert'), rows.filter(function (r) { return r.art !== 'loop' && r.art !== 'grenzwert'; }));
   }
 
-  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, kurzTyp: kurzTyp, kurzTyp6000: kurzTyp6000, istReport6000: istReport6000 };
+  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, nachGruppe: nachGruppe, kurzTyp: kurzTyp, kurzTyp6000: kurzTyp6000, istReport6000: istReport6000 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MXReport = api;
 })(this);
