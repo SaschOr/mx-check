@@ -1,7 +1,7 @@
 MX Check – Changelog
 ====================
 
-Version 1.4.0 – Vorabversion 4, 21.12.2026
+Version 1.4.0 – Vorabversion 5, 21.12.2026
 ------------------------------------------
 Neu:
 - Erster Start: MX Check fragt einmal, wer an diesem PC arbeitet (aus der
@@ -31,7 +31,7 @@ Neu:
 - Neue Prüfung: Das Team der letzten Prüfung desselben Kunden wird
   vorgeschlagen (ohne inaktive Kollegen, Zeiten werden nicht übernommen).
   Abwählen mit ×, "Leeren" nimmt alle heraus. Solange der Vorschlag
-  nicht geprüft ist, steht er deutlich gelb hinterlegt mit "Bitte prüfen" und
+  nicht geprüft ist, steht er kräftig gelb hinterlegt mit "Bitte prüfen" und
   dem Knopf "Passt so".
 - Papierkorb: Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und
   Mitarbeiter bleiben 30 Tage wiederherstellbar (Einstellungen ->
