@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.6.0 – Design – Vorabversion 2, 22.12.2026
+## Version 1.6.0 – Design – Vorabversion 3, 22.12.2026
 
 **Neu:**
 
@@ -11,7 +11,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Status immer mit Symbol und Text, nicht nur über die Farbe.
 - Kundenblatt neu geordnet: Inspektion & Wartung, Aufträge, Zentralen, Kundendaten. Ohne Hinweis steht nur noch "+ Hinweis eintragen".
 - Prüfung neu geordnet: Zeitraum und Team, Prüflisten, Stunden und weitere Aufträge, Planung, Export, Abschließen.
-- Bereiche auf Kundenblatt und Prüfung lassen sich einklappen und mit den Pfeilen verschieben. MX Check merkt sich das je PC. Zurück geht es unter Einstellungen -> Benutzer -> Darstellung ("Bereiche zurücksetzen"). Beim ersten Verschieben erscheint dazu eine Meldung mit "Zurücksetzen".
+- Bereiche auf Kundenblatt und Prüfung lassen sich einklappen und mit den Pfeilen verschieben. MX Check merkt sich das je Benutzer, wie Hell/Dunkel, auch auf dem Stick. Zurück geht es unter Einstellungen -> Benutzer -> Darstellung ("Bereiche zurücksetzen"). Beim ersten Verschieben erscheint dazu eine Meldung mit "Zurücksetzen".
 - "+ Inspektion" und "+ Wartung" öffnen ein kurzes Fenster mit Art, Beginn und Ende. Vorher wurde die Prüfung sofort angelegt.
 - Prüfliste: Stand, Suche, Filter und Export bleiben beim Scrollen oben stehen, ebenso der Tabellenkopf. Der Prüflisten-Kopf ist eingeklappt und zeigt die Werte des Quartals in einer Zeile.
 - Prüfliste und Zentrale: Meldegruppen sind abwechselnd leicht hinterlegt und durch eine kräftige Linie getrennt. Ein Klick auf den Spaltenkopf sortiert die Ansicht. Excel und PDF behalten die normale Reihenfolge. Beim Öffnen steht die Liste immer nach Gruppe und Melder.
@@ -22,7 +22,8 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 - FMZ 6000: Ansicht und Export der Prüfliste stehen wie bei der FMZ 5000 nach Gruppe und Melder statt nach Loop und Adresse. Vorhandene Zentralen werden automatisch umgestellt. Abgeschlossene Prüfungen bleiben, wie sie sind.
 - "Prüfung abschließen ..." ist grün umrandet mit Haken.
-- Hauptmenü: "Zuletzt" nennt nur laufende und vergangene Prüfungen, künftige stehen als "Nächste: Q1/2027". Fehlt der Ort, steht dort "Ort fehlt".
+- Hauptmenü: Jede Kundenkarte zeigt den Stand im laufenden Quartal als Wort (z. B. "Q4/2026: Inspektion begonnen") und als Streifen links: grau = keine Prüfung angelegt, blau = angelegt, gelb = begonnen, grün = abgeschlossen. Künftige Prüfungen stehen als "Nächste: Q1/2027". Offene Aufträge haben eine eigene Zeile.
+- Fehlende Angaben stehen grau da: "Ort fehlt", "TP fehlt", "Typ fehlt".
 - Feedback nennt zusätzlich die Darstellung: hell/dunkel, Schriftgröße, Fenstergröße und Zoom.
 - Der Kunde steht über der Überschrift statt in der Kopfzeile. In schmalen Fenstern zeigt die Kopfzeile den Speicherstand nur als Symbol.
 - Datendatei und Programmordner stehen unter Einstellungen -> Programmordner. "Daten" enthält Export, Import, Feedback und Statistik.

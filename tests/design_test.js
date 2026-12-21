@@ -60,6 +60,25 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   await geh('#/menu'); await geh('#/kunde/' + X.k);
   ok(await bereiche() === 'auftraege pruefungen zentralen daten' && !(await page.$('[data-bereich="kunde:zentralen"] table')), 'Nach dem Neuladen gemerkt');
   ok(!/mxcheck-bereiche|bereichHoch/.test(await page.evaluate(() => JSON.stringify(MXApp.daten))), 'Bereiche stehen nicht in den Daten');
+  // je Benutzer: Anordnung gehört zum Benutzer, ein zweiter beginnt mit der normalen Reihenfolge; alter Stand je PC wird übernommen
+  const wechsel = id => page.evaluate(id => { benutzerSetzen({ benutzerId: id }); }, id).then(() => warte());
+  const ichId = await page.evaluate(() => { const b = benutzer() || benutzerSetzen({ vorname: 'Erste', nachname: 'Person' }); ES.benutzer.push({ id: 'b2', vorname: 'Zweite', nachname: 'Person', kuerzel: 'ZP' }); return b.id; });
+  ok(await bereiche() === folge0 && await page.evaluate(() => !!benutzer().bereiche && !!JSON.parse(localStorage.getItem(ES_KEY)).benutzer[0].bereiche), 'Anordnung steht beim Benutzer');
+  await wechsel('b2'); ok(await bereiche() === 'pruefungen auftraege zentralen daten', 'Anderer Benutzer: normale Reihenfolge');
+  await page.evaluate(() => { localStorage.setItem(BER_KEY, JSON.stringify({ offen: {}, folge: { kunde: ['daten', 'zentralen', 'pruefungen', 'auftraege'] } })); }); await geh('#/menu'); await geh('#/kunde/' + X.k);
+  ok(await bereiche() === 'daten zentralen pruefungen auftraege' && await page.evaluate(() => localStorage.getItem(BER_KEY) === null && !!benutzer().bereiche), 'Anordnung aus vorab.1/2 übernommen');
+  await wechsel(ichId); ok(await bereiche() === folge0, 'Zurück zum ersten Benutzer: seine Anordnung');
+  // Stick: Datei im Programmordner ist neuer (dort dunkel), kennt aber noch keine Anordnung → beides gilt
+  const stick = await page.evaluate(async () => {
+    const vorher = ordnerHandle, dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('stick', { create: true }), daten = await dir.getDirectoryHandle('daten', { create: true });
+    const f = JSON.parse(JSON.stringify(ES)), b = f.benutzer.find(x => x.id === f.aktuell); delete b.bereiche; b.design = 'dunkel'; b.geaendert = Date.now() + 1000;
+    const lesen = async () => JSON.parse(await (await (await daten.getFileHandle('einstellungen.json')).getFile()).text()), w = await (await daten.getFileHandle('einstellungen.json', { create: true })).createWritable(); await w.write(JSON.stringify(f)); await w.close();
+    ordnerHandle = dir; await esAusOrdner(); const erg = await lesen(), e = erg.benutzer.find(x => x.id === erg.aktuell);
+    // zweiter PC ohne eigenen Stand liest den Stick
+    ES = esNormalisieren({}); await esAusOrdner(); const zweiter = JSON.stringify(ber().folge); ordnerHandle = vorher; designSetzen('hell');
+    return { design: e.design, folge: JSON.stringify(e.bereiche && e.bereiche.folge), zweiter };
+  });
+  ok(stick.design === 'dunkel' && /auftraege/.test(stick.folge) && stick.zweiter === stick.folge, 'Anordnung reist mit dem Stick: ' + JSON.stringify(stick));
   await geh('#/einstellungen/benutzer'); await page.click('[data-a="bereicheZurueck"]'); await geh('#/kunde/' + X.k);
   ok(await bereiche() === 'pruefungen auftraege zentralen daten' && !!(await page.$('[data-bereich="kunde:zentralen"] table')), 'Bereiche zurücksetzen');
   ok(await page.$$eval('[data-bereich="kunde:zentralen"] tr.klick', l => l.length > 0 && l.every(t => t.querySelector('a.zeilenlink'))), 'Zentralen: Zeile anklickbar und mit Link');
@@ -112,12 +131,30 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   const s6 = await page.evaluate(() => { const d = JSON.parse(JSON.stringify(MXApp.daten)), z = d.anlagen.find(a => a.report && a.report.typ === '6000' && a.melder.length > 5); if (!z) return null; const soll = JSON.stringify(z.melder); z.melder.sort((a, b) => a.id < b.id ? 1 : -1); const manuell = { id: 'M-x', art: 'manuell', gruppe: 1, melder: 1 }; z.melder.unshift(manuell); const n = MXApp.normalisieren(d).anlagen.find(a => a.id === z.id).melder; const l = n.filter(r => r.art === 'loop'); return { l: JSON.stringify(l) === JSON.stringify(JSON.parse(soll).filter(r => r.art === 'loop')), m: n.findIndex(r => r.id === 'M-x') > l.length - 1, n: n.length === JSON.parse(soll).length + 1 }; });
   ok(s6 && s6.l && s6.m && s6.n, 'Alte Daten einer FMZ 6000 stehen nach dem Laden nach Gruppe/Melder ' + JSON.stringify(s6));
   await geh('#/pruefung/' + X.p); ok(await page.$eval('.btn.abschluss', b => !!b.querySelector('svg') && /Prüfung abschließen …/.test(b.textContent)), '„Prüfung abschließen …“ grün mit Haken');
-  await page.evaluate(() => { const d = MXApp.daten, neu = (id, name, ort) => d.kunden.push({ id, name, plz: '', ort, kontakte: [], geaendert: 1 }), jahr = new Date().getFullYear(); neu('kt1', 'Testkunde ohne Ort', ''); neu('kt2', 'Testkunde Zukunft', 'Erfundingen'); d.anlagen.push({ id: 'zt1', kundeId: 'kt1', name: 'A', tp: '', melder: [], gwAnzahl: {}, pruefjahre: {} });
-    [[jahr + 2, 2], [jahr + 1, 3], [jahr - 1, 4]].forEach((x, i) => d.pruefungen.push({ id: 'pt' + i, kundeId: 'kt2', art: 'Inspektion', jahr: x[0], quartal: x[1], status: 'offen', mitarbeiter: [] })); });
-  await geh('#/menu'); const karte = id => page.$eval('.kundenkarte[href="#/kunde/' + id + '"]', e => e.innerText), jahr = new Date().getFullYear(), k1 = await karte('kt1'), k2 = await karte('kt2');
-  ok(/Ort fehlt/.test(k1) && /1 Zentrale\s*\n/.test(k1) && /noch keine Prüfung/.test(k1), 'Startseite: „Ort fehlt“, kein Punkt ins Leere');
-  ok(k2.includes('Zuletzt: Inspektion Q4/' + (await page.evaluate(() => new Date().getFullYear()) - 1) + ' · Nächste: Q3/' + (await page.evaluate(() => new Date().getFullYear()) + 1)), 'Startseite: Zuletzt und Nächste getrennt: ' + k2.split('\n').pop());
-  await page.evaluate(() => { const d = MXApp.daten; ['kunden', 'anlagen', 'pruefungen'].forEach(k => { d[k] = d[k].filter(x => !/^[kzp]t\d$/.test(x.id)); }); });
+  await page.evaluate(() => {
+    const d = MXApp.daten, jetzt = new Date(), jahr = jetzt.getFullYear(), q = Math.floor(jetzt.getMonth() / 3) + 1, g = { geaendert: 1 };
+    const neu = (n, ort) => { d.kunden.push({ id: 'kt' + n, name: 'Testkunde ' + n, plz: '', ort, kontakte: [], ...g }); d.anlagen.push({ id: 'zt' + n, kundeId: 'kt' + n, name: 'A', tp: '', zentrale: '', rolleArt: 'HZ', rolleNr: '1', rolle: 'Hauptzentrale', melder: [{ id: 'm1', art: 'manuell', gruppe: 1, melder: 1 }], gwAnzahl: {}, pruefjahre: {}, ...g }); };
+    const pr = (id, n, j, quartal, status) => d.pruefungen.push({ id: 'pt' + id, kundeId: 'kt' + n, art: 'Inspektion', jahr: j, quartal, status: status || 'offen', mitarbeiter: [], ...g });
+    const au = (id, n, p, zeiten) => d.auftraege.push({ id: 'at' + id, kundeId: 'kt' + n, zentraleId: 'zt' + n, pruefungId: p, art: 'Inspektion', status: 'in Arbeit', mitarbeiter: [], zeiten, ...g });
+    neu(1, ''); neu(2, 'Erfundingen'); neu(3, 'Erfundingen'); neu(4, 'Erfundingen'); neu(5, 'Erfundingen');
+    pr(1, 2, jahr + 2, 2); pr(2, 2, jahr + 1, 3); pr(3, 2, jahr - 1, 4); // nur vergangen + künftig
+    pr(4, 3, jahr, q); au(1, 3, 'pt4', []); // angelegt
+    pr(5, 4, jahr, q); au(2, 4, 'pt5', [{ id: 't1', datum: jahr + '-01-01', mitarbeiterId: 'x', von: '08:00', bis: '09:00' }]); au(3, 4, 'pt5', []); // erste Zeit
+    pr(6, 5, jahr, q, 'abgeschlossen');
+  });
+  await geh('#/auftraege'); await geh('#/menu');
+  const karte = n => page.$eval('.kundenkarte[href="#/kunde/kt' + n + '"]', e => ({ z: [...e.children].slice(1).map(x => x.textContent.trim()), f: e.querySelector('.kstreif').className.split(' ')[1], t: e.querySelector('.kstreif').title }));
+  const [qt, jz] = await page.evaluate(() => { const d = new Date(); return ['Q' + (Math.floor(d.getMonth() / 3) + 1) + '/' + d.getFullYear(), d.getFullYear()]; }), gleich = (a, b, was) => ok(JSON.stringify(a) === JSON.stringify(b), was + ': ' + JSON.stringify(a));
+  let c = await karte(1); gleich([c.f, ...c.z.slice(1)], ['grau', 'Ort fehlt', '1 Zentrale · TP fehlt', qt + ': keine Prüfung angelegt'], 'Karte grau, Ort und TP fehlen');
+  c = await karte(2); gleich([c.f, ...c.z.slice(3)], ['grau', qt + ': keine Prüfung angelegt', 'Zuletzt: Inspektion Q4/' + (jz - 1) + ' · Nächste: Q3/' + (jz + 1)], 'Karte: Zuletzt und Nächste');
+  c = await karte(3); gleich([c.f, ...c.z.slice(3)], ['blau', qt + ': Inspektion angelegt', '1 offener Auftrag'], 'Karte blau, ein offener Auftrag in eigener Zeile');
+  c = await karte(4); gleich([c.f, c.t, ...c.z.slice(3)], ['gelb', 'Gelb = Prüfung in diesem Quartal begonnen', qt + ': Inspektion begonnen', '2 offene Aufträge'], 'Karte gelb durch die erste Zeit');
+  c = await karte(5); gleich([c.f, c.z[3]], ['gruen', qt + ': Inspektion abgeschlossen'], 'Karte grün');
+  await page.evaluate(([j, q]) => { MXApp.daten.anlagen.find(z => z.id === 'zt3').pruefjahre[j] = { haken: { m1: { [q]: true } }, quartale: {}, bem: {} }; }, [jz, +qt[1]]);
+  await geh('#/auftraege'); await geh('#/menu'); ok((await karte(3)).f === 'gelb', 'Karte gelb durch den ersten Haken');
+  await geh('#/kunde/kt1'); ok(await page.$eval('[data-bereich="kunde:zentralen"] tbody tr', t => t.children[0].textContent === 'TP fehlt' && t.children[3].textContent === 'Typ fehlt'), 'Zentralen-Tabelle: „TP fehlt“, „Typ fehlt“');
+  await page.click('[data-bereich="kunde:zentralen"] a.zeilenlink'); await warte(); ok(await page.evaluate(() => location.hash) === '#/zentrale/zt1', '„TP fehlt“ öffnet die Zentrale');
+  await page.evaluate(() => { const d = MXApp.daten; ['kunden', 'anlagen', 'pruefungen', 'auftraege'].forEach(k => { d[k] = d[k].filter(x => !/^[kzpa]t\d$/.test(x.id)); }); });
   await page.click('#feedbackKnopf, header [data-a="feedback"]'); await warte(300); ok(/Hell · Schriftgröße Normal · Fenster 1400x900 · Zoom 100 %/.test(await page.$eval('#fbDialog', d => d.textContent)), 'Feedback nennt die Darstellung');
   await page.fill('#fbName', 'Test Person'); await page.fill('#fbText', 'Erfundenes Feedback'); await page.click('#fbDialog button[value="ok"]'); await warte(300);
   ok(await page.evaluate(() => /^Hell · .*Fenster 1400x900/.test(MXApp.daten.feedback.at(-1).darstellung)), 'Darstellung im Feedback gespeichert');

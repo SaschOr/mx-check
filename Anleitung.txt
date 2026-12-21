@@ -26,8 +26,10 @@ Ablauf
 1. Hauptmenü: Kunde auswählen (Suche auch nach Technischem Platz) oder "Neuen Kunden anlegen".
    Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
+   Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
+   angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
 2. Kundenblatt (Bereiche lassen sich mit Klick auf die Überschrift einklappen und mit den Pfeilen
-   rechts verschieben, das merkt sich dieser PC; ebenso auf der Seite einer Prüfung):
+   rechts verschieben, gemerkt je Benutzer; ebenso auf der Seite einer Prüfung):
    - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
      Jede Zentrale ist eindeutig über den Technischen Platz:
      Die Rolle wählst du im Feld "Rolle" (Hauptzentrale, Unterzentrale, Einzelzentrale
