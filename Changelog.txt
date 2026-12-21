@@ -1,7 +1,7 @@
 MX Check – Changelog
 ====================
 
-Version 1.5.0 – Prüfstand – Vorabversion 1, 21.12.2026
+Version 1.5.0 – Prüfstand – Vorabversion 2, 21.12.2026
 ------------------------------------------------------
 Neu:
 - Prüfung abschließen: Auf der Seite einer Prüfung gibt es den Knopf "Prüfung
@@ -26,6 +26,8 @@ Neu:
 - Größere Versionen haben jetzt einen Namen, z. B. "1.5.0 – Prüfstand", auch
   rückwirkend im Versionsverlauf.
 Geändert:
+- Gesperrte Felder sind sichtbar grau (Kopf der Prüfung, Kopf der Prüfliste,
+  Bemerkungen und Haken), hell und dunkel.
 - Prüfungen, die schon "abgeschlossen" waren, werden beim ersten Start von
   1.5.0 mit ihrem jetzigen Stand eingefroren. Vorher legt MX Check wie bei
   jedem Update eine Sicherung an.

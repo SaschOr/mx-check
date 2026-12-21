@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.5.0 – Prüfstand – Vorabversion 1, 21.12.2026
+## Version 1.5.0 – Prüfstand – Vorabversion 2, 21.12.2026
 
 **Neu:**
 
@@ -15,6 +15,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 **Geändert:**
 
+- Gesperrte Felder sind sichtbar grau (Kopf der Prüfung, Kopf der Prüfliste, Bemerkungen und Haken), hell und dunkel.
 - Prüfungen, die schon "abgeschlossen" waren, werden beim ersten Start von 1.5.0 mit ihrem jetzigen Stand eingefroren. Vorher legt MX Check wie bei jedem Update eine Sicherung an.
 - Der Status einer Prüfung wird nicht mehr über die Auswahl "offen / abgeschlossen" gesetzt, sondern über "Prüfung abschließen" und "Wieder öffnen". Zeiten und Aufträge sind davon nicht betroffen.
 

@@ -381,7 +381,15 @@ html:not(.dunkel) .hinweisbox.ok{background:#dcfce7;border:1px solid #86efac;bor
 .hinweisbox.standbox p{margin:4px 0}
 .hinweisbox.standbox .leiste{margin:6px 0 2px}
 fieldset.nurlesen{border:0;padding:0;margin:0;min-width:0}
-fieldset.nurlesen[disabled] input,fieldset.nurlesen[disabled] select{background:var(--grau);color:inherit;opacity:1;cursor:default}
+/* 1.5.0-vorab.2: gesperrte Felder sichtbar grau (Prüfungskopf, Prüflisten-Kopf, Bemerkung, Haken) */
+html fieldset.nurlesen[disabled] input,html fieldset.nurlesen[disabled] select,html .qkopf td.nurlesen input,html input.gesperrt,html input.gesperrt:focus{background:#eceef1;color:#6b7280;border-color:#d4d7dd;opacity:1;cursor:not-allowed;outline:none;box-shadow:none}
+html .haken.fix{background:#eceef1;border-color:#d4d7dd;opacity:.7;cursor:not-allowed}
+html .haken.fix.an{background:#e3efe6;border-color:#b9d6c1;opacity:.85}
+html .haken.fix.nm{background:#f3ece4;border-color:#dcc8b2}
+html.dunkel body fieldset.nurlesen[disabled] input,html.dunkel body fieldset.nurlesen[disabled] select,html.dunkel body .qkopf td.nurlesen input,html.dunkel body input.gesperrt,html.dunkel body input.gesperrt:focus{background:#2b2e34;color:#8b919a;border-color:#3d424a}
+html.dunkel body .haken.fix{background:#2b2e34;border-color:#3d424a}
+html.dunkel body .haken.fix.an{background:#22302a;border-color:#3a5a45}
+html.dunkel body .haken.fix.nm{background:#352c22;border-color:#5a4630}
 .statusfeld{display:inline-block;padding:6px 0}
 .dezentwahl{color:#555;margin-top:10px}
 .tabwrap.abwwrap{max-height:320px;margin:8px 0}
@@ -510,8 +518,8 @@ html.dunkel .startbox details.weitere summary{color:#c7c7c7}
 html.dunkel .fbbildbereich{border:1px solid #616161}
 html.dunkel .fbbild{border:1px solid #5c5c5c}
 html.dunkel label.link{color:#f25972}
-html.dunkel .haken.fix{background:#262626;border-color:#616161}
-html.dunkel .haken.fix.an{background:#233328;border-color:#477154}
+html.dunkel body .haken.fix{background:#262626;border-color:#616161}
+html.dunkel body .haken.fix.an{background:#233328;border-color:#477154}
 html.dunkel .qkopf td.nurlesen input{background:#262626;color:#bebebe;border-color:#5e5e5e}
 html.dunkel .clkopf{color:#d0d0d0}
 html.dunkel #updateBand{background:#4d441e}
