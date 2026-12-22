@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.7.1-vorab.2';
+const VERSION = '1.7.1-vorab.3';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -761,19 +761,19 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 // Browser dieses PCs (der Zugriff auf einen Ordner lässt sich nicht mit dem Stick weitergeben).
 const SICH2_KEY = 'sicherung2' + PROFIL;
 const SICH2_LS = 'mxcheck-sicherung2' + PROFIL;
-let sich2Handle = null, sich2Geladen = false;
+let sich2Handle = null, sich2Geladen = false, sich2Frei = false; // sich2Frei: Zugriff war bei der letzten Abfrage erlaubt
 async function sich2Laden() { if (!sich2Geladen) { sich2Geladen = true; sich2Handle = fsOk ? await kvGet(SICH2_KEY).catch(function () { return null; }) : null; } return sich2Handle; }
 function sich2Info() { try { return JSON.parse(lsLesen(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
 function sich2HeuteKopiert() { const z = sich2Info().zuletzt; return !!z && iso(new Date(z)) === heute(); }
 function sich2InfoSetzen(o) { lsSchreiben(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); }
-function sich2KeinZugriff() { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner. „Jetzt sichern“ fragt danach, oder hier „Zugriff erlauben und jetzt kopieren“ anklicken.', fehlerZeit: Date.now() }); }
+function sich2KeinZugriff() { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner. „Jetzt sichern“ und der Knopf hier darunter fragen danach.', fehlerZeit: Date.now() }); }
 async function sich2Zugriff(fragen) {
   await sich2Laden(); if (!sich2Handle) return false;
   try {
     let p = await sich2Handle.queryPermission({ mode: 'readwrite' });
     if (p !== 'granted' && fragen) p = await sich2Handle.requestPermission({ mode: 'readwrite' });
-    return p === 'granted';
-  } catch (e) { return false; }
+    return sich2Frei = p === 'granted';
+  } catch (e) { return sich2Frei = false; }
 }
 // 1.4.3: Ist der Ordner erreichbar? (Stick nicht eingesteckt, Ordner verschoben/umbenannt → nein). Der Browser kann
 // beides nicht unterscheiden, darum eine gemeinsame, milde Meldung; die Kopie wird beim nächsten Start nachgeholt.
@@ -802,7 +802,7 @@ async function sich2KennungPruefen() {
   if (sich2Abgelehnt) return false;
   const w = await sich2Frage('<h3>Anderer Sicherungsort?</h3><div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der Ordner „' + h(sich2Handle.name) + '“ ist nicht der bisherige zweite Sicherungsort' + (ist ? ' (er gehört zu einem anderen Sicherungsort)' : ' (die Kennung fehlt)') + '. Ist vielleicht ein anderer Stick eingesteckt?</div><p>Soll die Sicherung trotzdem hier abgelegt werden? Der Ordner gilt dann ab jetzt als zweiter Sicherungsort.</p>' +
     '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="hier">Hier sichern</button></div>');
-  if (w !== 'hier') { sich2Abgelehnt = true; sich2InfoSetzen({ fehler: 'Anderer Ordner/Stick als bisher – Kopie abgebrochen. Mit „Zugriff erlauben und jetzt kopieren“ erneut versuchen.', fehlerZeit: Date.now() }); return false; }
+  if (w !== 'hier') { sich2Abgelehnt = true; sich2InfoSetzen({ fehler: 'Anderer Ordner/Stick als bisher – Kopie abgebrochen. Mit dem Knopf hier darunter erneut versuchen.', fehlerZeit: Date.now() }); return false; }
   await sich2KennungSchreiben(soll); return true;
 }
 // Datei in den zweiten Ort kopieren (geprüft), danach dort die täglichen dieser Datendatei aufräumen

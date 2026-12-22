@@ -1,7 +1,7 @@
 MX Check – Changelog
 ====================
 
-Version 1.7.1 – Vorabversion 2, 22.12.2026
+Version 1.7.1 – Vorabversion 3, 22.12.2026
 ------------------------------------------
 Geändert:
 - Update einspielen geht schneller: Es werden nur noch Dateien geschrieben, die
@@ -19,10 +19,13 @@ Geändert:
   automatisch etwas kleiner geschrieben, statt am Nachbarfeld abgeschnitten zu
   werden.
 - Melderprüfliste als PDF: Die Spalte "Typ" ist schmaler und linksbündig, dafür
-  hat "Bemerkung" mehr Platz.
+  hat "Bemerkung" mehr Platz. Viele Kürzel bei "Geprüft durch" werden kleiner
+  geschrieben statt abgeschnitten.
 - Planung: "Mitarbeiter vor Ort" statt "Leute vor Ort".
 - "Jetzt sichern" fragt gleich nach dem Zugriff auf den zweiten Sicherungsort,
-  wenn er fehlt.
+  wenn er fehlt. Fehlt die Kopie dort, ist die Meldung gelb statt grün.
+- Zweiter Sicherungsort: Der Knopf heißt nur noch "Jetzt kopieren", wenn der
+  Zugriff schon erlaubt ist.
 
 Version 1.7.0 – 22.12.2026
 --------------------------
