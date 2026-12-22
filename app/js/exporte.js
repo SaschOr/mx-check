@@ -33,6 +33,16 @@
     const sm = m[1].match(/ s="(\d+)"/);
     return xml.replace(re, cellXml(ref, sm ? sm[1] : null, value));
   }
+  // Zellformat nr kopieren, dazu „An Zellgröße anpassen“ (shrinkToFit); Rückgabe: neue styles.xml und Nummer der Kopie
+  function stilKlein(stile, nr) {
+    const block = (stile.match(/<cellXfs[^>]*>[\s\S]*?<\/cellXfs>/) || [''])[0]; const xfs = block.match(/<xf\b[^>]*\/>|<xf\b[^>]*>[\s\S]*?<\/xf>/g) || [];
+    let xf = xfs[nr]; if (!xf) return null;
+    if (/<alignment\b/.test(xf)) xf = xf.replace('<alignment', '<alignment shrinkToFit="1"');
+    else if (/^<xf[^>]*\/>$/.test(xf)) xf = xf.replace('/>', '><alignment shrinkToFit="1"/></xf>');
+    else xf = xf.replace('>', '><alignment shrinkToFit="1"/>');
+    if (!/applyAlignment=/.test(xf)) xf = xf.replace('<xf', '<xf applyAlignment="1"');
+    return { nr: xfs.length, xml: stile.replace(block, function () { return block.replace(/count="\d+"/, 'count="' + (xfs.length + 1) + '"').replace('</cellXfs>', xf + '</cellXfs>'); }) };
+  }
   function numOrStr(v) {
     if (v === '' || v == null) return '';
     if (typeof v === 'number') return v;
@@ -73,6 +83,17 @@
         xml = setCell(xml, qCols[q] + qRows[k], v);
       });
     });
+
+    // Zeitraum und „Geprüft durch“: „An Zellgröße anpassen“, sonst schneidet das Nachbarfeld langen Text ab (Maße bleiben wie in der Vorlage)
+    let stile = await zip.file('xl/styles.xml').async('string');
+    const passend = {};
+    ['L', 'N', 'O', 'P'].forEach(function (c) { [qRows.zeitraum, qRows.geprueft].forEach(function (z) {
+      xml = xml.replace(new RegExp('(<c r="' + c + z + '"[^>]*? s=")(\\d+)"'), function (all, vor, alt) {
+        if (passend[alt] == null) { const neu = stilKlein(stile, +alt); if (!neu) return all; stile = neu.xml; passend[alt] = neu.nr; }
+        return vor + passend[alt] + '"';
+      });
+    }); });
+    zip.file('xl/styles.xml', stile);
 
     // Tabellenzeilen ab 21
     const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, J: 11, K: 12, L: 13, M: 14, N: 10, O: 10, P: 10, Q: 15 };
@@ -151,13 +172,23 @@
       const q = r.q || {};
       return [r.relais, r.stgrp, r.gruppe, r.melder, r.typ, r.einbau, r.ebene, r.ort, QV(q[1]), QV(q[2]), QV(q[3]), QV(q[4]), r.modul, r.loop, r.adresse, r.bemerkung].map(function (v) { return v == null ? '' : String(v); });
     });
+    // Typ 28 mm (lange Typen in zwei Zeilen), schmale Spalten so breit wie ihr längster Eintrag, der Rest geht an die Bemerkung
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+    const breite = { 4: 28, 7: 62, 8: 7, 9: 7, 10: 7, 11: 7 }, schmal = { 0: 10, 1: 10, 2: 11.5, 3: 11, 5: 11, 6: 10.5, 12: 11, 13: 9, 14: 12.5 };
+    const mehr = {}; let summe = 0; // was über die Mindestbreite hinausgeht, zusammen höchstens so viel, dass der Bemerkung 40 mm bleiben
+    Object.keys(schmal).forEach(function (i) { summe += mehr[i] = Math.min(24, body.reduce(function (b, z) { return Math.max(b, doc.getTextWidth(z[i]) + 2.2); }, schmal[i])) - schmal[i]; });
+    Object.keys(schmal).forEach(function (i) { breite[i] = schmal[i] + mehr[i] * Math.min(1, 26 / (summe || 1)); });
+    const links = [4, 7, 15], spalten = { 15: { halign: 'left' } };
+    Object.keys(breite).forEach(function (i) { spalten[i] = { cellWidth: breite[i] }; if (links.indexOf(+i) >= 0) spalten[i].halign = 'left'; });
+    spalten[15].cellWidth = W - 2 * M - Object.keys(breite).reduce(function (b, i) { return b + breite[i]; }, 0);
     kopf();
     doc.autoTable({
       head: head, body: body, startY: M + 46, margin: { left: M, right: M, top: M + 46 },
       styles: { fontSize: 7, cellPadding: 0.9, halign: 'center', lineWidth: 0 },
       headStyles: { fillColor: red, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'left' },
       alternateRowStyles: { fillColor: [242, 242, 242] },
-      columnStyles: { 7: { halign: 'left', cellWidth: 62 }, 15: { halign: 'left', cellWidth: 52 }, 8: { cellWidth: 7 }, 9: { cellWidth: 7 }, 10: { cellWidth: 7 }, 11: { cellWidth: 7 } },
+      columnStyles: spalten,
+      didParseCell: function (d) { if (d.section === 'head') d.cell.styles.halign = links.indexOf(d.column.index) >= 0 ? 'left' : 'center'; },
       didDrawPage: function (d) {
         if (d.pageNumber > 1) kopf();
         doc.setFontSize(7); doc.setTextColor(120, 120, 120);

@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.7.1-vorab.1';
+const VERSION = '1.7.1-vorab.2';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -766,7 +766,7 @@ async function sich2Laden() { if (!sich2Geladen) { sich2Geladen = true; sich2Han
 function sich2Info() { try { return JSON.parse(lsLesen(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
 function sich2HeuteKopiert() { const z = sich2Info().zuletzt; return !!z && iso(new Date(z)) === heute(); }
 function sich2InfoSetzen(o) { lsSchreiben(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); }
-function sich2KeinZugriff() { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); }
+function sich2KeinZugriff() { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner. „Jetzt sichern“ fragt danach, oder hier „Zugriff erlauben und jetzt kopieren“ anklicken.', fehlerZeit: Date.now() }); }
 async function sich2Zugriff(fragen) {
   await sich2Laden(); if (!sich2Handle) return false;
   try {
