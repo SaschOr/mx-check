@@ -318,10 +318,10 @@ function maZusammenAusfuehren(weg, ziel, wahl) {
   D.mitarbeiter.forEach(function (m) { if (m.zusammengefuehrtMit === weg.id) { m.zusammengefuehrtMit = ziel.id; m.geaendert = Date.now(); } }); // frühere Verweise auf den Doppelten
   weg.geloescht = true; weg.zusammengefuehrtMit = ziel.id; weg.zusammenVonHand = true; weg.zusammenAm = new Date().toISOString(); weg.geaendert = Date.now(); ziel.geaendert = Date.now();
   mitarbeiterEntdoppeln(D);
-  // gleiche Planung doppelt (beide waren für denselben Tag + Auftrag eingeplant): nur einmal behalten
+  // gleiche Planung doppelt (beide waren für denselben Tag in derselben Prüfung eingeplant): nur einmal behalten
   const pl = {};
   D.planung.forEach(function (p) {
-    if (p.geloescht || p.mitarbeiterId !== ziel.id) return; const s = [p.datum, p.kat, p.auftragId || '', p.text || ''].join('|');
+    if (p.geloescht || p.mitarbeiterId !== ziel.id) return; const s = [p.datum, p.kat, p.pruefungId || p.auftragId || '', p.text || ''].join('|');
     if (pl[s]) { p.geloescht = true; p.geaendert = Date.now(); } else pl[s] = p;
   });
   // 4. Benutzer dieses Programmordners: Einträge des Doppelten zeigen jetzt auf den richtigen Mitarbeiter

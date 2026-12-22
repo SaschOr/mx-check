@@ -145,18 +145,6 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
     await klick(page, '[data-a="alleHaken"][data-v="0"]');
     ok(await hakenZahl(X) === 0 && fragen.length === 1 && fragen[0].indexOf(rest + ' Eintr') === 0, art + ' ohne Filter: alle entfernt, Rückfrage „' + (fragen[0] || '').split('\n')[0] + '“');
   }
-  // 10. Planung: Eintrag mit abgeschlossenem Auftrag öffnen und speichern, Auftrag bleibt (1.6.1)
-  const E = await page.evaluate(() => {
-    const D = MXApp.daten, a = D.auftraege.find(a => a.status === 'abgeschlossen' && !a.geloescht), m = D.mitarbeiter.find(m => !m.geloescht && m.aktiv !== false);
-    D.planung.push({ id: 'pl-test', datum: '2026-12-15', mitarbeiterId: m.id, kat: 'auftrag', auftragId: a.id, text: 'Eintrag Test', geaendert: 1 }); return { a: a.id, m: m.id };
-  });
-  await geh(page, '#/planung/2026-12-15');
-  const eintragAuf = () => page.evaluate(m => { [...document.querySelectorAll('[data-a="planZelle"][data-ma="' + m + '"][data-d="2026-12-15"] .pe')].find(x => /Eintrag Test/.test(x.innerText + x.title)).click(); }, E.m).then(() => page.waitForTimeout(150));
-  const planAuftrag = () => page.evaluate(() => MXApp.daten.planung.find(p => p.id === 'pl-test').auftragId);
-  await eintragAuf();
-  ok(/\(abgeschlossen\)/.test(await page.$eval('#pAuf', s => s.selectedOptions[0].text)) && await page.$$eval('#pAuf option', o => o.filter(x => /\(abgeschlossen\)/.test(x.text)).length) === 1, 'Planung: nur der eingetragene abgeschlossene Auftrag steht in der Auswahl');
-  await dlgOk(page); ok(await planAuftrag() === E.a, 'Planung: Auftrag bleibt nach dem Speichern');
-  await eintragAuf(); await page.selectOption('#pAuf', ''); await dlgOk(page); ok(await planAuftrag() === '', 'Planung: Auftrag lässt sich weiter herausnehmen');
   // Einstellung sichtbar
   await geh(page, '#/einstellungen/benutzer');
   ok(await page.$('input[data-einst="importAbweichungen"]:not(:checked)') !== null, 'Einstellung „Liste zeigen“ aus');

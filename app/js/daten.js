@@ -13,7 +13,9 @@
 //   1.3.0           Rolle HZ/UZ/EZ/Sonstige + Nummer (rolleNormalisieren); Grenzwertlinien mit Loop/„GW“ (gwZeilenNachziehen)
 //   1.4.0           Mitarbeiter: Vor-/Nachname getrennt (maNamenNormalisieren); Papierkorb: Löschdatum + Aufräumen nach 30 Tagen
 //   1.6.2           Verweise zusammengeführter Kunden nachziehen (verweiseAnwenden), falls eine ältere Version alte Daten dazugeholt hat
-function normalisieren(d) {
+//   1.7.0           Planung gehört zur Prüfung; Krank, Urlaub und Schulung entfallen (planungUmstellen)
+// o.planLassen: Krank, Urlaub und Schulung noch nicht löschen, weil die Sicherung davor nicht geklappt hat
+function normalisieren(d, o) {
   KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
   d.meta = d.meta || {};
   // 1.1.0: Datum des letzten Exports steht in der Datendatei (übersteht Updates). Fehlt es, zählt die Erinnerung ab jetzt.
@@ -55,9 +57,39 @@ function normalisieren(d) {
   d.mitarbeiter.forEach(maNamenNormalisieren); // 1.4.0
   papierkorbAufraeumen(d); // 1.4.0
   verweiseAnwenden(d, verweiseSammeln(d)); // 1.6.2
+  planungUmstellen(d, o && o.planLassen); // 1.7.0
   // 1.5.0: schon abgeschlossene Prüfungen mit ihrem jetzigen Stand einfrieren (vorher legt dateiLaden die Update-Sicherung an)
   d.pruefungen.forEach(function (p) { if (p.status === 'abgeschlossen' && !p.stand && !p.geloescht && !p.entfernt) { p.stand = standErzeugen(d, p); p.stand.migriert = true; } });
   return d;
+}
+// ---------- Planung (1.7.0) ----------
+// Einträge in `planung` gehören seit 1.7.0 zu einer Prüfung:
+//   { id, pruefungId, mitarbeiterId, datum, kat: 'geplant' }          Kollege ist an dem Tag eingeplant
+//   { id, pruefungId, datum, bis, kat: 'bes', art, text }             Besonderheit (Arten siehe BESONDERHEITEN), text = Bemerkung
+// Bis 1.6.2 hingen sie am Mitarbeiter und höchstens an einem Auftrag, mit Kategorien wie Krank oder Urlaub.
+const BESONDERHEITEN = { vds: ['VdS', 'VdS'], tuev: ['TÜV', 'TÜV'], sv: ['Sachverständiger', 'SV'], anst: ['Ansteuerungen', 'AN'], alarm: ['Alarmprobe', 'AP'], sonst: ['Sonstiges', 'S'] };
+const PLAN_ALT = { auftrag: 'Auftrag', tuev: 'TÜV', buero: 'Büro', sonst: 'Sonstiges' };
+const PLAN_PERSOENLICH = ['krank', 'urlaub', 'schulung'];
+function planPersoenlich(d) { return ((d && d.planung) || []).some(function (e) { return PLAN_PERSOENLICH.indexOf(e.kat) >= 0; }); }
+// Inhalt weg, nur der Lösch-Vermerk bleibt: sonst käme der Eintrag mit dem nächsten Import einer älteren Datei zurück
+function planLoeschVermerk(e) { const t = (e.geaendert || 0) + 1; Object.keys(e).forEach(function (f) { if (f !== 'id') delete e[f]; }); e.geloescht = true; e.geaendert = t; }
+// Der Zeitstempel wächst nur um 1: Der umgestellte Eintrag gilt vor seiner alten Fassung, aber nicht vor späteren Änderungen
+// auf einem anderen Rechner, auch wenn dieselbe alte Datei noch einmal importiert wird.
+function planungUmstellen(d, persoenlichLassen) {
+  const pr = {}, au = {}, da = {}; d.pruefungen.forEach(function (p) { pr[p.id] = p; }); d.auftraege.forEach(function (a) { au[a.id] = a; });
+  const schluessel = function (e) { return [e.pruefungId, e.datum, e.bis || '', e.art, e.text || ''].join('|'); };
+  d.planung.forEach(function (e) { if (e.kat === 'bes' && !e.geloescht) da[schluessel(e)] = true; });
+  d.planung.slice().sort(function (x, y) { return String(x.id).localeCompare(String(y.id)); }).forEach(function (e) {
+    if (PLAN_PERSOENLICH.indexOf(e.kat) >= 0) { if (!persoenlichLassen) planLoeschVermerk(e); return; }
+    if (e.pruefungId) { if (e.kat && pr[e.pruefungId] && pr[e.pruefungId].entfernt) planLoeschVermerk(e); return; }
+    const p = !e.geloescht && PLAN_ALT[e.kat] && e.auftragId && au[e.auftragId] && pr[au[e.auftragId].pruefungId];
+    if (!p || p.entfernt) return; // ohne Prüfung: bleibt in den Daten, wird aber nicht angezeigt
+    const text = String(e.text || '').trim(), kat = e.kat;
+    delete e.auftragId; delete e.text; e.pruefungId = p.id; e.geaendert = (e.geaendert || 0) + 1;
+    if (kat === 'auftrag') { e.kat = 'geplant'; return; }
+    delete e.mitarbeiterId; e.kat = 'bes'; e.art = kat === 'tuev' ? 'tuev' : 'sonst'; e.text = kat !== 'buero' && text === PLAN_ALT[kat] ? '' : text;
+    const s = schluessel(e); if (da[s]) planLoeschVermerk(e); else da[s] = true; // bei mehreren Kollegen eingetragen: nur einmal
+  });
 }
 // ---------- Prüfstand einfrieren (1.5.0) ----------
 // Beim Abschließen („Prüfung abschließen“, nur von Hand) bekommt die Prüfung ihren eigenen Stand: je Zentrale die
@@ -359,7 +391,7 @@ function verweiseAnwenden(d, V, d2, t) {
     });
   });
   d.auftraege.forEach(function (a) { um(a, 'kundeId', 'kunden'); um(a, 'zentraleId', 'anlagen'); um(a, 'pruefungId', 'pruefungen'); });
-  d.planung.forEach(function (p) { um(p, 'auftragId', 'auftraege'); });
+  d.planung.forEach(function (p) { um(p, 'auftragId', 'auftraege'); um(p, 'pruefungId', 'pruefungen'); });
   return n;
 }
 // ---------- Import: zwei Datenstände zusammenführen ----------

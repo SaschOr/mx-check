@@ -1,10 +1,10 @@
-/* MX Check – Router, Bausteine und Ansichten (Hauptmenü, Kunde, Zentrale, Prüfung, Prüfliste, Auftrag, Stundenblatt, Planung) */
+/* MX Check – Router, Bausteine und Ansichten (Hauptmenü, Kunde, Zentrale, Prüfung, Prüfliste, Auftrag, Stundenblatt) */
 // Teil des Hauptprogramms (bis 1.3.2 alles in app.js). Alle Teile teilen sich einen gemeinsamen Gültigkeitsbereich
 // und werden von app/start.js in fester Reihenfolge geladen. Die Reihenfolge dort nicht ändern.
 'use strict';
 
 // ---------- Router ----------
-const ui = { filter: {}, quartal: {}, jahr: {}, prPlan: {}, stdStart: {}, auOffen: {} };
+const ui = { filter: {}, quartal: {}, jahr: {}, planAuf: {}, stdStart: {}, auOffen: {} };
 let letzteAnsicht = '';
 function route() {
   if (!D) return;
@@ -21,7 +21,7 @@ function route() {
   const tabScroll = gleich ? $$('#main .tabwrap, #main .stdwrap').map(function (t) { return [t.scrollTop, t.scrollLeft]; }) : [];
   $('#main').innerHTML = v.apply(null, parts.slice(1));
   if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
-  plMessen();
+  plMessen(); planMessen();
   statusAnzeigen();
   if (bereich === 'einstellungen') sicherungInfoZeigen();
   if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -69,13 +69,13 @@ function berFolge(seite, ids) {
   ids.forEach(function (x, i) { if (l.indexOf(x) < 0) l.splice(i, 0, x); });
   return l;
 }
-// liste: [{ id, titel, klein, zu (Standard eingeklappt), inhalt: Funktion }]
+// liste: [{ id, titel, klein, zu (Standard eingeklappt), merk (offen/zu unter eigenem Namen merken, sonst id), inhalt: Funktion }]
 function bereiche(seite, liste) {
   const ids = liste.map(function (b) { return b.id; }), folge = berFolge(seite, ids);
   return folge.map(function (id, i) {
-    const b = liste[ids.indexOf(id)], k = seite + ':' + id, offen = berOffen(k, !b.zu);
+    const b = liste[ids.indexOf(id)], k = seite + ':' + (b.merk || id), offen = berOffen(k, !b.zu);
     const pfeil = function (a, sym, t, aus) { return '<button type="button" class="berpfeil" data-a="' + a + '" data-seite="' + seite + '" data-ids="' + ids.join(',') + '" data-ber="' + id + '" title="' + h(b.titel) + ': ' + t + '" aria-label="' + h(b.titel) + ': ' + t + '"' + (aus ? ' disabled' : '') + '>' + sym + '</button>'; };
-    return '<section class="bereich" data-bereich="' + k + '"><div class="berkopf"><h3><button type="button" class="berschalter" data-a="bereichAuf" data-k="' + k + '" aria-expanded="' + offen + '" title="' + (offen ? 'Einklappen' : 'Ausklappen') + '">' + ICONS.auf + '<span>' + h(b.titel) + '</span></button>' + (b.klein ? ' <small>' + b.klein + '</small>' : '') + '</h3>' +
+    return '<section class="bereich" data-bereich="' + seite + ':' + id + '"><div class="berkopf"><h3><button type="button" class="berschalter" data-a="bereichAuf" data-k="' + k + '" aria-expanded="' + offen + '" title="' + (offen ? 'Einklappen' : 'Ausklappen') + '">' + ICONS.auf + '<span>' + h(b.titel) + '</span></button>' + (b.klein ? ' <small>' + b.klein + '</small>' : '') + '</h3>' +
       pfeil('bereichHoch', ICONS.hoch, 'nach oben', i === 0) + pfeil('bereichRunter', ICONS.runter, 'nach unten', i === folge.length - 1) + '</div>' + (offen ? '<div class="berinhalt">' + b.inhalt() + '</div>' : '') + '</section>';
   }).join('');
 }
@@ -544,7 +544,7 @@ VIEWS.pruefung = function (id) {
           '<div class="leiste">' + auftragNeuKnoepfe(p.kundeId, id) + '</div>' +
           '<div class="karte prsumme"><b>Gesamt dieser ' + h(p.art) + '</b> <small>(' + mehrzahl(alleAu.length, 'Auftrag', 'Aufträge') + ')</small> ' + summenHtml(alleAu) + '</div>';
       } },
-      { id: 'planung', titel: 'Planung', klein: 'wer ist wann wo', zu: true, inhalt: function () { return pruefungPlanung(p, team); } },
+      planBereich(p),
       { id: 'export', titel: 'Prüflisten exportieren', inhalt: function () {
         return '<div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in einer festen Ordnerstruktur je Kunde und Zentrale, z. B.:</p>' +
           '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
@@ -669,7 +669,7 @@ VIEWS.auftrag = function (id) {
       '<tr class="summe"><td>Summe Tag</td><td class="r">' + zahl(i) + '</td>' + tage.map(function (d) { return '<td class="r">' + zahl(stdSumme(a.zeiten.filter(function (z) { return z.datum === d; }))) + '</td>'; }).join('') + '</tr>' +
       '</tbody></table></div>' : '') +
 
-    '<div class="leiste"><button class="btn" data-a="exportStunden" data-id="' + id + '">Stundenberechnung (Excel)</button><button class="btn" data-a="inPlanung" data-id="' + id + '">Mitarbeiter in Planung eintragen (Beginn–Ende)</button>' + (a.status !== 'abgeschlossen' ? '<button class="btn" data-a="abschliessen" data-id="' + id + '">Auftrag abschließen</button>' : '') + '</div>' +
+    '<div class="leiste"><button class="btn" data-a="exportStunden" data-id="' + id + '">Stundenberechnung (Excel)</button>' + (a.status !== 'abgeschlossen' ? '<button class="btn" data-a="abschliessen" data-id="' + id + '">Auftrag abschließen</button>' : '') + '</div>' +
     '<div class="gefahr"><button class="btn loeschen" data-a="auftragLoeschen" data-id="' + id + '">Auftrag löschen</button></div>';
 };
 function maAuswahl(a, prf) {
@@ -689,7 +689,7 @@ function zeitNorm(v) {
   if (d.length <= 2) { hh = +d; mm = 0; } else { hh = +d.slice(0, d.length - 2); mm = +d.slice(-2); }
   if (hh > 23 || mm > 59) return null; return zwei(hh) + ':' + zwei(mm);
 }
-// Wochenauswahl in Stundenblatt und Planung; ohne eigene Wahl so viele Wochen, wie der Zeitraum der Prüfung braucht (höchstens 6)
+// Wochenauswahl im Stundenblatt; ohne eigene Wahl so viele Wochen, wie der Zeitraum der Prüfung braucht (höchstens 6)
 function wochenFuer(p) { return Math.min(6, Math.max(1, Math.ceil((parseIso(p.ende) - montag(parseIso(p.beginn))) / 864e5 / 7 + 0.01))); }
 function wochenKnoepfe(auswahl, akt, aktion) { return auswahl.map(function (n) { return '<button class="btn ' + (akt === n ? 'aktivbtn' : '') + '" data-a="' + aktion + '" data-v="' + n + '">' + n + ' Wo.</button>'; }).join(''); }
 VIEWS.stunden = function (pid, maId) {
@@ -716,7 +716,7 @@ VIEWS.stunden = function (pid, maId) {
     if (!we || ui.stdWE || alleA.some(function (a) { return a.zeiten.some(function (z) { return z.datum === t && z.mitarbeiterId === ma.id; }); })) tage.push(t); }
   html += '<div class="leiste mareiter">' + team.map(function (m) {
     const s = alleA.reduce(function (t, a) { return t + stdVonMa(a, m.id); }, 0);
-    return '<a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>'; }).join('') + maZu + '</div>' +
+    return '<a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" data-ma="' + m.id + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>'; }).join('') + maZu + '</div>' +
     '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
     wochenKnoepfe([1, 2, 3, 4], wochen, 'stdWochen') +
     '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
@@ -724,7 +724,7 @@ VIEWS.stunden = function (pid, maId) {
   // Wochen-Gruppen
   const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
   const fixK = '<th class="fix f1" rowspan="3">Zentrale</th><th class="fix f2" rowspan="3">Auftrag</th><th class="fix f3 r" rowspan="3">Gesamt</th>';
-  html += '<div class="tabwrap stdwrap"><table class="stdblatt" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
+  html += '<div id="ueberBox" data-id="' + pid + '"></div><div class="tabwrap stdwrap"><table class="stdblatt" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function (t) { const d = parseIso(t); return '<th class="tagk' + (t === heute() ? ' heute' : '') + '" colspan="4">' + WT[d.getDay()] + ' ' + de(t).slice(0, 6) + ' <button class="btn mini" data-a="stdVortag" data-d="' + t + '" title="Zeiten vom vorherigen Tag übernehmen">← wie Vortag</button></th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function () { return '<th class="sub t0">Von</th><th class="sub">Bis</th><th class="sub">Pause</th><th class="sub std">Std.</th>'; }).join('') + '</tr></thead><tbody>';
   const zeile = function (a, label) {
@@ -742,7 +742,7 @@ VIEWS.stunden = function (pid, maId) {
   if (rows.zusatz.length) html += '<tr class="trenner"><td class="fix f1" colspan="3"><small>Zusatzaufträge</small></td><td colspan="' + tage.length * 4 + '"></td></tr>' + rows.zusatz.map(function (a, i) { return zeile(a, a.art === 'Sonstiges' ? 'Zusatz ' + (i + 1) : a.art); }).join('');
   html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b><br><small id="stdGesamtAlle" title="Auftrag gesamt: alle Mitarbeiter"></small></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
   html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Aufträge (Reparatur, Erweiterung) legst du in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> unter „Weitere Aufträge“ an; alle Aufträge dieser ' + h(p.art) + ' erscheinen hier automatisch.</p>');
-  setTimeout(stdSummen, 0);
+  setTimeout(function () { stdSummen(); ueberAnzeigen(); }, 0);
   return html;
 }
 function stdSummen() {
@@ -769,6 +769,7 @@ function stdZelleSpeichern(tr, d, maId) {
     if (pEl.value === '') pEl.value = '30';
     const pause = Number(pEl.value) || 0;
     const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: d, mitarbeiterId: maId, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: i >= 0 ? a.zeiten[i].notiz : '' };
+    if (i >= 0 && a.zeiten[i].ueberOk) e.ueberOk = a.zeiten[i].ueberOk;
     zeitSetzen(a, i, e);
     maDazu(a, maId);
     if (a.status === 'geplant') a.status = 'in Arbeit';
@@ -778,45 +779,53 @@ function stdZelleSpeichern(tr, d, maId) {
     zeitEntfernen(a, i); stdTd.textContent = ''; touch(a);
     if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
   } else stdTd.textContent = '';
-  stdSummen();
+  stdSummen(); ueberAnzeigen();
 }
-
-// Planung
-function planLegende() { return Object.keys(KATEGORIEN).map(function (k) { return '<span class="pe k-' + k + ' inline">' + KATEGORIEN[k] + '</span>'; }).join(' '); }
-function planungsRaster(mo, wochen, maListe) {
-  const tage = []; for (let w = 0; w < wochen; w++) for (let i = 0; i < 5; i++) { const d = new Date(mo); d.setDate(d.getDate() + w * 7 + i); tage.push(iso(d)); }
-  const pl = alle('planung');
-  let html = '<div class="tabwrap"><table class="planung"><thead><tr><th></th>';
-  tage.forEach(function (d, i) { const dt = parseIso(d); html += '<th class="' + (i % 5 === 0 ? 'wstart' : '') + (d === heute() ? ' heute' : '') + '">' + (i % 5 === 0 ? '<small>KW ' + kw(dt) + '</small><br>' : '') + WT[dt.getDay()] + ' ' + de(d).slice(0, 6) + '</th>'; });
-  html += '</tr></thead><tbody>';
-  (maListe || aktiveMA()).forEach(function (m) {
-    html += '<tr><th>' + h(m.name) + '</th>';
-    tage.forEach(function (d, i) {
-      const e = pl.filter(function (p) { return p.mitarbeiterId === m.id && p.datum === d; });
-      html += '<td class="' + (i % 5 === 0 ? 'wstart' : '') + (d === heute() ? ' heute' : '') + '" data-a="planZelle" data-ma="' + m.id + '" data-d="' + d + '">' + e.map(function (p) { return '<div class="pe k-' + (p.kat || 'sonst') + '" title="' + h(p.text) + '">' + h(p.text || KATEGORIEN[p.kat]) + '</div>'; }).join('') + '</td>';
-    });
-    html += '</tr>';
+// ---------- Überschneidende Zeiten (1.7.0): nur ein Hinweis, gespeichert wird immer ----------
+// Gesucht wird je Mitarbeiter und Tag in den Zeiten aller Kunden; mindestens einer der beiden Einträge steht in diesem Stundenblatt.
+// „Ist richtig so“ merkt sich am Zeiteintrag beide Einträge mit ihren Uhrzeiten (ueberOk). Ändert sich eine Uhrzeit, kommt der Hinweis wieder.
+function ueberSchluessel(x, y) { return [x, y].map(function (z) { return z.id + ' ' + z.von + '-' + z.bis; }).sort().join('|'); }
+function zeitenDoppelt(eigene) {
+  const tage = {}, hier = {}, l = [];
+  const key = function (z) { return z.mitarbeiterId + '|' + z.datum; };
+  eigene.forEach(function (a) { hier[a.id] = true; a.zeiten.forEach(function (z) { tage[key(z)] = []; }); });
+  alle('auftraege').forEach(function (a) { a.zeiten.forEach(function (z) { const t = tage[key(z)]; if (t && z.von && z.bis && z.von !== z.bis) t.push({ a: a, z: z }); }); });
+  Object.keys(tage).forEach(function (k) { const t = tage[k];
+    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
+      const x = t[i], y = t[j], n = minutenDoppelt(x.z, y.z); if (!n || !(hier[x.a.id] || hier[y.a.id])) continue;
+      const s = ueberSchluessel(x.z, y.z); if ((x.z.ueberOk || []).concat(y.z.ueberOk || []).indexOf(s) >= 0) continue;
+      l.push({ ma: x.z.mitarbeiterId, datum: x.z.datum, min: n, e: [x, y].sort(function (p, q) { return p.z.von.localeCompare(q.z.von); }) });
+    }
   });
-  return html + '</tbody></table></div>';
+  return l.sort(function (x, y) { return x.datum.localeCompare(y.datum) || maName(x.ma).localeCompare(maName(y.ma), 'de'); });
 }
-function pruefungPlanung(p, team) {
-  const st = ui.prPlan[p.id] || (p.beginn ? parseIso(p.beginn) : new Date());
-  const mo = montag(st);
-  let w = ui.planWochen || 2;
-  if (p.beginn && p.ende && !ui.planWochenGesetzt) w = wochenFuer(p);
-  return '<div class="leiste noprint"><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="-7">← Woche</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="7">Woche →</button>' +
-    wochenKnoepfe([1, 2, 4], w, 'planWochen') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
-    (team.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt, deshalb werden alle Mitarbeiter gezeigt.</p>') +
-    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern (z. B. TÜV, Urlaub). Legende: ' + planLegende() + '</p>' +
-    planungsRaster(mo, w, team.length ? team : null);
+function ueberAnzeigen() {
+  const box = $('#ueberBox'), tb = $('table.stdblatt'); if (!box || !tb) return;
+  const p = finde('pruefungen', box.dataset.id), au = p ? auftraegeDerPruefung(p).alle : [finde('auftraege', box.dataset.id)], kid = (p || au[0]).kundeId;
+  const l = zeitenDoppelt(au);
+  const wo = function (x) { const z = finde('anlagen', x.a.zentraleId); return (x.a.kundeId === kid ? '' : h(kundeName(x.a.kundeId)) + ', ') + h((z && zKuerzel(z)) || x.a.art) + ' (' + h(auftragNr(x.a)) + ') ' + x.z.von + '–' + x.z.bis; };
+  const dauer = function (n) { return (n < 60 ? mehrzahl(n, 'Minute', 'Minuten') : n % 60 ? Math.floor(n / 60) + ' Std. ' + n % 60 + ' min' : mehrzahl(n / 60, 'Stunde', 'Stunden')) + ' doppelt'; };
+  const zeilen = l.map(function (u) { const i = 'data-ma="' + u.ma + '" data-d="' + u.datum + '" ';
+    return '<div class="wzeile"><span><a href="#" data-a="ueberZeigen" ' + i + 'title="Diesen Tag im Stundenblatt zeigen"><b>' + WT[parseIso(u.datum).getDay()] + ' ' + de(u.datum).slice(0, 6) + ' ' + h(maName(u.ma)) + '</b></a>: ' + wo(u.e[0]) + ' und ' + wo(u.e[1]) + ' · <b class="s">' + dauer(u.min) + '</b></span>' +
+      '<button class="btn klein" data-a="ueberOk" ' + i + 'data-z="' + h(u.e.map(function (x) { return x.a.id + ' ' + x.z.id; }).join('|')) + '">Ist richtig so</button></div>'; });
+  const offen = !!$('details[open]', box);
+  box.innerHTML = l.length ? '<div class="hinweisbox pruefen ueberbox"><b>Bitte prüfen: Zeiten überschneiden sich</b>' + zeilen.slice(0, 3).join('') +
+    (zeilen.length > 3 ? '<details' + (offen ? ' open' : '') + '><summary>' + (zeilen.length - 3) + ' weitere zeigen</summary>' + zeilen.slice(3).join('') + '</details>' : '') + '</div>' : '';
+  $$('td.kollision', tb).forEach(function (td) { td.classList.remove('kollision'); });
+  const wer = {}; l.forEach(function (u) { wer[u.ma] = true; if (u.ma !== tb.dataset.ma) return;
+    u.e.forEach(function (x) { $$('tr[data-auf="' + x.a.id + '"] .sv[data-d="' + u.datum + '"]', tb).forEach(function (e) { e.parentElement.classList.add('kollision'); }); }); });
+  $$('.mareiter a[data-ma]').forEach(function (a) { const m = $('.warnz', a); if (m) m.remove(); if (wer[a.dataset.ma]) a.insertAdjacentHTML('beforeend', ' <span class="warnz" role="img" aria-label="Zeiten überschneiden sich" title="Zeiten überschneiden sich">⚠</span>'); });
 }
-VIEWS.planung = function (start) {
-  const mo = montag(start ? parseIso(start) : new Date()); const w = ui.planWochen || 2;
-  const vor = new Date(mo); vor.setDate(vor.getDate() - 7); const nach = new Date(mo); nach.setDate(nach.getDate() + 7);
-  return '<h2>Planung <small>ab KW ' + kw(mo) + '</small></h2><div class="leiste noprint"><a class="btn" href="#/planung/' + iso(vor) + '">← Woche</a><a class="btn" href="#/planung">Heute</a><a class="btn" href="#/planung/' + iso(nach) + '">Woche →</a>' +
-    wochenKnoepfe([1, 2, 4], w, 'planWochen') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
-    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern. Legende: ' + planLegende() + '</p>' + planungsRaster(mo, w);
+AKT.ueberOk = function (b) {
+  const e = b.dataset.z.split('|').map(function (x) { const t = x.split(' '), a = finde('auftraege', t[0]); return { a: a, z: a && a.zeiten.find(function (z) { return z.id === t[1]; }) }; });
+  if (!e[0].z || !e[1].z) return ueberAnzeigen();
+  const x = e[0], y = e[1]; x.z.ueberOk = (x.z.ueberOk || []).filter(function (s) { return s.indexOf(y.z.id + ' ') < 0; }).concat(ueberSchluessel(x.z, y.z)); x.z.geaendert = Date.now(); touch(x.a);
+  ueberAnzeigen(); const f = $('#ueberBox [data-a="ueberOk"]') || $('.mareiter .aktivbtn'); if (f) f.focus({ preventScroll: true });
 };
+AKT.ueberZeigen = function (b) { const id = $('#ueberBox').dataset.id; stundenblattZeigen(id, b.dataset.ma, b.dataset.d); };
+// Stundenblatt bei einem Mitarbeiter und Tag öffnen
+function stundenblattZeigen(id, ma, d) { ui.stdStart[id] = montag(parseIso(d)); const z = '#/stunden/' + id + '/' + ma; if (location.hash === z) neuZeichnen(); else location.hash = z; }
+
 // 1.4.0: Mitarbeiter stehen unter Einstellungen (alter Link #/mitarbeiter führt dorthin)
 VIEWS.mitarbeiter = function () { return VIEWS.einstellungen('mitarbeiter'); };
 VIEWS.auftraege = function () {

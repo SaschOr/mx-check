@@ -7,6 +7,7 @@ const TESTS = [
   ['smoke', 'Ansichten, Exporte, Zusammenführen', 'smoke_test.js'],
   ['stand', 'Prüfstand einfrieren und abgleichen', 'stand_test.js'],
   ['kunden', 'Kunden zusammenführen, Warnung beim Abschließen', 'kunden_test.js'],
+  ['planung', 'Planung, alte Einträge umstellen, überschneidende Zeiten', 'planung_test.js'],
   ['sich', 'Sicherungen und Update einspielen', 'sich_test.js'],
   ['design', 'Bedienung: Bereiche, Tastatur, Sortieren, Breiten', 'design_test.js'],
   ['ausfall', 'Datensicherheit bei Ausfällen', 'ausfall_test.js'],

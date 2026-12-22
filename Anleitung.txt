@@ -55,8 +55,7 @@ Ablauf
      Im Kundenblatt stehen die Aufträge nach Prüfung gruppiert (aufklappbar, mit
      Gesamtzeit). Aufträge ohne Prüfung stehen im Block "Ohne Prüfung".
      Beim Anlegen legt "Gehört zu Prüfung" fest, zu welcher Prüfung ein Auftrag zählt.
-3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist), weiter unten
-   die Planung zum Ausklappen (Mitarbeiter × Tage, z. B. TÜV, Urlaub). Je Zentrale Auftrag anlegen
+3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
    Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
    Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
@@ -69,6 +68,15 @@ Ablauf
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
    Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
    "wie Vortag" am Tag übernimmt die Zeiten vom vorherigen Tag.
+   Überschneiden sich zwei Zeiten eines Mitarbeiters (auch bei verschiedenen Kunden), steht
+   über der Tabelle ein Hinweis. Gespeichert wird immer; "Ist richtig so" blendet ihn aus.
+   Planung (freiwillig, eigener Bereich in der Prüfung): zeigt, wer an welchem Tag vor Ort ist.
+   "Ja, anlegen", dann Feld anklicken = geplant, nochmal anklicken = leer. Grün sind die
+   gearbeiteten Stunden aus dem Stundenblatt. "+ Besonderheit ..." trägt VdS, TÜV,
+   Sachverständiger, Ansteuerungen, Alarmprobe oder Sonstiges ein, auch für mehrere Tage;
+   Eintrag anklicken = ändern oder löschen. Zwei oder mehr leere Wochen am Stück werden zu
+   einer schmalen Spalte (anklicken = aufklappen). "Drucken / PDF" gibt die Planung auf A4
+   quer aus. Nach dem Abschließen steht "geplant" dort, wo keine Zeiten gebucht wurden.
    Ist die Prüfung fertig: "Prüfung abschließen ..." friert den Stand ein (Melderliste, Haken,
    Kopf der Prüflisten). Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn
    eine Zentrale später neu aus einem Report eingelesen wird. Ist noch etwas ungeprüft, warnt das

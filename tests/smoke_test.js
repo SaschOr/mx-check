@@ -27,7 +27,7 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     ok(D.mitarbeiter.length === 4 && D.mitarbeiter.every(m => m.vorname && m.nachname), name + ': Mitarbeiter mit Vor- und Nachname');
 
     // alle Ansichten
-    const ansichten = ['#/menu', '#/auftraege', '#/mitarbeiter', '#/planung/2026-12-14', '#/daten', '#/einstellungen', '#/einstellungen/benutzer', '#/einstellungen/sicherung'];
+    const ansichten = ['#/menu', '#/auftraege', '#/mitarbeiter', '#/daten', '#/einstellungen', '#/einstellungen/benutzer', '#/einstellungen/sicherung'];
     lebend('kunden').forEach(k => ansichten.push('#/kunde/' + k.id));
     lebend('anlagen').forEach(z => { ansichten.push('#/zentrale/' + z.id, '#/zentrale/' + z.id + '/bearbeiten'); Object.keys(z.pruefjahre || {}).forEach(j => ansichten.push('#/pruefliste/' + z.id + '/' + j)); });
     lebend('pruefungen').forEach(p => ansichten.push('#/pruefung/' + p.id, '#/stunden/' + p.id));
