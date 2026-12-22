@@ -182,15 +182,16 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   });
   // Planung mit allem, was sie zeigen kann (geplant, Stunden, Besonderheit), und überschneidende Zeiten im Stundenblatt
   await page.evaluate(id => { const D = MXApp.daten, p = D.pruefungen.find(p => p.id === id), a = D.auftraege.filter(a => a.pruefungId === id && !a.geloescht && a.zeiten.length); a[1].zeiten[0].von = a[0].zeiten[0].von; a[1].zeiten[0].mitarbeiterId = a[0].zeiten[0].mitarbeiterId; a[1].zeiten[0].datum = a[0].zeiten[0].datum;
-    D.planung.push({ id: 'd1', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: p.ende, kat: 'geplant', geaendert: 1 }, { id: 'd2', pruefungId: id, datum: p.beginn, kat: 'bes', art: 'anst', text: 'Test', geaendert: 1 }, { id: 'd3', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: planTagPlus(p.ende, 42), kat: 'geplant', geaendert: 1 }); }, X.p);
+    D.planung.push({ id: 'd1', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: p.ende, kat: 'geplant', geaendert: 1 }, { id: 'd2', pruefungId: id, datum: p.beginn, kat: 'bes', was: 'Stillstand der Anlage', text: 'Test', geaendert: 1 }, { id: 'd3', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: planTagPlus(p.ende, 42), kat: 'geplant', geaendert: 1 }); }, X.p);
   await geh('#/stunden/' + X.p); ok(await page.$('.ueberbox') !== null, 'Kontrast-Prüfung sieht auch den Hinweis auf überschneidende Zeiten');
+  await page.evaluate(() => { VIEWS.testfehler = () => { throw new Error('Testfehler'); }; }); await geh('#/testfehler'); ok(/konnte nicht angezeigt werden/.test(await page.innerText('#main')), 'Fehlerseite');
   const alleGroessen = new Set(), stunden = '#/stunden/' + X.p;
   for (const d of ['hell', 'dunkel']) {
     await page.evaluate(d => designSetzen(d), d); const schlecht = {};
-    for (const s of seiten.concat(stunden, '#/pruefung/' + X.p, '#/pruefliste/' + X.z + '/' + await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p) + '/' + X.p)) { await geh(s); const m = await messen(); Object.assign(schlecht, m.schlecht); m.groessen.forEach(g => alleGroessen.add(g)); }
+    for (const s of seiten.concat('#/testfehler', stunden, '#/pruefung/' + X.p, '#/pruefliste/' + X.z + '/' + await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p) + '/' + X.p)) { await geh(s); const m = await messen(); Object.assign(schlecht, m.schlecht); m.groessen.forEach(g => alleGroessen.add(g)); }
     ok(!Object.keys(schlecht).length, 'Kontrast ' + d + ' überall mindestens 4,5 ' + JSON.stringify(schlecht));
   }
   ok([...alleGroessen].every(g => [12, 13, 14, 16, 22].includes(g)), 'Schriftgrößen nur 12/13/14/16/22: ' + [...alleGroessen].sort((a, b) => a - b).join(', '));
-  ok(!log.length, 'Keine Fehler im Browser ' + log.join(' | '));
+  ok(log.every(t => t === 'Testfehler'), 'Keine Fehler im Browser ' + log.join(' | '));
   await browser.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(2); });

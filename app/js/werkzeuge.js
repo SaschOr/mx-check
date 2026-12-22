@@ -299,7 +299,8 @@ function feedbackKarte() {
       return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + (f.darstellung ? '<br><small>' + h(f.darstellung) + '</small>' : '') + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table></div>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
     '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
 }
-AKT.feedback = function () {
+AKT.feedback = function (b) {
+  const technik = b && b.dataset && b.dataset.fehler ? 'Fehlermeldung: ' + b.dataset.fehler + ' (' + location.hash + ')' : ''; // von der Fehlerseite (1.7.0)
   const offen = $('#dialog') && $('#dialog').open ? $('#dialog h3') : null; // 1.1.1: Feedback auch aus einem offenen Fenster
   const titel = (($('#main h2') ? $('#main h2').textContent : '') + (offen ? ' › Fenster „' + offen.textContent + '“' : '')).replace(/\s+/g, ' ').trim();
   let bild = null, bildUrl = null, bildArt = 'seite'; const fotoProm = seitenfoto();
@@ -330,7 +331,7 @@ AKT.feedback = function () {
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
     feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || lsLesen('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
     feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
-    feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
+    feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?">' + (technik ? '\n\n' + h(technik) : '') + '</textarea>') +
     '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
     '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
     '<p class="hinweis">Eigenes Bild: mit <b>Windows + Umschalt + S</b> einen Ausschnitt aufnehmen und hier mit <b>Strg + V</b> einfügen – oder <label class="link"><input type="file" id="fbBildDatei" accept="image/*" hidden><u>Bilddatei wählen</u></label>.</p></div>' +
@@ -345,7 +346,7 @@ AKT.feedback = function () {
   dlg.onpaste = function (e) { const it = Array.from((e.clipboardData || {}).items || []).find(function (i) { return i.type.indexOf('image/') === 0; }); if (it) { e.preventDefault(); eigenesBild(it.getAsFile()); } };
   const fi = $('#fbBildDatei'); if (fi) fi.onchange = function () { if (fi.files[0]) eigenesBild(fi.files[0]); };
   fotoProm.then(function (b) { if (!bild && b) { bild = b; bildArt = 'seite'; } if ($('#fbBildBox')) bildZeigen(); });
-  setTimeout(function () { const t = $('#fbName') && !$('#fbName').value ? $('#fbName') : $('#fbText'); if (t) t.focus(); }, 50);
+  setTimeout(function () { const t = $('#fbName') && !$('#fbName').value ? $('#fbName') : $('#fbText'); if (t) { t.focus(); if (technik && t.id === 'fbText') t.setSelectionRange(0, 0); } }, 50);
 };
 AKT.feedbackEml = async function (b) {
   const f = finde('feedback', b.dataset.id); if (!f) return;

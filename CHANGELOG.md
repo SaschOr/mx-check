@@ -2,21 +2,25 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.7.0 – Vorabversion 1, 22.12.2026
+## Version 1.7.0 – Vorabversion 2, 22.12.2026
 
 **Neu:**
 
-- Planung je Prüfung: Im Bereich "Planung" siehst du, wer an welchem Tag vor Ort ist. Feld anklicken = geplant, nochmal anklicken = leer. Gearbeitete Stunden kommen von selbst aus dem Stundenblatt (grün).
+- Planung je Prüfung: Im Bereich "Planung" siehst du, wer an welchem Tag vor Ort ist. Feld anklicken = geplant, nochmal anklicken = leer. Für mehrere Tage die Maus gedrückt halten und ziehen. Geleistete Stunden kommen von selbst aus dem Stundenblatt (grün).
 - Die Planung ist freiwillig. Bei einer Prüfung ohne Planung fragt MX Check einmal, ob du eine anlegen willst.
-- Zeile "Besonderheiten" für VdS, TÜV, Sachverständiger, Ansteuerungen, Alarmprobe und Sonstiges, auch über mehrere Tage und mit Bemerkung.
+- Zeile "Besonderheiten": Was ansteht, trägst du als Text ein, mit Schnellauswahl für VdS, TÜV, Ansteuerungen und Alarmprobe, auch über mehrere Tage und mit Bemerkung.
 - Der Zeitraum kommt aus der Prüfung und lässt sich ändern. Er wächst mit, wenn außerhalb Zeiten gebucht sind. Zwei oder mehr leere Wochen am Stück werden zu einer schmalen Spalte, ein Klick klappt sie auf.
 - Planung drucken oder als PDF speichern: A4 quer, immer hell.
 - Nach dem Abschließen bleibt sichtbar, wer geplant war und keine Zeiten hat. Der Ausdruck zeigt dann nur gebuchte Stunden.
 - Prüfung abschließen: Fehlen an geplanten Tagen noch Zeiten, steht das als Hinweis im Fenster. Abschließen geht trotzdem.
-- Stundenblatt: Überschneiden sich zwei Zeiten eines Mitarbeiters, kommt ein Hinweis, auch wenn eine davon bei einem anderen Kunden steht. Gespeichert wird immer. "Ist richtig so" blendet den Fall aus.
+- Stundenblatt: Überschneiden sich zwei Zeiten eines Mitarbeiters, kommt ein Hinweis, auch wenn eine davon bei einem anderen Kunden steht. Gespeichert wird immer. "Ist richtig so" blendet den Fall aus, bis du eine der Zeiten änderst.
+- Stundenblatt: Geplante Tage ohne Zeiten tragen ein blaues "geplant".
+- Lässt sich eine Seite nicht anzeigen, steht dort eine Meldung mit "Zum Hauptmenü" und "Fehler melden".
 
 **Geändert:**
 
+- Stundenblatt: Die Pause ist nur noch beim ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0.
+- Stundenblatt: "wie Vortag" übernimmt nur noch einen Tag, den letzten davor mit Zeiten des Mitarbeiters.
 - Alte Planungseinträge werden beim ersten Öffnen umgestellt. Einträge zu einem Auftrag stehen danach in der Planung der zugehörigen Prüfung. Krank, Urlaub und Schulung werden gelöscht und lassen sich nicht mehr eintragen. Vorher legt MX Check eine Sicherung an.
 - Der Knopf "Mitarbeiter in Planung eintragen" im Auftrag entfällt.
 

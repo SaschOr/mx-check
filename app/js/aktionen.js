@@ -8,15 +8,15 @@ AKT.stdWoche = function (b) { const p = finde('pruefungen', b.dataset.id) || fin
 AKT.stdWochen = function (b) { ui.stdWochen = +b.dataset.v; neuZeichnen(); };
 AKT.stdVortag = function (b) {
   const tb = $('table.stdblatt'); const d = b.dataset.d; const maId = tb.dataset.ma;
-  let n = 0;
-  $$('tr[data-auf]', tb).forEach(function (tr) {
-    const a = finde('auftraege', tr.dataset.auf);
-    const vor = a.zeiten.filter(function (z) { return z.mitarbeiterId === maId && z.datum < d; }).sort(function (x, y) { return y.datum.localeCompare(x.datum); })[0];
-    if (!vor) return;
+  // 1.7.0: nur der letzte Tag davor, an dem der Mitarbeiter hier Zeiten hat, mit genau dessen Aufträgen (vorher je Auftrag der letzte: Zeiten doppelt)
+  const zeilen = $$('tr[data-auf]', tb).map(function (tr) { return { tr: tr, zeiten: finde('auftraege', tr.dataset.auf).zeiten.filter(function (z) { return z.mitarbeiterId === maId && z.datum < d; }) }; });
+  const tag = zeilen.reduce(function (t, r) { return r.zeiten.reduce(function (u, z) { return z.datum > u ? z.datum : u; }, t); }, '');
+  zeilen.forEach(function (r) {
+    const vor = r.zeiten.find(function (z) { return z.datum === tag; }), tr = r.tr; if (!vor) return;
     $('input[data-d="' + d + '"][data-f="von"]', tr).value = vor.von; $('input[data-d="' + d + '"][data-f="bis"]', tr).value = vor.bis; $('select[data-d="' + d + '"][data-f="pause"]', tr).value = String(vor.pauseMin);
-    stdZelleSpeichern(tr, d, maId); n++;
+    stdZelleSpeichern(tr, d, maId);
   });
-  toast(n ? 'Zeiten vom Vortag übernommen' : 'Keine früheren Zeiten gefunden', n ? 'ok' : 'fehler');
+  toast(tag ? 'Zeiten vom ' + planTagText(tag) + ' übernommen' : 'Keine früheren Zeiten gefunden', tag ? 'ok' : 'fehler');
 };
 AKT.kundeNeuDialog = function () {
   dialog('<h3>Neuen Kunden anlegen</h3>' + zentraleFormular(true) + dlgLeiste('Anlegen'), async function () {
