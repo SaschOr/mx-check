@@ -2,6 +2,21 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.6.2 – Vorabversion 1, 22.12.2026
+
+**Neu:**
+
+- Kunden zusammenführen: Ist ein Kunde doppelt angelegt, führst du beide auf dem Kundenblatt unter "Kundendaten" mit "Mit anderem Kunden zusammenführen ..." zusammen. Zentralen, Prüfungen, Aufträge und Zeiten gehen über.
+- Zentralen mit gleichem Technischen Platz werden dabei vereint, ebenso Prüfungen im selben Quartal und Aufträge mit gleicher Nummer. Haben beide Verschiedenes (Aufbau, Haken, Zeiten am selben Tag), fragt MX Check, was gilt.
+- Vorher zeigt MX Check, was übernommen wird, und legt eine Sicherung an (Art "Vor Zusammenführen").
+- Der doppelte Kunde bleibt als Verweis in den Daten. Bringt ein Import später noch alte Daten von ihm, landen Haken, Zeiten und neue Aufträge automatisch beim richtigen Kunden.
+- Hinweis im Hauptmenü: MX Check meldet Kunden, die vielleicht doppelt sind (gleicher Technischer Platz oder Name und Ort fast gleich). Mit "Sind verschiedene Kunden" ist der Hinweis für das Paar weg, auch auf anderen PCs nach dem Abgleich.
+- Prüfung abschließen: Ist noch etwas ungeprüft, warnt das Fenster jetzt deutlich, z. B. "12 Gruppen sind noch nicht geprüft. Trotzdem abschließen?", und nennt die Anzahl je Zentrale. Ist alles erledigt, kommt keine Warnung.
+
+**Hinweis:**
+
+- Zum Abgleich sollten alle PCs auf dieser Version sein. Ältere Versionen zeigen zusammengeführte Kunden richtig an, leiten beim Import alter Daten aber nichts um. Das holt 1.6.2 beim nächsten Öffnen nach.
+
 ## Version 1.6.1 – 22.12.2026
 
 Aufräum-Version mit zwei Korrekturen. Daten, Einstellungen und Exporte bleiben wie in 1.6.0.

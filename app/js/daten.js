@@ -12,6 +12,7 @@
 //   1.1.0           Export-Erinnerung: Zählbeginn setzen, wenn noch nie exportiert
 //   1.3.0           Rolle HZ/UZ/EZ/Sonstige + Nummer (rolleNormalisieren); Grenzwertlinien mit Loop/„GW“ (gwZeilenNachziehen)
 //   1.4.0           Mitarbeiter: Vor-/Nachname getrennt (maNamenNormalisieren); Papierkorb: Löschdatum + Aufräumen nach 30 Tagen
+//   1.6.2           Verweise zusammengeführter Kunden nachziehen (verweiseAnwenden), falls eine ältere Version alte Daten dazugeholt hat
 function normalisieren(d) {
   KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
   d.meta = d.meta || {};
@@ -53,6 +54,7 @@ function normalisieren(d) {
   mitarbeiterEntdoppeln(d); // 1.0.4
   d.mitarbeiter.forEach(maNamenNormalisieren); // 1.4.0
   papierkorbAufraeumen(d); // 1.4.0
+  verweiseAnwenden(d, verweiseSammeln(d)); // 1.6.2
   // 1.5.0: schon abgeschlossene Prüfungen mit ihrem jetzigen Stand einfrieren (vorher legt dateiLaden die Update-Sicherung an)
   d.pruefungen.forEach(function (p) { if (p.status === 'abgeschlossen' && !p.stand && !p.geloescht && !p.entfernt) { p.stand = standErzeugen(d, p); p.stand.migriert = true; } });
   return d;
@@ -290,6 +292,76 @@ function mitarbeiterEntdoppeln(d) {
   (d.planung || []).forEach(function (p) { if (p.mitarbeiterId) p.mitarbeiterId = ziel(p.mitarbeiterId); });
   return n;
 }
+// ---------- Zusammengeführte Kunden: Verweise (1.6.2) ----------
+// Werden zwei Kunden zusammengeführt (aktionen.js), bleiben der doppelte Kunde und alles, was dabei mit einem Gleichen
+// vereint wurde (Zentrale, Prüfung, Auftrag), als Verweis stehen: geloescht + zusammengefuehrtMit + zusammenVonHand +
+// zusammenAm, bei Zentralen dazu die Zuordnung der Melderzeilen (melderZuordnung / melderZuordnungZiel: alte → neue Zeilen-ID).
+// Beim Import bringen verweiseSammeln + verweiseAnwenden BEIDE Seiten vor dem Abgleich auf denselben Stand. So landen Haken,
+// Zeiten und neue Einträge aus alten Dateien beim richtigen Kunden, egal welcher der beiden Rechner schon zusammengeführt hat.
+const VERWEIS_ARTEN = ['kunden', 'anlagen', 'pruefungen', 'auftraege'];
+function istVerweis(r) { return !!(r && r.geloescht && r.zusammengefuehrtMit && r.zusammenVonHand); }
+function verweiseSammeln(d, d2) {
+  const V = { zeilen: {} };
+  VERWEIS_ARTEN.forEach(function (k) {
+    const m = V[k] = {}, l = d[k].concat(d2 ? d2[k] : []).filter(istVerweis);
+    // Haben zwei Rechner entgegengesetzt zusammengeführt (A→B und B→A), gilt die spätere Entscheidung
+    l.sort(function (a, b) { return String(b.zusammenAm).localeCompare(String(a.zusammenAm)) || (a.id < b.id ? -1 : 1); }).forEach(function (r) {
+      if (m[r.id] || verweisZiel(V, k, r.zusammengefuehrtMit) === r.id) return;
+      m[r.id] = r.zusammengefuehrtMit;
+      if (r.melderZuordnung) V.zeilen[r.id] = Object.assign({}, V.zeilen[r.id], r.melderZuordnung);
+      if (r.melderZuordnungZiel) V.zeilen[r.zusammengefuehrtMit] = Object.assign({}, V.zeilen[r.zusammengefuehrtMit], r.melderZuordnungZiel);
+    });
+  });
+  return V;
+}
+function verweisZiel(V, k, id) { while (V[k][id]) id = V[k][id]; return id; }
+// Prüfliste eines Jahres auf neue Zeilen-IDs umschreiben (neue Kopie)
+function pjUmschluesseln(pj, zuordnung) {
+  const e = kopie(pj || {}), um = function (r) { return Object.prototype.hasOwnProperty.call(zuordnung, r) ? zuordnung[r] : r; };
+  const neu = function (feld, schluessel, zusammen) { if (!e[feld]) return; const o = {}; Object.keys(e[feld]).forEach(function (k) { const n = schluessel(k); o[n] = zusammen && o[n] ? Object.assign({}, e[feld][k], o[n]) : e[feld][k]; }); e[feld] = o; };
+  neu('haken', um, true); neu('bem', um);
+  neu('nmGrund', function (k) { const i = k.lastIndexOf('_'); return um(k.slice(0, i)) + k.slice(i); });
+  neu('stempel', function (k) { if (k.indexOf('b|') === 0) return 'b|' + um(k.slice(2)); if (k.indexOf('h|') !== 0) return k; const i = k.lastIndexOf('|'); return 'h|' + um(k.slice(2, i)) + k.slice(i); });
+  return e;
+}
+function zeilenUmschluesseln(melder, zuordnung) { return (melder || []).map(function (r) { return zuordnung[r.id] ? Object.assign({}, r, { id: zuordnung[r.id] }) : r; }); }
+function zentraleUmschluesseln(V, z, id) { // Zeilen-IDs entlang der Verweise id → … → Ziel
+  const schritt = function (von) { const m = V.zeilen[von]; if (!m) return; z.melder = zeilenUmschluesseln(z.melder, m); if (z.pj) z.pj = pjUmschluesseln(z.pj, m); if (z.pruefjahre) { const p = {}; Object.keys(z.pruefjahre).forEach(function (j) { p[j] = pjUmschluesseln(z.pruefjahre[j], m); }); z.pruefjahre = p; } };
+  schritt(id); while (V.anlagen[id]) { id = V.anlagen[id]; schritt(id); }
+  return id;
+}
+// Datenstand d auf die Verweise V bringen. d2 = Gegenseite beim Import; t = Zeitstempel für geänderte Datensätze (nur beim
+// Zusammenführen selbst, beim Import bleibt geaendert unverändert). Rückgabe: Anzahl der Änderungen
+function verweiseAnwenden(d, V, d2, t) {
+  if (!VERWEIS_ARTEN.some(function (k) { return Object.keys(V[k]).length; })) return 0;
+  let n = 0;
+  // überstimmter Verweis (entgegengesetzt zusammengeführt): hier entfernen, es gilt der Eintrag der Gegenseite
+  if (d2) VERWEIS_ARTEN.forEach(function (k) { const vor = d[k].length; d[k] = d[k].filter(function (r) { return !istVerweis(r) || V[k][r.id] || !d2[k].some(function (x) { return x.id === r.id && !istVerweis(x); }); }); n += vor - d[k].length; });
+  const um = function (r, feld, k) { const z = r[feld] && verweisZiel(V, k, r[feld]); if (!z || z === r[feld]) return; r[feld] = z; n++; if (t) r.geaendert = t; };
+  // noch nicht zusammengeführte Zentralen und Aufträge der alten Daten: Inhalt zum Ziel, dessen Stammdaten gelten (geaendert 0)
+  const zumZiel = function (k, vorbereiten, zusammen) {
+    d[k].slice().forEach(function (r) {
+      if (!V[k][r.id] || r.geloescht) return;
+      const c = vorbereiten(kopie(r)); c.id = verweisZiel(V, k, r.id); c.geaendert = 0; n++;
+      const i = d[k].findIndex(function (x) { return x.id === c.id; });
+      if (i < 0) d[k].push(c); else d[k][i] = zusammen(d[k][i], c);
+    });
+  };
+  d.anlagen.forEach(function (z) { if (V.zeilen[z.id] && !V.anlagen[z.id] && !z.geloescht) zentraleUmschluesseln(V, z, z.id); });
+  zumZiel('anlagen', function (c) { zentraleUmschluesseln(V, c, c.id); return c; }, anlageZusammen);
+  zumZiel('auftraege', function (c) { (c.zeiten || []).forEach(function (z) { z.geaendert = z.geaendert || c.geaendert || 0; }); return c; }, auftragZusammen);
+  d.anlagen.forEach(function (z) { um(z, 'kundeId', 'kunden'); });
+  d.pruefungen.forEach(function (p) {
+    um(p, 'kundeId', 'kunden'); um(p, 'teamVorschlag', 'pruefungen');
+    ((p.stand || {}).zentralen || []).forEach(function (e) {
+      const id = zentraleUmschluesseln(V, e, e.id); if (id !== e.id) { e.id = id; n++; if (t) p.geaendert = t; }
+      if (e.kopf && e.kopf.kundeId) e.kopf.kundeId = verweisZiel(V, 'kunden', e.kopf.kundeId);
+    });
+  });
+  d.auftraege.forEach(function (a) { um(a, 'kundeId', 'kunden'); um(a, 'zentraleId', 'anlagen'); um(a, 'pruefungId', 'pruefungen'); });
+  d.planung.forEach(function (p) { um(p, 'auftragId', 'auftraege'); });
+  return n;
+}
 // ---------- Import: zwei Datenstände zusammenführen ----------
 // Zeiten eines Auftrags einzeln abgleichen (1.0.3): tragen zwei Kollegen auf verschiedenen PCs Zeiten in denselben Auftrag ein,
 // bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
@@ -329,11 +401,20 @@ function maRecZusammen(lok, fr) {
   erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
   return erg;
 }
+// 1.6.2: Kunde beim Import: der neuere gilt, „Sind verschiedene Kunden“ gilt von beiden Seiten
+function kundeRecZusammen(lok, fr) {
+  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, ng = ohneDoppelte((lok.nichtGleich || []).concat(fr.nichtGleich || []));
+  return ng.length > (neuer.nichtGleich || []).length ? Object.assign({}, neuer, { nichtGleich: ng }) : neuer;
+}
 function zusammenfuehren(fremd) {
   fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
+  const V = verweiseSammeln(D, fremd), D0 = { }; VERWEIS_ARTEN.forEach(function (k) { D0[k] = D[k]; }); // 1.6.2: zusammengeführte Kunden
+  stat.aktualisiert += verweiseAnwenden(D, V, fremd); verweiseAnwenden(fremd, V, D0);
   KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
     const i = D[k].findIndex(function (x) { return x.id === r.id; });
     if (i < 0) { D[k].push(r); stat.neu++; }
+    else if (VERWEIS_ARTEN.indexOf(k) >= 0 && istVerweis(D[k][i]) !== istVerweis(r)) { if (istVerweis(r)) { D[k][i] = r; stat.aktualisiert++; } } // ein Verweis bleibt immer erhalten
+    else if (k === 'kunden') { const erg = kundeRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
     else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }

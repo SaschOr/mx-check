@@ -31,7 +31,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
 
   // ---- Fenster ----
   await geh('#/pruefung/' + X.p); await page.click('[data-a="pruefungAbschliessen"]'); await warte();
-  let f = await fokus(); ok(f.text === 'Abschließen' && f.tag === 'BUTTON', 'Fenster ohne Eingabefeld: Fokus auf der Hauptaktion (' + f.text + ')');
+  let f = await fokus(); ok(/^(Trotzdem a|A)bschließen$/.test(f.text) && f.tag === 'BUTTON', 'Fenster ohne Eingabefeld: Fokus auf der Hauptaktion (' + f.text + ')');
   ok(await page.evaluate(() => { const b = document.querySelector('#dialog .dlgfb').getBoundingClientRect(), d = document.querySelector('#dialog').getBoundingClientRect(), p = document.querySelector('#dialog .btn.primaer').getBoundingClientRect(); return b.left > p.right && b.top > d.top + d.height / 2 && !document.querySelector('#dialog .dlgfb').matches('.fb,.loeschen,.primaer'); }), 'Feedback im Fenster dezent unten rechts');
   await page.keyboard.press('Escape'); await warte(); ok(!(await offen()) && await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).status !== 'abgeschlossen', X.p), 'Esc schließt ohne Änderung');
   await page.click('[data-a="pruefungLoeschen"]'); await warte(); f = await fokus(); ok(f.text === 'Abbrechen', 'Löschen-Fenster: Fokus auf „Abbrechen“');

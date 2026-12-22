@@ -196,6 +196,7 @@ VIEWS.menu = function () {
   return '<div class="menukopf"><h2>Hauptmenü</h2><p>Welcher Kunde soll bearbeitet werden?</p></div>' +
     '<div class="leiste"><input class="suche gross" autofocus placeholder="Kunde, Ort oder Technischen Platz suchen …" data-filter="kunden" value="' + h(ui.filter.kunden || '') + '">' +
     '<button class="btn primaer" data-a="kundeNeuDialog">+ Neuen Kunden anlegen</button></div>' +
+    (f ? '' : kundenAehnlichHtml()) +
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
@@ -250,6 +251,7 @@ VIEWS.kunde = function (id) {
           '</div><h4>Ansprechpartner</h4>' + ((k.kontakte || []).length ? '<table class="liste eingabe"><thead><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>E-Mail</th><th></th></tr></thead><tbody>' + k.kontakte.map(function (c, i) {
             return '<tr>' + ['name', 'funktion', 'telefon', 'email'].map(function (f) { return '<td><input data-kontakt="' + id + ':' + i + ':' + f + '" value="' + h(c[f] || '') + '"' + (f === 'funktion' ? ' placeholder="z. B. Haustechnik"' : '') + '></td>'; }).join('') + '<td><button class="x" data-a="kontaktWeg" data-id="' + id + '" data-i="' + i + '" title="entfernen">×</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="leer">Noch kein Ansprechpartner.</p>') +
           '<div class="leiste"><button class="btn klein" data-a="kontaktNeu" data-id="' + id + '">+ Ansprechpartner</button></div>' +
+          (alle('kunden').length > 1 ? '<h4>Doppelt angelegt?</h4><div class="leiste"><button class="btn" data-a="kundeZusammen" data-id="' + id + '">Mit anderem Kunden zusammenführen …</button><span class="hinweis">Zentralen, Prüfungen, Aufträge und Zeiten gehen auf den anderen Kunden über.</span></div>' : '') +
           '<div class="gefahr"><button class="btn loeschen" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></div>';
       } }
     ]);
@@ -386,9 +388,9 @@ function zentraleQuartalStand(z, jahr, q, art) {
   return { ist: ks.filter(function (k) { return gruppen[k].erledigt; }).length, soll: ks.length, einheit: 'Gruppen', nm: ks.filter(function (k) { return gruppen[k].nm; }).length };
 }
 function pruefungStand(p) {
-  let i = 0, s = 0;
-  pruefungZentralen(p).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art); i += st.ist; s += st.soll; });
-  return { prozent: s ? Math.round(i / s * 100) : 0, text: i + ' / ' + s + (p.art === 'Wartung' ? ' Melder' : ' Gruppen') + ' geprüft' };
+  let i = 0, s = 0; const offen = []; // offen (1.6.2): je Zentrale, was noch fehlt (für die Warnung beim Abschließen)
+  pruefungZentralen(p).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art); i += st.ist; s += st.soll; if (st.ist < st.soll) offen.push({ z: z, n: st.soll - st.ist, soll: st.soll }); });
+  return { ist: i, soll: s, offen: offen, prozent: s ? Math.round(i / s * 100) : 0, text: i + ' / ' + s + (p.art === 'Wartung' ? ' Melder' : ' Gruppen') + ' geprüft' };
 }
 
 // ---------- Melderliste sortieren, Gruppen trennen (1.6.0; Zentrale und Prüfliste, nur Ansicht – der Export bleibt wie bisher) ----------
@@ -523,10 +525,10 @@ VIEWS.pruefung = function (id) {
       { id: 'listen', titel: 'Prüflisten', klein: h(stand.text), inhalt: function () {
         return zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand' + (p.stand ? ' <small>(Stand ' + de(String(p.stand.am).slice(0, 10)) + ')</small>' : '') + '</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
           const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art);
-          const a = au.find(function (x) { return x.zentraleId === z.id; });
+          const a = au.filter(function (x) { return x.zentraleId === z.id; }); // nach dem Zusammenführen von Kunden können es zwei sein
           const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0;
           return '<tr><td>' + prZentrale(z) + '</td>' +
-            '<td>' + (a ? prAuftrag(a) : '<button class="btn klein" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
+            '<td>' + (a.length ? a.map(prAuftrag).join('<br>') : '<button class="btn klein" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
             '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + '</small></td>' +
             '<td class="r"><button class="btn' + (zu ? '' : ' primaer') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>';

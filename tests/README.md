@@ -10,6 +10,7 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `report_test.js` | Report-Import FMZ 5000 und FMZ 6000 Zeile für Zeile, mit Sonderfällen und unlesbaren Reports |
 | `smoke_test.js` | alle Ansichten und Exporte, Zusammenführen, Migration aus dem Format von 1.0.4 |
 | `stand_test.js` | Prüfung abschließen, wieder öffnen, Haken abgleichen |
+| `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
