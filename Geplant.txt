@@ -1,4 +1,5 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
+- Doppelte Kunden zusammenführen und deutliche Warnung beim Abschließen, wenn noch etwas ungeprüft ist (1.6.2).
 - Neue Planung mit Warnung bei Zeitüberschneidung (1.7.0).
 - Hilfe, häufige Fragen und Suche im Kopf (1.8.0).
 - Danach: Akkus/USV, Ansaugsysteme (AMX), Ereignisspeicher als Vorschlag zum Abhaken, Mängelliste.
