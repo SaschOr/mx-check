@@ -9,6 +9,7 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `daten/bauen.js` | legt 4 Kunden mit 8 Zentralen über den Report-Import an, dazu Prüfungen, Aufträge und Zeiten |
 | `report_test.js` | Report-Import FMZ 5000 und FMZ 6000 Zeile für Zeile, mit Sonderfällen und unlesbaren Reports |
 | `smoke_test.js` | alle Ansichten und Exporte, Zusammenführen, Migration aus dem Format von 1.0.4 |
+| `export_test.js` | Prüfliste als Excel und PDF im Detail, Beschriftung der Planung, „Jetzt sichern“ ohne Zugriff auf den zweiten Ort |
 | `stand_test.js` | Prüfung abschließen, wieder öffnen, Haken abgleichen |
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |

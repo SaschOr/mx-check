@@ -92,7 +92,7 @@ function planTabelle(p, x, wochen, o) {
       const t = s.n + ' Wochen ' + (x.zu ? 'ohne Einträge' : 'nichts geplant');
       return '<td class="lue ws" rowspan="' + (n + 1) + '">' + (o.druck ? '<span class="luek"><span>' + t + '</span></span>' : '<button type="button" class="luek" data-a="planLuecke" data-k="' + s.luecke + '" title="Leere Wochen aufklappen" aria-label="KW ' + s.von + '–' + s.bis + ': ' + t + ', aufklappen"><b>›</b><span>' + t + '</span></button>') + '</td>'; }) + su('', '', 'td') + '</tr>' +
     x.leute.map(function (m, i) { return '<tr data-ma="' + m.id + '"><th class="wer" title="' + h(m.name) + '">' + h(m.name) + '</th>' + reihe(function (d, cls) { return zelle(m, d, cls); }) + su(tageText(zahlen[i].g, zahlen[i].t), zahlen[i].h ? planStd(zahlen[i].h) : '', 'td') + '</tr>'; }).join('') + '</tbody><tfoot>' +
-    '<tr><th class="wer">Leute vor Ort</th>' + reihe(proTag(function (m, d) { return da(m, d) ? 1 : 0; }), function () { return '<td class="lue ws"></td>'; }) + su(tageText(summe('g'), summe('t')), '', 'td') + '</tr>' +
+    '<tr><th class="wer">Mitarbeiter vor Ort</th>' + reihe(proTag(function (m, d) { return da(m, d) ? 1 : 0; }), function () { return '<td class="lue ws"></td>'; }) + su(tageText(summe('g'), summe('t')), '', 'td') + '</tr>' +
     '<tr><th class="wer">Stunden</th>' + reihe(proTag(function (m, d) { return x.std[m + '|' + d] || 0; }), function () { return '<td class="lue ws"></td>'; }) + su('', summe('h') ? planStd(summe('h')) : '', 'td') + '</tr></tfoot></table>';
 }
 function planBesText(x) { // „Mi 16.12. TÜV, Ansteuerungen (Aufzüge und Lüftung) · Di 22.12. VdS“

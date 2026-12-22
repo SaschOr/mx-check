@@ -1,0 +1,71 @@
+// Melderprüfliste als Excel und PDF (1.7.1): langer Zeitraum passt ins Feld, Spaltenbreiten im PDF.
+// Dazu die Beschriftung der Planung und „Jetzt sichern“ mit fehlendem Zugriff auf den zweiten Sicherungsort.
+const fs = require('fs'), path = require('path');
+const H = require('./hilfe.js'); const OUT = H.ausgabe('export');
+const JSZip = require(path.join(H.APP, 'app/lib/jszip.min.js'));
+const { ok, ende } = H.zaehler();
+const zeile = (o) => Object.assign({ relais: '', stgrp: '', gruppe: 64001, melder: 1, typ: 'EX', einbau: '05/2019', ebene: 'EG', ort: 'Halle Nord', q: { 4: true }, modul: 'S1-M3', loop: 1, adresse: 40, bemerkung: '' }, o);
+const ZEILEN = [zeile(), zeile({ melder: 2, typ: 'OWMX SA-I' }), zeile({ melder: 3, typ: 'IUX SA 100 W-I TWIN Switch Monitor', bemerkung: 'Bemerkung mit etwas mehr Text, damit die Spalte gebraucht wird' }), zeile({ melder: 4, ebene: 'Zwischengeschoss' })];
+const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbeitsauftrag: '991234567', geprueft });
+(async () => {
+  const srv = await H.server(), browser = await H.browserStarten(), log = [];
+  const ctx = await H.kontext(browser), page = await ctx.newPage(); page.on('pageerror', e => log.push(e.message)); page.on('dialog', d => d.accept());
+  await H.starten(page, srv, H.lies('testdaten.json'));
+  const holen = (f, q, zeilen) => page.evaluate(async ([f, q, z]) => { const b = new Uint8Array(await (await MXExport[f]({ objekt: 'Musterwerk', tp: { nr: '012345', bereich: '-678', suffix: '-90', extra: '' }, installationsort: 'Musterstadt', zentrale: 'FMZ 6000' }, q, z)).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); }, [f, q, zeilen]).then(b => Buffer.from(b, 'base64'));
+  const quartale = { 1: Q('02.03.–06.03.', 'ST'), 2: Q('01.06.–05.06.', 'ST, MR'), 3: Q('28.08.–02.09.', 'ST, MR, MSt, AB, CD'), 4: Q('14.12.–22.12.', 'ST, MR, MSt, AB, CD, EF') };
+
+  // ---- Excel ----
+  const x = await holen('prueflisteXlsx', quartale, ZEILEN); fs.writeFileSync(path.join(OUT, 'liste.xlsx'), x);
+  const lies = async b => { const z = await JSZip.loadAsync(b), blatt = await z.file('xl/worksheets/sheet1.xml').async('string'), stile = await z.file('xl/styles.xml').async('string'); const xfs = stile.match(/<cellXfs[\s\S]*?<\/cellXfs>/)[0]; return { blatt, stile, zahl: +xfs.match(/count="(\d+)"/)[1], xf: xfs.match(/<xf\b[^>]*\/>|<xf\b[^>]*>[\s\S]*?<\/xf>/g) }; };
+  const vorlage = await lies(Buffer.from(await page.evaluate(() => MX_VORLAGEN.pruefliste), 'base64')), neu = await lies(x);
+  const stil = (l, ref) => +l.blatt.match(new RegExp('<c r="' + ref + '"[^>]* s="(\\d+)"'))[1];
+  const ohne = t => t.replace(' shrinkToFit="1"', '').replace('<alignment/>', '').replace(' applyAlignment="1"', '').replace('></xf>', '/>');
+  const felder = ['L', 'N', 'O', 'P'].flatMap(c => [c + 11, c + 17]);
+  ok(felder.every(f => /<alignment[^>]* shrinkToFit="1"/.test(neu.xf[stil(neu, f)]) && ohne(neu.xf[stil(neu, f)]) === ohne(vorlage.xf[stil(vorlage, f)])), 'Zeitraum und Geprüft durch: „An Zellgröße anpassen“, sonst Format der Vorlage');
+  ok(neu.zahl === neu.xf.length && JSON.stringify(neu.xf.slice(0, vorlage.xf.length)) === JSON.stringify(vorlage.xf), 'alle Formate der Vorlage unverändert, ' + (neu.zahl - vorlage.zahl) + ' dazu');
+  ok(['L5', 'P8', 'P14', 'D5'].every(f => stil(neu, f) === stil(vorlage, f)) && neu.blatt.match(/<cols>.*<\/cols>/)[0] === vorlage.blatt.match(/<cols>.*<\/cols>/)[0], 'andere Felder und Spaltenbreiten wie in der Vorlage');
+  ok(await page.evaluate(async b => { const w = new ExcelJS.Workbook(); await w.xlsx.load(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer); const c = w.worksheets[0].getCell('P11'); return c.value === '14.12.–22.12.' && c.alignment.shrinkToFit === true; }, x.toString('base64')), 'Datei lässt sich lesen, Text ungekürzt');
+
+  // ---- PDF ----
+  const texte = b => page.evaluate(async b => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.filter(i => i.str.trim()).map(i => ({ t: i.str, x: i.transform[4] / 72 * 25.4, b: i.width / 72 * 25.4, y: i.transform[5] })); }, b.toString('base64'));
+  const p = await holen('prueflistePdf', quartale, ZEILEN); fs.writeFileSync(path.join(OUT, 'liste.pdf'), p);
+  const t = await texte(p), such = s => t.find(i => i.t === s), kopf = such('Typ');
+  ok(['EX', 'OWMX SA-I', 'IUX SA 100 W-I TWIN', 'Switch Monitor'].every(s => such(s) && Math.abs(such(s).x - kopf.x) < 0.2), 'Typ linksbündig unter der Überschrift, langer Typ in zwei Zeilen');
+  ok(such('Einbau').x - kopf.x < 32 && such('Ort') && Math.abs(such('Halle Nord').x - such('Ort').x) < 0.2, 'Spalte Typ schmal: ' + (such('Einbau').x - kopf.x).toFixed(1) + ' mm bis „Einbau“');
+  ok(such('Zwischengeschoss') && 289 - such('Bemerkung').x > 52 && t.every(i => i.x + i.b <= 289.5), 'lange Ebene bleibt in einer Zeile, Bemerkung trotzdem ' + (289 - such('Bemerkung').x).toFixed(0) + ' mm');
+  const kurz = await texte(await holen('prueflistePdf', quartale, ZEILEN.slice(0, 3))), b = kurz.find(i => i.t === 'Bemerkung');
+  ok(289 - b.x > 64 && kurz.some(i => i.t.startsWith('Bemerkung mit etwas mehr Text, damit die Spalte')), 'ohne lange Ebene: Bemerkung ' + (289 - b.x).toFixed(0) + ' mm (vorher 52)');
+  const lang = 'Sehr langer Eintrag ohne Ende', voll = await texte(await holen('prueflistePdf', quartale, [zeile({ relais: lang, stgrp: lang, ebene: lang, modul: lang, loop: lang, adresse: lang, typ: lang, ort: lang, bemerkung: lang })]));
+  ok(voll.every(i => i.x + i.b <= 289.5) && 289 - voll.find(i => i.t === 'Bemerkung').x > 38, 'überall lange Einträge: nichts läuft über den Rand');
+
+  // ---- Planung: Beschriftung passt auch bei sechs Wochen, am Bildschirm und im Ausdruck ----
+  const breite = await page.evaluate(() => {
+    const p = MXApp.daten.pruefungen.find(p => p.status === 'offen'); p.beginn = '2026-11-16'; p.ende = '2026-12-23'; p.mitarbeiter = MXApp.daten.mitarbeiter.slice(0, 3).map(m => m.id);
+    p.plan = { an: true, von: '2026-11-16', bis: '2026-12-25' }; for (let d = 16; d < 28; d += 3) MXApp.daten.planung.push({ id: 't' + d, pruefungId: p.id, mitarbeiterId: p.mitarbeiter[0], datum: '2026-11-' + d, kat: 'geplant', geaendert: 1 }, { id: 'u' + d, pruefungId: p.id, mitarbeiterId: p.mitarbeiter[0], datum: '2026-12-' + String(d - 14).padStart(2, '0'), kat: 'geplant', geaendert: 1 });
+    location.hash = '#/pruefung/' + p.id; return p.id;
+  });
+  await page.waitForTimeout(400);
+  const passt = sel => page.evaluate(sel => { const e = [...document.querySelectorAll(sel + ' .plan2 tfoot th.wer')].find(e => e.textContent === 'Mitarbeiter vor Ort'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return { frei: Math.floor(e.getBoundingClientRect().right - r.getBoundingClientRect().right), schrift: getComputedStyle(e).fontFamily.split(',')[0], tage: +e.closest('table').dataset.tage, b: e.clientWidth }; }, sel);
+  await page.locator('.plan2').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'planung.png') });
+  let w = await passt('#main'); ok(w && w.frei >= 0 && w.tage >= 28, 'Planung: „Mitarbeiter vor Ort“ passt, ' + JSON.stringify(w));
+  await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-a="planDrucken"]'); await page.emulateMedia({ media: 'print' }); await page.setViewportSize({ width: 1050, height: 740 }); await page.waitForTimeout(200);
+  w = await passt('#druck'); ok(w && w.frei >= 0, 'Ausdruck: passt auch, ' + JSON.stringify(w)); await page.screenshot({ path: path.join(OUT, 'druck.png') });
+  await page.emulateMedia({ media: 'screen' }); await page.setViewportSize({ width: 1400, height: 900 });
+
+  // ---- „Jetzt sichern“ und zweiter Sicherungsort ohne Zugriff ----
+  const sichern = antwort => page.evaluate(async antwort => {
+    const root = await navigator.storage.getDirectory(), prog = await root.getDirectoryHandle('prog', { create: true }), zw = await root.getDirectoryHandle('zweit', { create: true });
+    let erlaubt = false, gefragt = 0; zw.queryPermission = async () => erlaubt ? 'granted' : 'prompt'; zw.requestPermission = async () => { gefragt++; erlaubt = antwort; return antwort ? 'granted' : 'denied'; };
+    MXApp._test.ordnerSetzen(prog); MXApp._test.sich2Setzen(zw); document.querySelectorAll('.toast').forEach(e => e.remove()); location.hash = '#/einstellungen/sicherung'; await new Promise(r => setTimeout(r, 300));
+    document.querySelector('[data-a="jetztSichern"]').click(); await new Promise(r => setTimeout(r, 1500));
+    const n = []; for await (const k of zw.keys()) n.push(k);
+    return { gefragt, kopien: n.filter(x => /_manuell_/.test(x)).length, meldung: [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' | '), seite: document.querySelector('#main').textContent };
+  }, antwort);
+  let s = await sichern(false);
+  ok(s.gefragt === 1 && !s.kopien && /Gesichert: .*nicht im zweiten Ort, der Zugriff wurde nicht erlaubt/.test(s.meldung), 'Zugriff abgelehnt: im Programmordner gesichert, Meldung sagt es: ' + s.meldung);
+  ok(/Kein Zugriff auf den Ordner\. „Jetzt sichern“ fragt danach/.test(s.seite) && !/bitte unter Einstellungen → Sicherungen/.test(s.seite), 'Hinweis auf der Seite schickt nicht mehr auf dieselbe Seite');
+  s = await sichern(true);
+  ok(s.gefragt === 1 && s.kopien === 1 && /auch im zweiten Ort/.test(s.meldung) && !/Kein Zugriff auf den Ordner/.test(s.seite), 'Zugriff erlaubt: Kopie im zweiten Ort, Hinweis weg');
+  ok(!log.length, 'keine Fehler im Browser ' + log.join(' | '));
+  await browser.close(); srv.close(); ende();
+})().catch(e => { console.error(e); process.exit(2); });

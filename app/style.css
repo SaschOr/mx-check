@@ -98,7 +98,7 @@ tr.art-relais td{background:#effaf1}
 .planwerk{margin:0 0 8px}.planwerk .abst{margin-left:auto}.planwrap{max-height:none}
 .plan2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;background:#fff;font-size:13px}
 .plan2 th,.plan2 td{border-right:1px solid #d9dce1;border-bottom:1px solid #d9dce1;text-align:center;padding:0;height:36px;font-weight:400;overflow:hidden}
-.plan2 th.wer{width:158px;text-align:left;padding:0 10px;font-weight:600;border-left:1px solid #d9dce1;position:sticky;left:0;z-index:2;background:#fff;white-space:nowrap;text-overflow:ellipsis}
+.plan2 th.wer{width:158px;text-align:left;padding:0 4px 0 10px;font-weight:600;border-left:1px solid #d9dce1;position:sticky;left:0;z-index:2;background:#fff;white-space:nowrap;text-overflow:ellipsis}
 .plan2 thead th,.plan2 thead th.wer{background:var(--dunkel);color:#fff;height:28px}
 .plan2 thead tr+tr th{line-height:1.25;height:40px}.plan2 tr[data-ma]{user-select:none}
 .plan2 .ws{border-left:2px solid #8d949e}

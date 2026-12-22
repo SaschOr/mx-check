@@ -159,10 +159,12 @@ function sichArtText(art, name) {
   return SICH_ARTEN[art] ? SICH_ARTEN[art].t : 'Sonstige';
 }
 AKT.jetztSichern = async function () {
+  // zuerst fragen: Der Browser zeigt die Zugriffsfrage nur kurz nach dem Klick
+  const zweiter = ordnerHandle && await sich2Laden(), zugriff = zweiter && await sich2Zugriff(true);
   await jetztSpeichern(); const txt = JSON.stringify(D);
   if (ordnerHandle) {
     const n = await sicherungAnlegen(txt, 'manuell');
-    if (n) { const z = sich2Handle && await sich2Kopieren(n.split('/').pop(), txt); toast('Gesichert: daten/sicherungen/' + n + (z ? ' (auch im zweiten Ort)' : ''), 'ok'); return neuZeichnen(); }
+    if (n) { const z = zweiter && await sich2Kopieren(n.split('/').pop(), txt); toast('Gesichert: daten/sicherungen/' + n + (z ? ' (auch im zweiten Ort)' : zweiter && !zugriff ? ' (nicht im zweiten Ort, der Zugriff wurde nicht erlaubt)' : ''), 'ok'); return neuZeichnen(); }
     toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler');
   }
   const n2 = DATEISTAMM + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');

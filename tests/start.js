@@ -5,6 +5,7 @@ const TESTS = [
   ['bauen', 'Testdaten bauen (Kunden, Report-Import)', 'daten/bauen.js'],
   ['report', 'Report-Import FMZ 5000 / FMZ 6000', 'report_test.js'],
   ['smoke', 'Ansichten, Exporte, Zusammenführen', 'smoke_test.js'],
+  ['export', 'Prüfliste Excel und PDF, Planung, zweiter Sicherungsort', 'export_test.js'],
   ['stand', 'Prüfstand einfrieren und abgleichen', 'stand_test.js'],
   ['kunden', 'Kunden zusammenführen, Warnung beim Abschließen', 'kunden_test.js'],
   ['planung', 'Planung, alte Einträge umstellen, überschneidende Zeiten', 'planung_test.js'],
