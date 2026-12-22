@@ -58,7 +58,8 @@ Ablauf
 3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
    Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag) wird aus dem Auftrag vorbelegt,
-   "Geprüft durch" aus den Stunden, die auf den Auftrag der Zentrale gebucht sind. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
+   "Geprüft durch" aus den Stunden, die auf den Auftrag der Zentrale gebucht sind.
+   Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
    in einer festen Ordnerstruktur je Kunde und Zentrale (Dateiname z. B.
    UZ4_Melderprüfliste_2027.xlsx). Als Ziel den obersten Ordner wählen (z. B. den USB-Stick),
    die Unterordner legt MX Check an. Zentralen ohne Melder werden übersprungen.
