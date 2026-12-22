@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.6.0 – Design – Vorabversion 3, 22.12.2026
+## Version 1.6.0 – Design – 22.12.2026
 
 **Neu:**
 
@@ -22,7 +22,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 - FMZ 6000: Ansicht und Export der Prüfliste stehen wie bei der FMZ 5000 nach Gruppe und Melder statt nach Loop und Adresse. Vorhandene Zentralen werden automatisch umgestellt. Abgeschlossene Prüfungen bleiben, wie sie sind.
 - "Prüfung abschließen ..." ist grün umrandet mit Haken.
-- Hauptmenü: Jede Kundenkarte zeigt den Stand im laufenden Quartal als Wort (z. B. "Q4/2026: Inspektion begonnen") und als Streifen links: grau = keine Prüfung angelegt, blau = angelegt, gelb = begonnen, grün = abgeschlossen. Künftige Prüfungen stehen als "Nächste: Q1/2027". Offene Aufträge haben eine eigene Zeile.
+- Hauptmenü: Jede Kundenkarte zeigt den Stand im laufenden Quartal als Wort (z. B. "Q4/2026: Inspektion begonnen") und als Streifen links: grau = keine Prüfung angelegt, blau = angelegt, gelb = begonnen, grün = abgeschlossen. Offene Aufträge haben eine eigene Zeile.
 - Fehlende Angaben stehen grau da: "Ort fehlt", "TP fehlt", "Typ fehlt".
 - Feedback nennt zusätzlich die Darstellung: hell/dunkel, Schriftgröße, Fenstergröße und Zoom.
 - Der Kunde steht über der Überschrift statt in der Kopfzeile. In schmalen Fenstern zeigt die Kopfzeile den Speicherstand nur als Symbol.

@@ -197,12 +197,11 @@ VIEWS.menu = function () {
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
-      // Stand im laufenden Quartal; „Zuletzt“ nur, wenn es dort keine Prüfung gibt; Nächste = früheste künftige
-      const pr = pruefungenVon(k.id), q = quartalNr(heute()), qs = quartalStand(pr, q), letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; }), naechste = pr.filter(function (p) { return prNr(p) > q; }).pop();
-      const prText = [letzte && 'Zuletzt: ' + h(letzte.art) + ' Q' + letzte.quartal + '/' + letzte.jahr, naechste && 'Nächste: Q' + naechste.quartal + '/' + naechste.jahr].filter(Boolean).join(' · ');
+      // Stand im laufenden Quartal; „Zuletzt“ nur, wenn es dort keine Prüfung gibt
+      const pr = pruefungenVon(k.id), q = quartalNr(heute()), qs = quartalStand(pr, q), letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; });
       return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
         '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
-        '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (prText ? '<small>' + prText + '</small>' : '') +
+        '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(letzte.art) + ' Q' + letzte.quartal + '/' + letzte.jahr + '</small>' : '') +
         (of ? '<small><span class="rot">' + of + (of === 1 ? ' offener Auftrag' : ' offene Aufträge') + '</span></small>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>');
 };
