@@ -173,7 +173,9 @@ Im gelben Band "MX Check X ist da" auf "Update einspielen ..." klicken (oder unt
 Zahnrad oben rechts -> "Update einspielen ...") und die Zip-Datei der neuen Version
 wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
 Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
-Programm wird vorher als Zip in "daten/sicherungen" gesichert. Danach lädt MX Check neu und
+Programm liegt vorher als geprüftes Zip in "daten/sicherungen/programm". Geschrieben werden
+nur Dateien, die sich geändert haben. Dauert eine länger als 3 Sekunden, prüft der Browser sie
+gerade: bitte warten und das Fenster offen lassen. Danach lädt MX Check neu und
 zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter Einstellungen -> Programmordner gewählt. (Bis Version 1.0.4 stand
 "Update einspielen" unter "Daten" -> Versionsverlauf.)
 Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
