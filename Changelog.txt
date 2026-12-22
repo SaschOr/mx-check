@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.7.2 – Vorabversion 1, 22.12.2026
-------------------------------------------
+Version 1.7.2 – 22.12.2026
+--------------------------
 Geändert:
 - "Geprüft durch" in der Prüfliste nennt nur noch die Kollegen, die Stunden auf
   den Auftrag dieser Zentrale gebucht haben, nicht mehr das ganze Team. Kommen
