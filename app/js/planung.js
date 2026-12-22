@@ -5,7 +5,7 @@
 
 // Aufbau der Einträge: siehe daten.js, Abschnitt „Planung“. An der Prüfung steht dazu
 //   plan = { an: true (angelegt), spaeter: true (nicht mehr fragen), von, bis (nur wenn von Hand geändert) }
-// Gearbeitete Stunden kommen immer aus den Aufträgen der Prüfung und werden hier nie gespeichert.
+// Geleistete Stunden kommen immer aus den Aufträgen der Prüfung und werden hier nie gespeichert.
 const PLAN_WOCHE = 7, PLAN_MAX_TAGE = 366, PLAN_SEITE = 6; // Wochen je Druckseite
 function planTagPlus(d, n) { const x = parseIso(d); x.setDate(x.getDate() + n); return iso(x); }
 function planDatumOk(d) { return /^20\d\d-\d\d-\d\d$/.test(d || ''); }
@@ -68,38 +68,39 @@ function planTabelle(p, x, wochen, o) {
   const da = function (m, d) { return !!(x.std[m + '|' + d] || (!x.zu && x.geplant[m + '|' + d])); };
   const zelle = function (m, d, cls) {
     const k = m.id + '|' + d, st = x.std[k], wer = h(m.name + ', ' + planTagText(d)); let t = '';
-    if (st) t = '<span class="z ist" title="' + wer + ': ' + planStd(st) + ' Std. gearbeitet">' + planStd(st) + '</span>';
+    if (st) t = '<span class="z ist" title="' + wer + ': ' + planStd(st) + ' Std. geleistet">' + planStd(st) + '</span>';
     else if (x.zu) { if (x.geplant[k] && !o.druck) t = '<span class="z offen" title="' + wer + ': war geplant, keine Zeiten">' + dop('geplant', '–') + '</span>'; }
     else if (o.druck) { if (x.geplant[k]) t = '<span class="z plan">✓</span>'; }
     else t = '<button type="button" class="z ' + (x.geplant[k] ? 'plan' : 'frei') + '" data-a="planTag" data-id="' + p.id + '" data-ma="' + m.id + '" data-d="' + d + '" aria-pressed="' + !!x.geplant[k] + '" aria-label="' + wer + '" title="' + wer + (x.geplant[k] ? ': geplant' : '') + '">' + (x.geplant[k] ? '✓' : '') + '</button>';
-    return '<td class="' + cls + '">' + t + '</td>';
+    return '<td class="' + cls + '" data-d="' + d + '">' + t + '</td>';
   };
   const chip = function (b, d) {
-    const n = BESONDERHEITEN[b.art] || BESONDERHEITEN.sonst, t = dop(n[0], n[1]); if (!aendern) return '<span class="z bes" title="' + h(n[0] + (b.text ? ': ' + b.text : '')) + '">' + t + '</span>';
-    return '<button type="button" class="z bes" data-a="planBes" data-e="' + b.id + '" data-d="' + d + '" title="' + h(n[0] + (b.text ? ': ' + b.text : '')) + ' – ändern" aria-label="' + h(n[0] + ', ' + planTagText(d)) + ' ändern">' + t + '</button>';
+    const n = [b.was], kz = BES_SCHNELL[b.was], cls = 'z bes' + (kz ? '' : ' eigen'), t = dop(h(b.was), h(kz || (b.was.length > 4 ? b.was.slice(0, 3) + '.' : b.was))); if (!aendern) return '<span class="' + cls + '" title="' + h(n[0] + (b.text ? ': ' + b.text : '')) + '">' + t + '</span>';
+    return '<button type="button" class="' + cls + '" data-a="planBes" data-e="' + b.id + '" data-d="' + d + '" title="' + h(n[0] + (b.text ? ': ' + b.text : '')) + ' – ändern" aria-label="' + h(n[0] + ', ' + planTagText(d)) + ' ändern">' + t + '</button>';
   };
   const su = function (a, b, tag) { return o.summen ? '<' + tag + ' class="su ws">' + a + '</' + tag + '><' + tag + ' class="su">' + b + '</' + tag + '>' : ''; };
-  const zahlen = x.leute.map(function (m) { return Object.keys(x.belegt).reduce(function (s, d) { return { t: s.t + (da(m.id, d) ? 1 : 0), h: s.h + (x.std[m.id + '|' + d] || 0) }; }, { t: 0, h: 0 }); });
+  const zahlen = x.leute.map(function (m) { return Object.keys(x.belegt).reduce(function (s, d) { return { t: s.t + (da(m.id, d) ? 1 : 0), g: s.g + (x.std[m.id + '|' + d] ? 1 : 0), h: s.h + (x.std[m.id + '|' + d] || 0) }; }, { t: 0, g: 0, h: 0 }); });
+  const tageText = function (g, t) { return !t ? '' : x.zu ? String(g) : '<span title="' + g + ' von ' + t + ' Tagen geleistet">' + g + ' von ' + t + '</span>'; }; // solange offen: geleistet von insgesamt
   const summe = function (f) { return zahlen.reduce(function (t, z) { return t + z[f]; }, 0); };
   const proTag = function (f) { return function (d, cls) { const n = x.leute.reduce(function (t, m) { return t + f(m.id, d); }, 0); return '<td class="' + cls + '">' + (n ? planStd(n) : '') + '</td>'; }; };
   const n = x.leute.length, tage = spalten.filter(function (s) { return !s.luecke; }).length, luecken = spalten.length - tage;
-  return '<table class="plan2" data-tage="' + tage + '" data-luecken="' + luecken + '" style="min-width:' + (o.druck ? 0 : 230 + tage * 29 + luecken * 52) + 'px"><thead><tr><th class="wer"></th>' +
+  return '<table class="plan2" data-tage="' + tage + '" data-luecken="' + luecken + '" style="min-width:' + (o.druck ? 0 : 250 + tage * 29 + luecken * 52) + 'px"><thead><tr><th class="wer" rowspan="2"></th>' +
     wochen.map(function (w) { return w.luecke ? '<th class="lue ws" rowspan="2">KW<br>' + w.von + '–' + w.bis + '</th>' : '<th class="ws" colspan="' + w.tage.length + '"' + (w.jetzt ? ' data-jetzt="1"' : '') + '>' + (w.zuklappen && !o.druck ? '<button type="button" class="luek zu" data-a="planLuecke" data-k="' + w.zuklappen + '" title="Leere Wochen wieder zusammenklappen" aria-label="Leere Wochen wieder zusammenklappen">‹</button> ' : '') + 'KW ' + w.kw + '</th>'; }).join('') +
-    (o.summen ? '<th class="su ws" rowspan="2">Tage</th><th class="su" rowspan="2">Std.</th>' : '') + '</tr><tr><th class="wer"></th>' +
+    (o.summen ? '<th class="su ws" rowspan="2">Tage</th><th class="su" rowspan="2">Std.</th>' : '') + '</tr><tr>' +
     reihe(function (d, cls) { return '<th class="' + cls + '">' + dop(WT[parseIso(d).getDay()] + ' ' + de(d).slice(0, 6), WT[parseIso(d).getDay()] + '<br>' + de(d).slice(0, 3)) + '</th>'; }) + '</tr></thead><tbody>' +
     '<tr class="bes"><th class="wer">Besonderheiten</th>' + reihe(function (d, cls) { return '<td class="' + cls + '"' + (aendern ? ' data-a="planBesNeu" data-id="' + p.id + '" data-d="' + d + '"' : '') + '>' + (x.tagBes[d] || []).map(function (b) { return chip(b, d); }).join('') + '</td>'; }, function (s) {
       const t = s.n + ' Wochen ' + (x.zu ? 'ohne Einträge' : 'nichts geplant');
       return '<td class="lue ws" rowspan="' + (n + 1) + '">' + (o.druck ? '<span class="luek"><span>' + t + '</span></span>' : '<button type="button" class="luek" data-a="planLuecke" data-k="' + s.luecke + '" title="Leere Wochen aufklappen" aria-label="KW ' + s.von + '–' + s.bis + ': ' + t + ', aufklappen"><b>›</b><span>' + t + '</span></button>') + '</td>'; }) + su('', '', 'td') + '</tr>' +
-    x.leute.map(function (m, i) { return '<tr><th class="wer" title="' + h(m.name) + '">' + h(m.name) + '</th>' + reihe(function (d, cls) { return zelle(m, d, cls); }) + su(zahlen[i].t || '', zahlen[i].h ? planStd(zahlen[i].h) : '', 'td') + '</tr>'; }).join('') + '</tbody><tfoot>' +
-    '<tr><th class="wer">Leute vor Ort</th>' + reihe(proTag(function (m, d) { return da(m, d) ? 1 : 0; }), function () { return '<td class="lue ws"></td>'; }) + su(summe('t') || '', '', 'td') + '</tr>' +
+    x.leute.map(function (m, i) { return '<tr data-ma="' + m.id + '"><th class="wer" title="' + h(m.name) + '">' + h(m.name) + '</th>' + reihe(function (d, cls) { return zelle(m, d, cls); }) + su(tageText(zahlen[i].g, zahlen[i].t), zahlen[i].h ? planStd(zahlen[i].h) : '', 'td') + '</tr>'; }).join('') + '</tbody><tfoot>' +
+    '<tr><th class="wer">Leute vor Ort</th>' + reihe(proTag(function (m, d) { return da(m, d) ? 1 : 0; }), function () { return '<td class="lue ws"></td>'; }) + su(tageText(summe('g'), summe('t')), '', 'td') + '</tr>' +
     '<tr><th class="wer">Stunden</th>' + reihe(proTag(function (m, d) { return x.std[m + '|' + d] || 0; }), function () { return '<td class="lue ws"></td>'; }) + su('', summe('h') ? planStd(summe('h')) : '', 'td') + '</tr></tfoot></table>';
 }
 function planBesText(x) { // „Mi 16.12. TÜV, Ansteuerungen (Aufzüge und Lüftung) · Di 22.12. VdS“
-  const g = []; x.bes.forEach(function (b) { const t = planTagText(b.datum) + (b.bis && b.bis > b.datum ? ' bis ' + planTagText(b.bis) : ''), n = (BESONDERHEITEN[b.art] || BESONDERHEITEN.sonst)[0] + (b.text ? ' (' + b.text + ')' : ''), l = g[g.length - 1]; if (l && l.t === t) l.n.push(n); else g.push({ t: t, n: [n] }); });
+  const g = []; x.bes.forEach(function (b) { const t = planTagText(b.datum) + (b.bis && b.bis > b.datum ? ' bis ' + planTagText(b.bis) : ''), n = b.was + (b.text ? ' (' + b.text + ')' : ''), l = g[g.length - 1]; if (l && l.t === t) l.n.push(n); else g.push({ t: t, n: [n] }); });
   return g.map(function (e) { return h(e.t + ' ' + e.n.join(', ')); }).join(' · ');
 }
 function planKuerzelText(x) { // nur die, die auch vorkommen
-  return Object.keys(BESONDERHEITEN).filter(function (k) { return BESONDERHEITEN[k][0] !== BESONDERHEITEN[k][1] && x.bes.some(function (b) { return b.art === k; }); }).map(function (k) { return BESONDERHEITEN[k][1] + ' = ' + BESONDERHEITEN[k][0]; }).join(', ');
+  return Object.keys(BES_SCHNELL).filter(function (k) { return BES_SCHNELL[k] !== k && x.bes.some(function (b) { return b.was === k; }); }).map(function (k) { return BES_SCHNELL[k] + ' = ' + k; }).join(', ');
 }
 // Bereich „Planung“ auf der Prüfungsseite
 function planBereich(p) {
@@ -115,15 +116,15 @@ function planInhalt(p, x) {
   const datum = function (f) { return '<input type="date" data-plan="' + p.id + ':' + f + '" value="' + x[f] + '" min="2000-01-01" max="2099-12-31" aria-label="Zeitraum ' + (f === 'von' ? 'von' : 'bis') + '">'; };
   const kopf = x.zu ? '<div class="leiste planwerk"><span class="hinweis">' + de(x.von) + ' bis ' + de(x.bis) + '</span><span class="abst"></span>' + druck + '</div>' :
     '<div class="leiste planwerk"><span class="hinweis">Zeitraum</span>' + datum('von') + '<span class="hinweis">bis</span>' + datum('bis') + '<button class="btn" data-a="planWoche" data-id="' + p.id + '" title="Zeitraum um eine Woche verlängern">+ 1 Woche</button><label class="chk"><input type="checkbox" data-filterchk="planWE"' + (ui.planWE ? ' checked' : '') + '> Sa/So zeigen</label><span class="abst"></span>' + druck + '</div>' +
-    '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal anklicken = leer</span><button class="btn" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
+    '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal = leer. Mehrere Tage: Maus gedrückt halten und ziehen.</span><button class="btn" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
   const kz = planKuerzelText(x);
   return '<div class="planbox">' + kopf + (x.leute.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt. Wer dabei ist, wählst du oben unter „Zeitraum und Team“.</p>') +
     '<div class="tabwrap planwrap">' + planTabelle(p, x, planWochen(p, x), { summen: true }) + '</div>' + (x.bes.length ? '<p class="besliste"><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
-    '<div class="planleg"><span><span class="z ist">8</span>gearbeitete Stunden aus dem Stundenblatt</span>' + (x.zu ? '<span><span class="z offen"><span class="lg">geplant</span><span class="kz">–</span></span>war geplant, keine Zeiten</span>' : '<span><span class="z plan">✓</span>geplant</span>') + '<span>Leeres Feld = nicht geplant</span>' + (kz ? '<span class="nurkurz">' + h(kz) + '</span>' : '') + '</div></div>';
+    '<div class="planleg"><span><span class="z ist">8</span>geleistete Stunden aus dem Stundenblatt</span>' + (x.zu ? '<span><span class="z offen"><span class="lg">geplant</span><span class="kz">–</span></span>war geplant, keine Zeiten</span>' : '<span><span class="z plan">✓</span>geplant</span>') + '<span>Leeres Feld = nicht geplant</span>' + (kz ? '<span class="nurkurz">' + h(kz) + '</span>' : '') + '</div></div>';
 }
 // Beschriftung nach Platz: schmale Spalten zeigen Kürzel (Besonderheiten), noch schmalere auch kurze Tage. Beim ersten Anzeigen beginnt eine
 // zu breite Planung bei der laufenden Woche.
-function planBreite(box, breite) { const t = $('.plan2', box), n = +t.dataset.tage || 1, b = Math.max(breite, parseInt(t.style.minWidth, 10) || 0), w = (b - 290 - t.dataset.luecken * 52) / n; box.classList.toggle('beskurz', w < 98); box.classList.toggle('tagkurz', w < 64); }
+function planBreite(box, breite) { const t = $('.plan2', box), n = +t.dataset.tage || 1, b = Math.max(breite, parseInt(t.style.minWidth, 10) || 0), w = (b - 310 - t.dataset.luecken * 52) / n; box.classList.toggle('beskurz', w < 98); box.classList.toggle('tagkurz', w < 64); }
 function planMessen() {
   const w = $('#main .planwrap'); if (!w) { ui.planGescrollt = ''; return; }
   planBreite(w.closest('.planbox'), w.clientWidth); if (ui.planGescrollt === location.hash) return;
@@ -135,15 +136,37 @@ window.addEventListener('resize', function () { if (D) planMessen(); });
 function planOffen(id) { const p = finde('pruefungen', id); return p && !p.geloescht && !eingefroren(p) ? p : null; }
 AKT.planAnlegen = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { an: true }); delete p.plan.spaeter; berOffenSetzen('pruefung:plan', true); touch(p); neuZeichnen(); const f = $('.plan2 button.z'); if (f) f.focus({ preventScroll: true }); };
 AKT.planSpaeter = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { spaeter: true }); berOffenSetzen('pruefung:planspaeter', false); touch(p); neuZeichnen(); const f = $('[data-bereich="pruefung:planung"] .berschalter'); if (f) f.focus({ preventScroll: true }); };
-AKT.planTag = function (b) {
-  const p = planOffen(b.dataset.id), ma = b.dataset.ma, d = b.dataset.d; if (!p) return;
+AKT.planTag = function (b) { const p = planOffen(b.dataset.id); if (!p) return; planSetzen(p, b.dataset.ma, b.dataset.d, b.getAttribute('aria-pressed') !== 'true'); speichern(); neuZeichnen(); };
+function planSetzen(p, ma, d, soll) {
   const da = D.planung.filter(function (e) { return e.pruefungId === p.id && e.kat === 'geplant' && e.mitarbeiterId === ma && e.datum === d; }), an = da.filter(function (e) { return !e.geloescht; });
-  if (an.length) an.forEach(function (e) { e.geloescht = true; e.geaendert = Date.now(); });
+  if (soll === !!an.length) return;
+  if (!soll) an.forEach(function (e) { e.geloescht = true; e.geaendert = Date.now(); });
   else if (da.length) { da[0].geloescht = false; da[0].geaendert = Date.now(); }
   // feste Kennung: Planen zwei Kollegen denselben Tag auf zwei Rechnern, wird daraus beim Import ein Eintrag
   else D.planung.push({ id: 'pl-' + p.id + '-' + ma + '-' + d, pruefungId: p.id, mitarbeiterId: ma, datum: d, kat: 'geplant', geaendert: Date.now() });
-  speichern(); neuZeichnen();
-};
+}
+// Mehrere Tage auf einmal: Maus auf einem Feld drücken und ziehen, auch über mehrere Kollegen. Alle Felder dazwischen bekommen den Zustand,
+// den das erste Feld bei einem Klick bekäme. Felder mit Stunden werden übersprungen, Esc bricht ab. Ohne Ziehen bleibt es ein normaler Klick.
+let planZug = null;
+function planZugFelder(z, el) {
+  const td = el && el.closest && el.closest('.plan2 tbody tr[data-ma] td[data-d]'); if (!td || td.closest('.plan2') !== z.tab) return z.felder;
+  const zeilen = $$('tr[data-ma]', z.tab), spalte = function (t) { return Array.prototype.indexOf.call(t.parentElement.children, t); };
+  const y = [zeilen.indexOf(z.td.parentElement), zeilen.indexOf(td.parentElement)].sort(function (a, b) { return a - b; }), s = [spalte(z.td), spalte(td)].sort(function (a, b) { return a - b; }), l = [];
+  for (let i = y[0]; i <= y[1]; i++) for (let j = s[0]; j <= s[1]; j++) { const b = zeilen[i].children[j].querySelector('button.z'); if (b) l.push(b); }
+  z.weit = td !== z.td; return l;
+}
+function planZugZeigen(l) { if (!planZug) return; planZug.felder.forEach(function (b) { b.classList.remove('zug', 'zugweg'); }); planZug.felder = l; if (planZug.weit) l.forEach(function (b) { b.classList.add(planZug.soll ? 'zug' : 'zugweg'); }); }
+document.addEventListener('pointerdown', function (e) {
+  const b = e.target.closest && e.target.closest('.plan2 tbody tr[data-ma] button.z'); if (!b || e.button || e.pointerType !== 'mouse') return;
+  planZug = { id: b.dataset.id, td: b.closest('td'), tab: b.closest('.plan2'), soll: b.getAttribute('aria-pressed') !== 'true', felder: [], weit: false };
+});
+document.addEventListener('pointermove', function (e) { if (!planZug) return; if (!(e.buttons & 1)) { planZugZeigen([]); planZug = null; return; } planZugZeigen(planZugFelder(planZug, e.target)); });
+document.addEventListener('pointerup', function () {
+  const z = planZug; if (!z) return; const l = z.felder; planZugZeigen([]); planZug = null; const p = z.weit && planOffen(z.id); if (!p) return;
+  l.forEach(function (b) { planSetzen(p, b.dataset.ma, b.dataset.d, z.soll); }); speichern(); neuZeichnen();
+});
+document.addEventListener('pointercancel', function () { planZugZeigen([]); planZug = null; });
+document.addEventListener('keydown', function (e) { if (planZug && e.key === 'Escape') { e.preventDefault(); planZugZeigen([]); planZug = null; } });
 AKT.planWoche = function (b) { const p = planOffen(b.dataset.id); if (p) planBis(p, planTagPlus(planDaten(p).bis, PLAN_WOCHE)); };
 function planBis(p, bis) { const x = planDaten(p); if (bis > planTagPlus(x.von, PLAN_MAX_TAGE)) { toast('Eine Planung geht höchstens über ein Jahr.', 'fehler'); return neuZeichnen(); } p.plan = Object.assign({}, p.plan, { bis: bis }); touch(p); neuZeichnen(); }
 function planZeitraumSetzen(el) {
@@ -157,22 +180,24 @@ AKT.planLuecke = function (b) { const k = b.dataset.k; if (ui.planAuf[k]) delete
 AKT.planBesNeu = function (b) { const p = planOffen(b.dataset.id); if (!p) return; const x = planDaten(p), d = b.dataset.d || (heute() >= x.von && heute() <= x.bis ? heute() : x.von); planBesDialog(p, null, d); };
 AKT.planBes = function (b) { const e = finde('planung', b.dataset.e), p = e && planOffen(e.pruefungId); if (p) planBesDialog(p, e); };
 function planBesDialog(p, e, tag) {
-  const w = e || { art: 'tuev', datum: tag, bis: tag, text: '' };
+  const w = e || { was: '', datum: tag, bis: tag, text: '' };
   dialog('<h3>Besonderheit ' + (e ? 'ändern' : 'eintragen') + '</h3>' +
-    feld('Art', sel('', w.art, Object.keys(BESONDERHEITEN).map(function (k) { return { v: k, t: BESONDERHEITEN[k][0] }; }), null, 'id="plArt"')) +
+    feld('Was steht an?', '<input id="plWas" required maxlength="60" value="' + h(w.was) + '" placeholder="z. B. Stillstand">') +
+    '<div class="leiste besschnell" role="group" aria-label="Schnellauswahl">' + Object.keys(BES_SCHNELL).map(function (k) { return '<button type="button" class="btn klein" data-a="planBesWas" data-v="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
     feld('Tag', '<input type="date" id="plTag" required min="2000-01-01" max="2099-12-31" value="' + w.datum + '">') +
     feld('Bis einschließlich (für mehrere Tage)', '<input type="date" id="plBis" min="' + w.datum + '" max="2099-12-31" value="' + (w.bis || w.datum) + '">') +
     feld('Bemerkung (freiwillig)', '<input id="plText" maxlength="120" value="' + h(w.text || '') + '">') +
     '<div class="leiste"><button class="btn primaer" value="ok">Speichern</button><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button></div>' +
     (e ? '<div class="gefahr"><button class="btn loeschen" value="weg" formnovalidate>Löschen</button></div>' : ''), Object.assign(function (dlg, wert) {
     if (wert === 'weg') { planLoeschVermerk(e); e.geaendert = Date.now(); speichern(); return neuZeichnen(); }
-    const datum = $('#plTag', dlg).value, bis = $('#plBis', dlg).value, neu = { art: $('#plArt', dlg).value, datum: datum, bis: bis > datum ? bis : '', text: $('#plText', dlg).value.trim(), geaendert: Date.now() };
+    const datum = $('#plTag', dlg).value, bis = $('#plBis', dlg).value, neu = { was: $('#plWas', dlg).value.trim(), datum: datum, bis: bis > datum ? bis : '', text: $('#plText', dlg).value.trim(), geaendert: Date.now() }; if (!neu.was) return toast('Nichts eingetragen: „Was steht an?“ ist leer.', 'fehler');
     if (e) Object.assign(e, neu); else D.planung.push(Object.assign({ id: uid(), pruefungId: p.id, kat: 'bes' }, neu));
     speichern(); neuZeichnen();
   }, { werte: ['weg'] }));
-  $('#plArt').focus(); let vorher = w.datum; // „Bis“ geht mit, solange es ein einzelner Tag ist
+  let vorher = w.datum; // „Bis“ geht mit, solange es ein einzelner Tag ist
   $('#plTag').onchange = function () { const b = $('#plBis'); b.min = this.value; if (!b.value || b.value === vorher || b.value < this.value) b.value = this.value; vorher = this.value; };
 }
+AKT.planBesWas = function (b) { const f = $('#plWas'); f.value = b.dataset.v; f.focus(); };
 // Pfeiltasten im Raster
 document.addEventListener('keydown', function (e) {
   const r = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key], b = e.target;
@@ -197,20 +222,25 @@ function planZusammen(weg, ziel) {
 // ---------- Ausdruck ----------
 // A4 quer, immer hell und ohne Farben. Vor dem Abschluss Planung und Stunden, danach nur, was wirklich gebucht ist. Mehr als sechs Wochen: weitere Seite.
 function planDruckHtml(p) {
-  const x = planDaten(p), wochen = planWochen(p, x, x.zu), seiten = [[]]; let n = 0;
+  const x = planDaten(p); let wochen = planWochen(p, x, x.zu), n = 0; const seiten = [[]];
+  // nach dem Abschluss endet das Blatt mit der letzten Woche, in der Stunden oder Besonderheiten stehen (nicht mit nur Geplantem)
+  const gebucht = Object.keys(x.stdTage).sort(), schluss = gebucht[gebucht.length - 1];
+  if (x.zu && schluss) { const l = wochen.length - 1 - wochen.slice().reverse().findIndex(function (w) { return w.belegt; }); if (l < wochen.length - 1) { wochen = wochen.slice(0, l + 1); x.bis = schluss; } }
   wochen.forEach(function (w) { if (!w.luecke && n === PLAN_SEITE) { seiten.push([]); n = 0; } seiten[seiten.length - 1].push(w); if (!w.luecke) n++; });
   const kz = planKuerzelText(x);
   return seiten.map(function (s, i) {
     const letzte = i === seiten.length - 1;
     return '<section class="planbox druckseite"><h1>Planung ' + h(kundeName(p.kundeId)) + '</h1><p>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' · ' + de(x.von) + ' bis ' + de(x.bis) + ' · Stand ' + de(heute()) + (seiten.length > 1 ? ' · Seite ' + (i + 1) + ' von ' + seiten.length : '') + '</p>' +
       planTabelle(p, x, s, { druck: true, summen: letzte }) + (x.bes.length ? '<p><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
-      '<p class="leg">Zahl = gearbeitete Stunden' + (x.zu ? '' : ' · ✓ = geplant') + (kz ? '<span class="nurkurz"> · ' + h(kz) + '</span>' : '') + '</p></section>';
+      '<p class="leg">Zahl = geleistete Stunden' + (x.zu ? '' : ' · ✓ = geplant') + (kz ? '<span class="nurkurz"> · ' + h(kz) + '</span>' : '') + '</p></section>';
   }).join('');
 }
 AKT.planDrucken = function (b) {
   const p = finde('pruefungen', b.dataset.id), alt = $('#druck'); if (!p) return; if (alt) alt.remove();
   const e = document.createElement('div'); e.id = 'druck'; e.innerHTML = planDruckHtml(p); document.body.appendChild(e);
   $$('.planbox', e).forEach(function (s) { planBreite(s, 1046); }); // Breite des Blatts ohne Ränder
+  // Papierformat für die ganze Seite, damit die Vorschau Querformat meldet. Ohne Rand lässt der Browser seine Kopf- und Fußzeile (Dateipfad) weg.
+  e.insertAdjacentHTML('afterbegin', '<style>@page{size:A4 landscape;margin:0}</style>');
   const titel = document.title, wurzel = document.documentElement; document.title = dateiname('Planung ' + kundeName(p.kundeId) + ' ' + p.jahr + ' Q' + p.quartal);
   wurzel.classList.remove('dunkel'); wurzel.style.zoom = '';
   window.addEventListener('afterprint', function () { e.remove(); document.title = titel; designAnwenden(); }, { once: true });

@@ -19,14 +19,20 @@ function route() {
   const gleich = location.hash === letzteAnsicht; const vorher = letzteAnsicht;
   const fokus = gleich ? fokusMerken() : '';
   const tabScroll = gleich ? $$('#main .tabwrap, #main .stdwrap').map(function (t) { return [t.scrollTop, t.scrollLeft]; }) : [];
-  $('#main').innerHTML = v.apply(null, parts.slice(1));
+  let fehler = null;
+  try { $('#main').innerHTML = v.apply(null, parts.slice(1)); } catch (e) { fehler = e; if (window.reportError) reportError(e); else console.error(e); $('#main').innerHTML = fehlerSeite(e); }
   if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
-  plMessen(); planMessen();
+  if (!fehler) { plMessen(); planMessen(); }
   statusAnzeigen();
   if (bereich === 'einstellungen') sicherungInfoZeigen();
   if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
   letzteAnsicht = location.hash;
   if (gleich) fokusZurueck(fokus); else fokusInhalt(vorher);
+}
+// 1.7.0: Lässt sich eine Seite nicht aufbauen, steht dort, was man tun kann (vorher blieb der alte Inhalt stehen)
+function fehlerSeite(e) {
+  return '<h2>Diese Seite konnte nicht angezeigt werden</h2><div class="hinweisbox dringend"><b>Es ist ein Fehler im Programm aufgetreten.</b><p>Deine Daten sind davon nicht betroffen. Geh zurück zum Hauptmenü und versuche es noch einmal. Kommt der Fehler wieder, melde ihn bitte.</p></div>' +
+    '<div class="leiste"><a class="btn primaer" href="#/menu">Zum Hauptmenü</a><button class="btn" data-a="feedback" data-fehler="' + h(String((e && e.message) || e).slice(0, 300)) + '">Fehler melden</button></div>';
 }
 // ---------- Tastatur (1.6.0) ----------
 // Nach dem Neuzeichnen bleibt der Fokus auf demselben Element (gefunden über seine data-Angaben), sonst müsste man sich nach
@@ -720,12 +726,12 @@ VIEWS.stunden = function (pid, maId) {
     '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
     wochenKnoepfe([1, 2, 3, 4], wochen, 'stdWochen') +
     '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
-    klappe('stunden:hilfe', true, 'So trägst du ein', '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist 30 min vorbelegt, sobald Von und Bis drin sind. Eingaben werden sofort gespeichert. „Wie Vortag“ übernimmt für alle Aufträge die Zeiten vom letzten Tag davor.</p>', 'hilfeklappe');
+    klappe('stunden:hilfe', true, 'So trägst du ein', '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist beim ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0. Eingaben werden sofort gespeichert. „Wie Vortag“ übernimmt die Zeiten vom letzten Tag davor, an dem der Mitarbeiter hier Zeiten hat.</p>', 'hilfeklappe');
   // Wochen-Gruppen
   const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
   const fixK = '<th class="fix f1" rowspan="3">Zentrale</th><th class="fix f2" rowspan="3">Auftrag</th><th class="fix f3 r" rowspan="3">Gesamt</th>';
   html += '<div id="ueberBox" data-id="' + pid + '"></div><div class="tabwrap stdwrap"><table class="stdblatt" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
-    '<tr>' + tage.map(function (t) { const d = parseIso(t); return '<th class="tagk' + (t === heute() ? ' heute' : '') + '" colspan="4">' + WT[d.getDay()] + ' ' + de(t).slice(0, 6) + ' <button class="btn mini" data-a="stdVortag" data-d="' + t + '" title="Zeiten vom vorherigen Tag übernehmen">← wie Vortag</button></th>'; }).join('') + '</tr>' +
+    '<tr>' + tage.map(function (t) { const d = parseIso(t); return '<th class="tagk' + (t === heute() ? ' heute' : '') + '" data-tag="' + t + '" colspan="4">' + WT[d.getDay()] + ' ' + de(t).slice(0, 6) + ' <button class="btn mini" data-a="stdVortag" data-d="' + t + '" title="Zeiten vom vorherigen Tag übernehmen">← wie Vortag</button></th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function () { return '<th class="sub t0">Von</th><th class="sub">Bis</th><th class="sub">Pause</th><th class="sub std">Std.</th>'; }).join('') + '</tr></thead><tbody>';
   const zeile = function (a, label) {
     const z = finde('anlagen', a.zentraleId);
@@ -742,7 +748,7 @@ VIEWS.stunden = function (pid, maId) {
   if (rows.zusatz.length) html += '<tr class="trenner"><td class="fix f1" colspan="3"><small>Zusatzaufträge</small></td><td colspan="' + tage.length * 4 + '"></td></tr>' + rows.zusatz.map(function (a, i) { return zeile(a, a.art === 'Sonstiges' ? 'Zusatz ' + (i + 1) : a.art); }).join('');
   html += '<tr class="summe"><td class="fix f1">Summe</td><td class="fix f2"></td><td class="fix f3 r"><b id="stdGesamt"></b><br><small id="stdGesamtAlle" title="Auftrag gesamt: alle Mitarbeiter"></small></td>' + tage.map(function (t) { return '<td colspan="3"></td><td class="std" data-tsum="' + t + '"></td>'; }).join('') + '</tr>';
   html += '</tbody></table></div>' + (p.nurAuftrag ? '' : '<p class="hinweis">Weitere Aufträge (Reparatur, Erweiterung) legst du in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> unter „Weitere Aufträge“ an; alle Aufträge dieser ' + h(p.art) + ' erscheinen hier automatisch.</p>');
-  setTimeout(function () { stdSummen(); ueberAnzeigen(); }, 0);
+  setTimeout(function () { stdSummen(); ueberAnzeigen(); stdGeplant(); stdZielZeigen(); }, 0);
   return html;
 }
 function stdSummen() {
@@ -766,10 +772,11 @@ function stdZelleSpeichern(tr, d, maId) {
   const i = a.zeiten.findIndex(function (z) { return z.datum === d && z.mitarbeiterId === maId; });
   const stdTd = $('td[data-std="' + d + '"]', tr);
   if (von && bis) {
-    if (pEl.value === '') pEl.value = '30';
+    // 1.7.0: Pause nur beim ersten Auftrag des Tages vorbelegt, sonst zählte sie bei jedem weiteren noch einmal
+    if (pEl.value === '') pEl.value = i >= 0 ? String(a.zeiten[i].pauseMin || 0) : alle('auftraege').some(function (x) { return x.zeiten.some(function (z) { return z.datum === d && z.mitarbeiterId === maId; }); }) ? '0' : '30';
     const pause = Number(pEl.value) || 0;
     const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: d, mitarbeiterId: maId, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: i >= 0 ? a.zeiten[i].notiz : '' };
-    if (i >= 0 && a.zeiten[i].ueberOk) e.ueberOk = a.zeiten[i].ueberOk;
+    if (i >= 0) { if (a.zeiten[i].von !== von || a.zeiten[i].bis !== bis) ueberOkVergessen(a.zeiten[i]); else if (a.zeiten[i].ueberOk) e.ueberOk = a.zeiten[i].ueberOk; }
     zeitSetzen(a, i, e);
     maDazu(a, maId);
     if (a.status === 'geplant') a.status = 'in Arbeit';
@@ -779,11 +786,19 @@ function stdZelleSpeichern(tr, d, maId) {
     zeitEntfernen(a, i); stdTd.textContent = ''; touch(a);
     if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
   } else stdTd.textContent = '';
-  stdSummen(); ueberAnzeigen();
+  stdSummen(); ueberAnzeigen(); stdGeplant();
 }
 // ---------- Überschneidende Zeiten (1.7.0): nur ein Hinweis, gespeichert wird immer ----------
 // Gesucht wird je Mitarbeiter und Tag in den Zeiten aller Kunden; mindestens einer der beiden Einträge steht in diesem Stundenblatt.
-// „Ist richtig so“ merkt sich am Zeiteintrag beide Einträge mit ihren Uhrzeiten (ueberOk). Ändert sich eine Uhrzeit, kommt der Hinweis wieder.
+// „Ist richtig so“ merkt sich am Zeiteintrag beide Einträge mit ihren Uhrzeiten (ueberOk). Ändert sich eine der beiden Uhrzeiten,
+// kommt der Hinweis wieder, auch wenn danach der alte Wert zurückkehrt. Beim erneuten Öffnen und beim Import bleibt die Antwort erhalten.
+function ueberOkVergessen(z) {
+  const jetzt = Date.now(); alle('auftraege').forEach(function (a) { a.zeiten.forEach(function (y) {
+    if (!y.ueberOk || y.mitarbeiterId !== z.mitarbeiterId || y.datum !== z.datum) return;
+    const l = y.ueberOk.filter(function (s) { return !s.split('|').some(function (t) { return t.indexOf(z.id + ' ') === 0; }); });
+    if (l.length === y.ueberOk.length) return; if (l.length) y.ueberOk = l; else delete y.ueberOk; y.geaendert = a.geaendert = jetzt;
+  }); });
+}
 function ueberSchluessel(x, y) { return [x, y].map(function (z) { return z.id + ' ' + z.von + '-' + z.bis; }).sort().join('|'); }
 function zeitenDoppelt(eigene) {
   const tage = {}, hier = {}, l = [];
@@ -801,12 +816,13 @@ function zeitenDoppelt(eigene) {
 }
 function ueberAnzeigen() {
   const box = $('#ueberBox'), tb = $('table.stdblatt'); if (!box || !tb) return;
-  const p = finde('pruefungen', box.dataset.id), au = p ? auftraegeDerPruefung(p).alle : [finde('auftraege', box.dataset.id)], kid = (p || au[0]).kundeId;
-  const l = zeitenDoppelt(au);
-  const wo = function (x) { const z = finde('anlagen', x.a.zentraleId); return (x.a.kundeId === kid ? '' : h(kundeName(x.a.kundeId)) + ', ') + h((z && zKuerzel(z)) || x.a.art) + ' (' + h(auftragNr(x.a)) + ') ' + x.z.von + '–' + x.z.bis; };
+  const p = finde('pruefungen', box.dataset.id), au = p ? auftraegeDerPruefung(p).alle : [finde('auftraege', box.dataset.id)];
+  // der gewählte Mitarbeiter zuerst; bei zwei Kunden steht an beiden Aufträgen, zu wem sie gehören
+  const eigen = function (u) { return u.ma === tb.dataset.ma ? 0 : 1; }, l = zeitenDoppelt(au).sort(function (x, y) { return eigen(x) - eigen(y); });
+  const wo = function (x, mitKunde) { const z = finde('anlagen', x.a.zentraleId); return (mitKunde ? h(kundeName(x.a.kundeId)) + ', ' : '') + h((z && zKuerzel(z)) || x.a.art) + ' (' + h(auftragNr(x.a)) + ') ' + x.z.von + '–' + x.z.bis; };
   const dauer = function (n) { return (n < 60 ? mehrzahl(n, 'Minute', 'Minuten') : n % 60 ? Math.floor(n / 60) + ' Std. ' + n % 60 + ' min' : mehrzahl(n / 60, 'Stunde', 'Stunden')) + ' doppelt'; };
   const zeilen = l.map(function (u) { const i = 'data-ma="' + u.ma + '" data-d="' + u.datum + '" ';
-    return '<div class="wzeile"><span><a href="#" data-a="ueberZeigen" ' + i + 'title="Diesen Tag im Stundenblatt zeigen"><b>' + WT[parseIso(u.datum).getDay()] + ' ' + de(u.datum).slice(0, 6) + ' ' + h(maName(u.ma)) + '</b></a>: ' + wo(u.e[0]) + ' und ' + wo(u.e[1]) + ' · <b class="s">' + dauer(u.min) + '</b></span>' +
+    const zwei = u.e[0].a.kundeId !== u.e[1].a.kundeId; return '<div class="wzeile"><span><a href="#" data-a="ueberZeigen" ' + i + 'title="Diesen Tag im Stundenblatt zeigen"><b>' + WT[parseIso(u.datum).getDay()] + ' ' + de(u.datum).slice(0, 6) + ' ' + h(maName(u.ma)) + '</b></a>: ' + wo(u.e[0], zwei) + ' und ' + wo(u.e[1], zwei) + ' · <b class="s">' + dauer(u.min) + '</b></span>' +
       '<button class="btn klein" data-a="ueberOk" ' + i + 'data-z="' + h(u.e.map(function (x) { return x.a.id + ' ' + x.z.id; }).join('|')) + '">Ist richtig so</button></div>'; });
   const offen = !!$('details[open]', box);
   box.innerHTML = l.length ? '<div class="hinweisbox pruefen ueberbox"><b>Bitte prüfen: Zeiten überschneiden sich</b>' + zeilen.slice(0, 3).join('') +
@@ -823,8 +839,19 @@ AKT.ueberOk = function (b) {
   ueberAnzeigen(); const f = $('#ueberBox [data-a="ueberOk"]') || $('.mareiter .aktivbtn'); if (f) f.focus({ preventScroll: true });
 };
 AKT.ueberZeigen = function (b) { const id = $('#ueberBox').dataset.id; stundenblattZeigen(id, b.dataset.ma, b.dataset.d); };
+// Tag aus dem Link in den sichtbaren Teil holen und dort das erste „Von“ anwählen
+function stdZielZeigen() {
+  const d = ui.stdZiel, w = $('.stdwrap'); ui.stdZiel = ''; const k = d && w && $('th[data-tag="' + d + '"]', w); if (!k) return;
+  w.scrollLeft = k.offsetLeft - $('th.f3', w).offsetLeft - $('th.f3', w).offsetWidth; const f = $('.sv[data-d="' + d + '"]', w); if (f) { f.focus({ preventScroll: true }); w.scrollIntoView({ block: 'nearest' }); }
+}
+// Kleines blaues „geplant“ am Tag, solange der gewählte Mitarbeiter eingeplant ist und dort noch keine Zeiten hat (nur Anzeige, nicht in Druck und Excel)
+function stdGeplant() {
+  const tb = $('table.stdblatt'), box = $('#ueberBox'), p = tb && box && finde('pruefungen', box.dataset.id); if (!p) return;
+  const x = eingefroren(p) ? { geplant: {}, std: {} } : planDaten(p);
+  $$('th[data-tag]', tb).forEach(function (th) { const k = tb.dataset.ma + '|' + th.dataset.tag, alt = $('.stdplan', th), soll = x.geplant[k] && !x.std[k]; if (alt && !soll) alt.remove(); if (soll && !alt) th.insertAdjacentHTML('beforeend', ' <span class="stdplan noprint" title="An diesem Tag geplant, noch keine Zeiten">geplant</span>'); });
+}
 // Stundenblatt bei einem Mitarbeiter und Tag öffnen
-function stundenblattZeigen(id, ma, d) { ui.stdStart[id] = montag(parseIso(d)); const z = '#/stunden/' + id + '/' + ma; if (location.hash === z) neuZeichnen(); else location.hash = z; }
+function stundenblattZeigen(id, ma, d) { ui.stdZiel = d; if (parseIso(d).getDay() % 6 === 0) ui.stdWE = true; ui.stdStart[id] = montag(parseIso(d)); const z = '#/stunden/' + id + '/' + ma; if (location.hash === z) neuZeichnen(); else location.hash = z; }
 
 // 1.4.0: Mitarbeiter stehen unter Einstellungen (alter Link #/mitarbeiter führt dorthin)
 VIEWS.mitarbeiter = function () { return VIEWS.einstellungen('mitarbeiter'); };

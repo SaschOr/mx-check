@@ -65,9 +65,11 @@ function normalisieren(d, o) {
 // ---------- Planung (1.7.0) ----------
 // Einträge in `planung` gehören seit 1.7.0 zu einer Prüfung:
 //   { id, pruefungId, mitarbeiterId, datum, kat: 'geplant' }          Kollege ist an dem Tag eingeplant
-//   { id, pruefungId, datum, bis, kat: 'bes', art, text }             Besonderheit (Arten siehe BESONDERHEITEN), text = Bemerkung
+//   { id, pruefungId, datum, bis, kat: 'bes', was, text }             Besonderheit: was steht an (freier Text), text = Bemerkung
+//   (1.7.0-vorab.1 hatte statt `was` feste Arten in `art`, siehe BES_ALT)
 // Bis 1.6.2 hingen sie am Mitarbeiter und höchstens an einem Auftrag, mit Kategorien wie Krank oder Urlaub.
-const BESONDERHEITEN = { vds: ['VdS', 'VdS'], tuev: ['TÜV', 'TÜV'], sv: ['Sachverständiger', 'SV'], anst: ['Ansteuerungen', 'AN'], alarm: ['Alarmprobe', 'AP'], sonst: ['Sonstiges', 'S'] };
+const BES_SCHNELL = { VdS: 'VdS', 'TÜV': 'TÜV', Ansteuerungen: 'AN', Alarmprobe: 'AP' }; // Schnellauswahl mit Kürzel für schmale Spalten
+const BES_ALT = { vds: 'VdS', tuev: 'TÜV', sv: 'Sachverständiger', anst: 'Ansteuerungen', alarm: 'Alarmprobe' };
 const PLAN_ALT = { auftrag: 'Auftrag', tuev: 'TÜV', buero: 'Büro', sonst: 'Sonstiges' };
 const PLAN_PERSOENLICH = ['krank', 'urlaub', 'schulung'];
 function planPersoenlich(d) { return ((d && d.planung) || []).some(function (e) { return PLAN_PERSOENLICH.indexOf(e.kat) >= 0; }); }
@@ -77,7 +79,11 @@ function planLoeschVermerk(e) { const t = (e.geaendert || 0) + 1; Object.keys(e)
 // auf einem anderen Rechner, auch wenn dieselbe alte Datei noch einmal importiert wird.
 function planungUmstellen(d, persoenlichLassen) {
   const pr = {}, au = {}, da = {}; d.pruefungen.forEach(function (p) { pr[p.id] = p; }); d.auftraege.forEach(function (a) { au[a.id] = a; });
-  const schluessel = function (e) { return [e.pruefungId, e.datum, e.bis || '', e.art, e.text || ''].join('|'); };
+  const schluessel = function (e) { return [e.pruefungId, e.datum, e.bis || '', e.was, e.text || ''].join('|'); };
+  d.planung.forEach(function (e) { // „Sonstiges“ mit Bemerkung: die Bemerkung sagt, was ansteht
+    if (e.kat !== 'bes' || !e.art) return; const t = String(e.text || '').trim(), n = BES_ALT[e.art];
+    e.was = n || t || 'Sonstiges'; e.text = n ? t : ''; delete e.art; e.geaendert = (e.geaendert || 0) + 1;
+  });
   d.planung.forEach(function (e) { if (e.kat === 'bes' && !e.geloescht) da[schluessel(e)] = true; });
   d.planung.slice().sort(function (x, y) { return String(x.id).localeCompare(String(y.id)); }).forEach(function (e) {
     if (PLAN_PERSOENLICH.indexOf(e.kat) >= 0) { if (!persoenlichLassen) planLoeschVermerk(e); return; }
@@ -87,7 +93,7 @@ function planungUmstellen(d, persoenlichLassen) {
     const text = String(e.text || '').trim(), kat = e.kat;
     delete e.auftragId; delete e.text; e.pruefungId = p.id; e.geaendert = (e.geaendert || 0) + 1;
     if (kat === 'auftrag') { e.kat = 'geplant'; return; }
-    delete e.mitarbeiterId; e.kat = 'bes'; e.art = kat === 'tuev' ? 'tuev' : 'sonst'; e.text = kat !== 'buero' && text === PLAN_ALT[kat] ? '' : text;
+    delete e.mitarbeiterId; e.kat = 'bes'; e.was = kat === 'tuev' ? 'TÜV' : text || PLAN_ALT[kat]; e.text = kat === 'tuev' && text !== 'TÜV' ? text : '';
     const s = schluessel(e); if (da[s]) planLoeschVermerk(e); else da[s] = true; // bei mehreren Kollegen eingetragen: nur einmal
   });
 }

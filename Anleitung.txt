@@ -66,14 +66,15 @@ Ablauf
    "Stundenblatt öffnen".
    "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
    wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
-   Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist 30 min vorbelegt.
-   "wie Vortag" am Tag übernimmt die Zeiten vom vorherigen Tag.
+   Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist beim
+   ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0.
+   "wie Vortag" übernimmt die Zeiten vom letzten Tag davor, an dem der Mitarbeiter hier Zeiten hat.
    Überschneiden sich zwei Zeiten eines Mitarbeiters (auch bei verschiedenen Kunden), steht
    über der Tabelle ein Hinweis. Gespeichert wird immer; "Ist richtig so" blendet ihn aus.
    Planung (freiwillig, eigener Bereich in der Prüfung): zeigt, wer an welchem Tag vor Ort ist.
-   "Ja, anlegen", dann Feld anklicken = geplant, nochmal anklicken = leer. Grün sind die
-   gearbeiteten Stunden aus dem Stundenblatt. "+ Besonderheit ..." trägt VdS, TÜV,
-   Sachverständiger, Ansteuerungen, Alarmprobe oder Sonstiges ein, auch für mehrere Tage;
+   "Ja, anlegen", dann Feld anklicken = geplant, nochmal anklicken = leer. Für mehrere
+   Tage die Maus gedrückt halten und ziehen. Grün sind die geleisteten Stunden aus dem Stundenblatt.
+   "+ Besonderheit ..." trägt ein, was ansteht (z. B. VdS, TÜV, Stillstand), auch für mehrere Tage;
    Eintrag anklicken = ändern oder löschen. Zwei oder mehr leere Wochen am Stück werden zu
    einer schmalen Spalte (anklicken = aufklappen). "Drucken / PDF" gibt die Planung auf A4
    quer aus. Nach dem Abschließen steht "geplant" dort, wo keine Zeiten gebucht wurden.
