@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.6.2 – Vorabversion 3, 22.12.2026
-------------------------------------------
+Version 1.6.2 – 22.12.2026
+--------------------------
 Neu:
 - Kunden zusammenführen: Ist ein Kunde doppelt angelegt, führst du beide auf
   dem Kundenblatt unter "Kundendaten", "Kunde verwalten" mit "Mit anderem
@@ -19,21 +19,20 @@ Neu:
   Kürzel, aber verschiedenem Technischen Platz, fragt MX Check "Ist das
   dieselbe Zentrale?". Bei "Ja" wählst du den richtigen Technischen Platz, und
   Zentrale, Aufträge, Zeiten und Haken werden vereint. Ohne deine Antwort wird
-  nichts vereint. (Vorabversion 2)
+  nichts vereint.
 - Wird ein abgeschlossener Auftrag durch das Zusammenführen wieder offen, steht
-  das vorher im Fenster. (Vorabversion 2)
+  das vorher im Fenster.
 - Gleichnamige Kunden lassen sich im Fenster und im Hinweis unterscheiden:
-  Umfang und letzte Änderung stehen dabei. (Vorabversion 2)
+  Umfang und letzte Änderung stehen dabei.
 - Auftragsnummer eintragen: Gibt es die Nummer schon, kommt ein Hinweis mit
-  Kunde, Zentrale und Prüfung. Gesperrt wird nichts. (Vorabversion 2)
+  Kunde, Zentrale und Prüfung. Gesperrt wird nichts.
 - Ist ein Mitarbeiter durch das Zusammenführen am selben Tag zu sich
   überschneidenden Zeiten in zwei Aufträgen eingetragen, fragt MX Check, ob die
-  Zeiten des einen, des anderen oder beide gelten. (Vorabversion 3)
+  Zeiten des einen, des anderen oder beide gelten.
 - Haben beide für denselben Auftrag eine andere Richtzeit, fragt MX Check, welche
-  gilt, und zeigt die Belastung dazu. (Vorabversion 3)
+  gilt, und zeigt die Belastung dazu.
 - Die Zeile "Danach" im Fenster zeigt Zentralen, Prüfungen, Aufträge und
   Stunden nach dem Zusammenführen und rechnet mit jeder Antwort neu.
-  (Vorabversion 3)
 - Hinweis im Hauptmenü: MX Check meldet Kunden, die vielleicht doppelt sind
   (gleicher Technischer Platz oder Name und Ort fast gleich). Mit "Sind
   verschiedene Kunden" ist der Hinweis für das Paar weg, auch auf anderen PCs
@@ -43,10 +42,10 @@ Neu:
   und nennt die Anzahl je Zentrale. Ist alles erledigt, kommt keine Warnung.
 Geändert:
 - Kundenblatt, Kundendaten: "Kunde löschen" und das Zusammenführen stehen jetzt
-  eingeklappt unter "Kunde verwalten". (Vorabversion 3)
+  eingeklappt unter "Kunde verwalten".
 Behoben:
 - Hohe Fenster öffneten sich nach unten gescrollt. Sie beginnen jetzt wieder
-  oben. (Vorabversion 3)
+  oben.
 Hinweis:
 - Zum Abgleich sollten alle PCs auf dieser Version sein. Ältere Versionen zeigen
   zusammengeführte Kunden richtig an, leiten beim Import alter Daten aber nichts
