@@ -12,7 +12,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Excel und PDF: Passen die Namen bei "Geprüft durch" nicht mehr gut lesbar ins Feld, stehen dort die Kürzel. Wer nicht eindeutig in der Mitarbeiterliste steht, bleibt ausgeschrieben.
 - Abgeschlossene Prüfungen und ihr Export bleiben, wie sie sind.
 
-## Version 1.7.1 – Vorabversion 3, 22.12.2026
+## Version 1.7.1 – 22.12.2026
 
 **Geändert:**
 
