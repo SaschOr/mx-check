@@ -1,10 +1,17 @@
 MX Check – Changelog
 ====================
 
-Version 1.6.1 – Vorabversion 1, 22.12.2026
+Version 1.6.1 – Vorabversion 2, 22.12.2026
 ------------------------------------------
-Aufräum-Version: In der Bedienung ändert sich nichts. Daten, Einstellungen und
-Exporte bleiben wie in 1.6.0.
+Aufräum-Version mit zwei Korrekturen. Daten, Einstellungen und Exporte bleiben
+wie in 1.6.0.
+Behoben:
+- Prüfliste, "Haken zurücksetzen": Mit "nur offene" oder "nur Gruppen ohne
+  geprüften Melder" wurden auch ausgeblendete Haken entfernt. Jetzt gilt der
+  Knopf nur für die angezeigten Zeilen, und die Rückfrage nennt die Anzahl.
+- Planung: Wurde ein Eintrag gespeichert, dessen Auftrag schon abgeschlossen
+  ist, ging die Verknüpfung zum Auftrag verloren. Der Auftrag bleibt jetzt
+  eingetragen und steht mit "(abgeschlossen)" in der Auswahl.
 Geändert:
 - Das Programm ist innen aufgeräumt: Nicht mehr benutzte Teile sind entfernt,
   doppelte zusammengefasst.

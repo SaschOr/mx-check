@@ -119,6 +119,44 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   await page.$eval('#abwAus', c => { c.checked = true; }); await dlgOk(page);
   await page.setInputFiles('input[data-datenimport]', OUT + '/fremd.json'); await page.waitForTimeout(800);
   ok(!(await page.evaluate(() => document.querySelector('#dialog').open)), 'Liste abgeschaltet → kein Fenster beim zweiten Import');
+  // 9. „Haken zurücksetzen“ gilt nur für die angezeigten Zeilen (1.6.1)
+  const fragen = []; page.on('dialog', d => fragen.push(d.message()));
+  const hakenZahl = o => page.evaluate(({ z, j, q }) => { const a = MXApp.daten.anlagen.find(x => x.id === z), pj = a.pruefjahre[j]; return a.melder.filter(m => (pj.haken[m.id] || {})[q]).length; }, o);
+  const filter = an => page.$eval('input[data-filterchk^="po"]', (c, an) => { if (c.checked !== an) c.click(); }, an).then(() => page.waitForTimeout(150));
+  for (const art of ['Inspektion', 'Wartung']) {
+    const X = await page.evaluate(art => {
+      const D = MXApp.daten; let p, z;
+      for (p of D.pruefungen.filter(p => p.art === art && p.status === 'offen' && !p.geloescht && !p.stand)) { z = D.anlagen.find(z => z.kundeId === p.kundeId && !z.geloescht && z.melder.length > 5); if (z) break; }
+      return { p: p.id, z: z.id, j: p.jahr, q: p.quartal };
+    }, art);
+    await geh(page, '#/pruefliste/' + X.z + '/' + X.j + '/' + X.p); await filter(false);
+    if (!await hakenZahl(X)) await klick(page, 'button.haken[data-a="haken"][data-q="' + X.q + '"]');
+    if (art === 'Inspektion') await page.evaluate(({ z, j, q }) => {
+      const a = MXApp.daten.anlagen.find(x => x.id === z), hk = a.pruefjahre[j].haken, g = {};
+      a.melder.forEach(m => { if (m.gruppe) (g[m.gruppe] = g[m.gruppe] || []).push(m.id); });
+      const l = Object.values(g).find(l => l.length > 1); l.forEach((id, i) => { hk[id] = hk[id] || {}; if (i) delete hk[id][q]; else hk[id][q] = 'nm'; });
+    }, X);
+    // Inspektion: „n.m.“ in einer sonst ungeprüften Gruppe bleibt sichtbar und wird zurückgesetzt, die erledigten Gruppen nicht
+    await filter(true); const n = await hakenZahl(X); fragen.length = 0;
+    const sichtbar = await page.evaluate(({ z, j, q }) => { const pj = MXApp.daten.anlagen.find(x => x.id === z).pruefjahre[j]; return [...document.querySelectorAll('table.pruef tbody button.haken[data-q="' + q + '"]')].filter(b => (pj.haken[b.dataset.r] || {})[q]).length; }, X);
+    await klick(page, '[data-a="alleHaken"][data-v="0"]');
+    ok(n > sichtbar && sichtbar === (art === 'Inspektion' ? 1 : 0) && await hakenZahl(X) === n - sichtbar && (sichtbar > 0) === (fragen.length > 0), art + ' mit Filter: ausgeblendete Haken bleiben (' + n + ', davon sichtbar ' + sichtbar + ')');
+    await filter(false); fragen.length = 0; const rest = await hakenZahl(X);
+    await klick(page, '[data-a="alleHaken"][data-v="0"]');
+    ok(await hakenZahl(X) === 0 && fragen.length === 1 && fragen[0].indexOf(rest + ' Eintr') === 0, art + ' ohne Filter: alle entfernt, Rückfrage „' + (fragen[0] || '').split('\n')[0] + '“');
+  }
+  // 10. Planung: Eintrag mit abgeschlossenem Auftrag öffnen und speichern, Auftrag bleibt (1.6.1)
+  const E = await page.evaluate(() => {
+    const D = MXApp.daten, a = D.auftraege.find(a => a.status === 'abgeschlossen' && !a.geloescht), m = D.mitarbeiter.find(m => !m.geloescht && m.aktiv !== false);
+    D.planung.push({ id: 'pl-test', datum: '2026-12-15', mitarbeiterId: m.id, kat: 'auftrag', auftragId: a.id, text: 'Eintrag Test', geaendert: 1 }); return { a: a.id, m: m.id };
+  });
+  await geh(page, '#/planung/2026-12-15');
+  const eintragAuf = () => page.evaluate(m => { [...document.querySelectorAll('[data-a="planZelle"][data-ma="' + m + '"][data-d="2026-12-15"] .pe')].find(x => /Eintrag Test/.test(x.innerText + x.title)).click(); }, E.m).then(() => page.waitForTimeout(150));
+  const planAuftrag = () => page.evaluate(() => MXApp.daten.planung.find(p => p.id === 'pl-test').auftragId);
+  await eintragAuf();
+  ok(/\(abgeschlossen\)/.test(await page.$eval('#pAuf', s => s.selectedOptions[0].text)) && await page.$$eval('#pAuf option', o => o.filter(x => /\(abgeschlossen\)/.test(x.text)).length) === 1, 'Planung: nur der eingetragene abgeschlossene Auftrag steht in der Auswahl');
+  await dlgOk(page); ok(await planAuftrag() === E.a, 'Planung: Auftrag bleibt nach dem Speichern');
+  await eintragAuf(); await page.selectOption('#pAuf', ''); await dlgOk(page); ok(await planAuftrag() === '', 'Planung: Auftrag lässt sich weiter herausnehmen');
   // Einstellung sichtbar
   await geh(page, '#/einstellungen/benutzer');
   ok(await page.$('input[data-einst="importAbweichungen"]:not(:checked)') !== null, 'Einstellung „Liste zeigen“ aus');
