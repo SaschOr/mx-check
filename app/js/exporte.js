@@ -154,6 +154,13 @@
       const qx = { 1: 150, 2: 171, 3: 192, 4: 213 };
       doc.setFont('helvetica', 'normal'); doc.setTextColor(255, 255, 255);
       ['I.', 'II.', 'III.', 'IV.'].forEach(function (t, i) { doc.text(t, qx[i + 1] + 10, M + 9, { align: 'center' }); });
+      // „Geprüft durch“: langer Text wird kleiner, ab 4,5 pt in zwei Zeilen, statt abgeschnitten
+      const klein = function (t, x, y) {
+        const einzeilig = 6.5 * Math.min(1, 18.6 / (doc.getTextWidth(t) || 1));
+        if (einzeilig >= 4.5) { doc.setFontSize(einzeilig); return doc.text(t, x, y); }
+        let g = 5.5, z; do { g -= 0.25; doc.setFontSize(g); z = doc.splitTextToSize(t, 18.6); } while (z.length > 2 && g > 2);
+        doc.text(z.slice(0, 2), x, y - 1.2, { lineHeightFactor: 1.1 });
+      };
       const rows = [['Jahr:', 'jahr'], ['Quartal:', 'quartal'], ['Zeitraum', 'zeitraum'], ['Arbeitsauftrag', 'arbeitsauftrag'], ['Geprüft durch', 'geprueft']];
       rows.forEach(function (r, i) {
         const y = M + 15 + i * 6.3;
@@ -162,8 +169,9 @@
           const d = quartale[q] || {};
           doc.setFillColor(255, 255, 255); doc.rect(qx[q], y - 4, 20, 5.3, 'F');
           doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-          const txt = doc.splitTextToSize(String(d[r[1]] || ''), 19)[0] || '';
-          doc.text(txt, qx[q] + 0.8, y - 0.2);
+          const txt = String(d[r[1]] || '');
+          if (r[1] === 'geprueft') return klein(txt, qx[q] + 0.8, y - 0.2);
+          doc.text(doc.splitTextToSize(txt, 19)[0] || '', qx[q] + 0.8, y - 0.2);
         });
       });
     }

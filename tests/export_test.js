@@ -38,6 +38,11 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
   const lang = 'Sehr langer Eintrag ohne Ende', voll = await texte(await holen('prueflistePdf', quartale, [zeile({ relais: lang, stgrp: lang, ebene: lang, modul: lang, loop: lang, adresse: lang, typ: lang, ort: lang, bemerkung: lang })]));
   ok(voll.every(i => i.x + i.b <= 289.5) && 289 - voll.find(i => i.t === 'Bemerkung').x > 38, 'überall lange Einträge: nichts läuft über den Rand');
 
+  const viele = ['ST, MR, MSt, AB, CD, EF', 'ST, MR, MSt, AB, CD, EF, GH, IJ, KL, MN', 'Beispiel, Muster, Probe, Testmann, Vorlage', 'ST'];
+  const vp = await holen('prueflistePdf', { 1: Q('02.03.', viele[0]), 2: Q('01.06.', viele[1]), 3: Q('28.08.', viele[2]), 4: Q('14.12.', viele[3]) }, ZEILEN.slice(0, 1)); fs.writeFileSync(path.join(OUT, 'geprueft.pdf'), vp);
+  const vt = await texte(vp), feldText = i => vt.filter(e => e.x >= 150 + i * 21 - 0.1 && e.x < 150 + (i + 1) * 21 - 1 && Math.abs(e.y - vt.find(e => e.t === 'Geprüft durch').y) < 6);
+  ok(viele.every((v, i) => { const f = feldText(i); return f.map(e => e.t.trim()).join(' ') === v && f.every(e => e.x + e.b <= 150 + i * 21 + 19.9); }), 'Geprüft durch: alle Kürzel lesbar und im Feld: ' + JSON.stringify([0, 1, 2].map(i => feldText(i).map(e => e.t))));
+
   // ---- Planung: Beschriftung passt auch bei sechs Wochen, am Bildschirm und im Ausdruck ----
   const breite = await page.evaluate(() => {
     const p = MXApp.daten.pruefungen.find(p => p.status === 'offen'); p.beginn = '2026-11-16'; p.ende = '2026-12-23'; p.mitarbeiter = MXApp.daten.mitarbeiter.slice(0, 3).map(m => m.id);
@@ -59,13 +64,14 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
     MXApp._test.ordnerSetzen(prog); MXApp._test.sich2Setzen(zw); document.querySelectorAll('.toast').forEach(e => e.remove()); location.hash = '#/einstellungen/sicherung'; await new Promise(r => setTimeout(r, 300));
     document.querySelector('[data-a="jetztSichern"]').click(); await new Promise(r => setTimeout(r, 1500));
     const n = []; for await (const k of zw.keys()) n.push(k);
-    return { gefragt, kopien: n.filter(x => /_manuell_/.test(x)).length, meldung: [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' | '), seite: document.querySelector('#main').textContent };
+    return { gefragt, kopien: n.filter(x => /_manuell_/.test(x)).length, meldung: [...document.querySelectorAll('.toast')].map(e => e.textContent).join(' | '), art: document.querySelector('.toast').className, knopf: document.querySelector('[data-a="sich2Erlauben"]').textContent, seite: document.querySelector('#main').textContent };
   }, antwort);
   let s = await sichern(false);
-  ok(s.gefragt === 1 && !s.kopien && /Gesichert: .*nicht im zweiten Ort, der Zugriff wurde nicht erlaubt/.test(s.meldung), 'Zugriff abgelehnt: im Programmordner gesichert, Meldung sagt es: ' + s.meldung);
-  ok(/Kein Zugriff auf den Ordner\. „Jetzt sichern“ fragt danach/.test(s.seite) && !/bitte unter Einstellungen → Sicherungen/.test(s.seite), 'Hinweis auf der Seite schickt nicht mehr auf dieselbe Seite');
+  ok(s.gefragt === 1 && !s.kopien && /hinweis/.test(s.art) && /^Gesichert, aber nur im Programmordner\. Für den zweiten Ort fehlt der Zugriff\./.test(s.meldung), 'Zugriff abgelehnt: gelbe Meldung: ' + s.meldung);
+  ok(/Kein Zugriff auf den Ordner\. „Jetzt sichern“ und der Knopf/.test(s.seite) && s.knopf === 'Zugriff erlauben und jetzt kopieren', 'Hinweis auf der Seite, Knopf „' + s.knopf + '“');
+  await page.screenshot({ path: path.join(OUT, 'gelb.png') });
   s = await sichern(true);
-  ok(s.gefragt === 1 && s.kopien === 1 && /auch im zweiten Ort/.test(s.meldung) && !/Kein Zugriff auf den Ordner/.test(s.seite), 'Zugriff erlaubt: Kopie im zweiten Ort, Hinweis weg');
+  ok(s.gefragt === 1 && s.kopien === 1 && /ok/.test(s.art) && /auch im zweiten Ort/.test(s.meldung) && !/Kein Zugriff auf den Ordner/.test(s.seite) && s.knopf === 'Jetzt kopieren', 'Zugriff erlaubt: grüne Meldung, Kopie im zweiten Ort, Knopf „' + s.knopf + '“');
   ok(!log.length, 'keine Fehler im Browser ' + log.join(' | '));
   await browser.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(2); });

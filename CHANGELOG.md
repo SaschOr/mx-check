@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.7.1 – Vorabversion 2, 22.12.2026
+## Version 1.7.1 – Vorabversion 3, 22.12.2026
 
 **Geändert:**
 
@@ -12,9 +12,10 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Am Ende steht, wie lange das Update gedauert hat und wie viele Dateien sich geändert haben.
 - Schneller wird das Einspielen erst ab dem nächsten Update, weil immer die bisherige Version das Einspielen übernimmt.
 - Melderprüfliste als Excel: Langer Text bei "Zeitraum" und "Geprüft durch" wird automatisch etwas kleiner geschrieben, statt am Nachbarfeld abgeschnitten zu werden.
-- Melderprüfliste als PDF: Die Spalte "Typ" ist schmaler und linksbündig, dafür hat "Bemerkung" mehr Platz.
+- Melderprüfliste als PDF: Die Spalte "Typ" ist schmaler und linksbündig, dafür hat "Bemerkung" mehr Platz. Viele Kürzel bei "Geprüft durch" werden kleiner geschrieben statt abgeschnitten.
 - Planung: "Mitarbeiter vor Ort" statt "Leute vor Ort".
-- "Jetzt sichern" fragt gleich nach dem Zugriff auf den zweiten Sicherungsort, wenn er fehlt.
+- "Jetzt sichern" fragt gleich nach dem Zugriff auf den zweiten Sicherungsort, wenn er fehlt. Fehlt die Kopie dort, ist die Meldung gelb statt grün.
+- Zweiter Sicherungsort: Der Knopf heißt nur noch "Jetzt kopieren", wenn der Zugriff schon erlaubt ist.
 
 ## Version 1.7.0 – 22.12.2026
 

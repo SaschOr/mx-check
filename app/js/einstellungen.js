@@ -125,6 +125,7 @@ function sicherungSeite() {
     '<div id="sicherungListe">' + (ordnerHandle ? '' : '<p class="leer">Ohne Programmordner gibt es keine Liste – eine Sicherungsdatei lässt sich aber direkt öffnen.</p>') + '</div>' +
     '<div class="leiste"><button class="btn" data-a="sichAusDatei">Sicherung aus Datei öffnen …</button></div></div>';
 }
+function sich2KnopfText() { return sich2Frei ? 'Jetzt kopieren' : 'Zugriff erlauben und jetzt kopieren'; }
 function sich2Karte() {
   if (!window.showDirectoryPicker) return '';
   const i = sich2Info(); const hd = sich2Handle;
@@ -132,13 +133,14 @@ function sich2Karte() {
     '<p class="hinweis">Die tägliche Sicherung und „Jetzt sichern“ werden zusätzlich in einen Ordner auf diesem PC kopiert (z. B. Dokumente oder OneDrive). So bleibt eine Kopie, auch wenn der Stick verloren geht oder kaputt ist. Dort bleiben ebenfalls die letzten ' + sichAnzahl('taeglich') + ' täglichen.</p>' +
     (hd ? '<p>Ordner: <b>' + h(hd.name) + '</b>' + (i.zuletzt ? ' · letzte Kopie ' + h(datumZeit(i.zuletzt)) : ' · noch keine Kopie') + '</p>' +
       (i.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(i.fehler) + '</div>' : '') +
-      '<div class="leiste"><button class="btn" data-a="sich2Erlauben">Zugriff erlauben und jetzt kopieren</button><button class="btn" data-a="sich2Waehlen">Anderen Ordner wählen …</button><button class="btn dezent" data-a="sich2Weg">Nicht mehr verwenden</button></div>'
+      '<div class="leiste"><button class="btn" data-a="sich2Erlauben">' + sich2KnopfText() + '</button><button class="btn" data-a="sich2Waehlen">Anderen Ordner wählen …</button><button class="btn dezent" data-a="sich2Weg">Nicht mehr verwenden</button></div>'
       : '<div class="leiste"><button class="btn" data-a="sich2Waehlen">Ordner wählen …</button></div>') + '</div>';
 }
 async function sicherungInfoZeigen() {
   const el = $('#sicherungInfo'), li = $('#sicherungListe');
   if (!el && !li) return;
   if (!sich2Geladen) { await sich2Laden(); if (/^#\/einstellungen\/sicherung/.test(location.hash) && sich2Handle) return neuZeichnen(); }
+  if (sich2Handle) { await sich2Zugriff(false); const k = $('[data-a="sich2Erlauben"]'); if (k) k.textContent = sich2KnopfText(); }
   if (!ordnerHandle) return;
   let l = []; try { l = await sicherungenAlle(); } catch (e) { if (el) el.textContent = 'Sicherungen konnten nicht gelesen werden: ' + e.message; return; }
   if (el) {
@@ -164,7 +166,12 @@ AKT.jetztSichern = async function () {
   await jetztSpeichern(); const txt = JSON.stringify(D);
   if (ordnerHandle) {
     const n = await sicherungAnlegen(txt, 'manuell');
-    if (n) { const z = zweiter && await sich2Kopieren(n.split('/').pop(), txt); toast('Gesichert: daten/sicherungen/' + n + (z ? ' (auch im zweiten Ort)' : zweiter && !zugriff ? ' (nicht im zweiten Ort, der Zugriff wurde nicht erlaubt)' : ''), 'ok'); return neuZeichnen(); }
+    if (n) {
+      const kopie = zweiter && await sich2Kopieren(n.split('/').pop(), txt);
+      if (zweiter && !kopie) toast('Gesichert, aber nur im Programmordner. ' + (zugriff ? 'Die Kopie im zweiten Ort hat nicht geklappt.' : 'Für den zweiten Ort fehlt der Zugriff.'), 'hinweis');
+      else toast('Gesichert: daten/sicherungen/' + n + (kopie ? ' (auch im zweiten Ort)' : ''), 'ok');
+      return neuZeichnen();
+    }
     toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler');
   }
   const n2 = DATEISTAMM + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
