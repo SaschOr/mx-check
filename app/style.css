@@ -398,6 +398,9 @@ html.dunkel .dezentwahl{color:#b0b5bd}
 .maaehnlich .mapaar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
 .mzkonf td{vertical-align:top}
 .mzkonf label.chk{font-weight:normal}
+/* Kunden zusammenführen (1.6.2): breiteres Fenster, drei gleich breite Spalten */
+dialog:has(.kzkonf){width:820px}
+.kzkonf{table-layout:fixed;width:100%}.kzkonf td,.kzkonf th{overflow-wrap:anywhere;white-space:normal}
 html.dunkel .x.zus:hover{color:#7aa7ff}
 
 /* 1.6.0: Design. Bedeutung von Farben, Knöpfen und Kästen siehe DESIGN.md */

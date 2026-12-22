@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.6.0, Stand 22.12.2026)
+MX Check – Anleitung (Version 1.6.2, Stand 22.12.2026)
 =======================================================
 
 Start
@@ -28,6 +28,10 @@ Ablauf
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
    Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
+   Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
+   meldet das Hauptmenü selbst: "Zusammenführen ..." oder "Sind verschiedene Kunden". Von Hand geht
+   es auf dem Kundenblatt unter "Kundendaten". Zentralen, Prüfungen, Aufträge und Zeiten gehen auf
+   den Kunden über, der bleibt; vorher gibt es eine Sicherung.
 2. Kundenblatt (Bereiche lassen sich mit Klick auf die Überschrift einklappen und mit den Pfeilen
    rechts verschieben, gemerkt je Benutzer; ebenso auf der Seite einer Prüfung):
    - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
@@ -66,7 +70,8 @@ Ablauf
    "wie Vortag" am Tag übernimmt die Zeiten vom vorherigen Tag.
    Ist die Prüfung fertig: "Prüfung abschließen ..." friert den Stand ein (Melderliste, Haken,
    Kopf der Prüflisten). Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn
-   eine Zentrale später neu aus einem Report eingelesen wird. Abgeschlossen = nur ansehen und
+   eine Zentrale später neu aus einem Report eingelesen wird. Ist noch etwas ungeprüft, warnt das
+   Fenster und nennt die Anzahl je Zentrale. Abgeschlossen = nur ansehen und
    exportieren. "Wieder öffnen ..." lässt Haken und Kopf korrigieren (eingefrorener
    Melderstand bleibt) oder übernimmt auf Wunsch den aktuellen Aufbau der Zentralen.
    Eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor (ohne
