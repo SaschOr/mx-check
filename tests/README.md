@@ -11,6 +11,7 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `smoke_test.js` | alle Ansichten und Exporte, Zusammenführen, Migration aus dem Format von 1.0.4 |
 | `export_test.js` | Prüfliste als Excel und PDF im Detail, Beschriftung der Planung, „Jetzt sichern“ ohne Zugriff auf den zweiten Ort |
 | `stand_test.js` | Prüfung abschließen, wieder öffnen, Haken abgleichen |
+| `geprueft_test.js` | „Geprüft durch“ aus den gebuchten Stunden, Handeingabe, Abschließen, Import, alte Daten, Kürzel in Excel und PDF |
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |

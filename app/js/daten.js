@@ -118,11 +118,12 @@ function standErzeugen(d, p) {
     if (!lj && (z.melder || []).length) lj = z.pruefjahre[jahr] = { quartale: {}, haken: {}, bem: {} };
     if (lj) { lj.quartale = lj.quartale || {}; lj.haken = lj.haken || {}; lj.bem = lj.bem || {}; kopfVorbelegen(d, p, z, lj); }
     const pj = kopie(lj || {}); if (!lj) kopfVorbelegen(d, p, z, pj);
+    [1, 2, 3, 4].forEach(function (q) { geprueftFestschreiben(d, z, pj, jahr, q); }); if (lj) geprueftFestschreiben(d, z, lj, jahr, p.quartal);
     return { id: z.id, kopf: kopf, melder: kopie(z.melder || []), pj: pj };
   }) };
 }
 // Kopf der Prüfliste (Quartalsspalte) aus Prüfung und Auftrag vorbelegen, nur leere Felder (bis 1.4.3 beim Öffnen der
-// Prüfliste; 1.5.0 auch beim Einfrieren, damit ein abgeschlossener Stand den Kopf mitbringt)
+// Prüfliste; 1.5.0 auch beim Einfrieren, damit ein abgeschlossener Stand den Kopf mitbringt). „Geprüft durch“ siehe geprueftFuer
 function kopfVorbelegen(d, p, z, pj) {
   const q = p.quartal; pj.quartale = pj.quartale || {}; const k = pj.quartale[q] = pj.quartale[q] || {}; const jahr = String(p.jahr);
   const a = (d.auftraege || []).find(function (x) { return !x.geloescht && x.pruefungId === p.id && x.zentraleId === z.id && (x.art === 'Inspektion' || x.art === 'Wartung'); });
@@ -131,7 +132,54 @@ function kopfVorbelegen(d, p, z, pj) {
   const beg = p.beginn || (a && a.beginn), end = p.ende || (a && a.ende);
   if (!k.zeitraum && beg) k.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
   if (!k.arbeitsauftrag && a && a.auftragsnummer) k.arbeitsauftrag = a.auftragsnummer;
-  if (!k.geprueft && a) { const n = (d.mitarbeiter || []).filter(function (m) { return !m.geloescht && ((a.zeiten || []).some(function (zz) { return zz.mitarbeiterId === m.id; }) || (a.mitarbeiter || []).indexOf(m.id) >= 0); }).map(function (m) { return m.nachname || String(m.name || '').split(' ').slice(-1)[0]; }); if (n.length) k.geprueft = n.join(', '); }
+}
+// ---------- „Geprüft durch“ aus den gebuchten Stunden (1.7.2) ----------
+// Solange die Prüfung offen ist, wird das Feld nicht gespeichert, sondern bei jeder Anzeige und jedem Export aus den Zeiten der
+// Aufträge (Inspektion/Wartung) dieser Zentrale gebildet. Neue Buchungen, auch importierte, stehen dadurch von selbst drin.
+// Ein gespeicherter Text gilt als Handeingabe und bleibt, auch der von älteren Versionen vorbelegte. Leeren schaltet zurück.
+// Beim Abschließen wird der Text festgeschrieben, dazu geprueftInfo = { text, auto, kurz } (kurz = Kürzel für den Export).
+// geprueftInfo zählt nur, solange `text` zum Feld passt: Ändert eine ältere Version das Feld, ist es wieder eine Handeingabe.
+function maPersonen(d) { // ohne zusammengeführte Doppelte; Gelöschte nur, wenn es den Namen nicht noch einmal gibt
+  const l = (d.mitarbeiter || []).filter(function (m) { return !m.zusammengefuehrtMit && normText(m.name); });
+  return l.filter(function (m) { return !m.geloescht || !l.some(function (x) { return !x.geloescht && normText(x.name) === normText(m.name); }); });
+}
+// Schreibweisen von kurz nach lang: Muster, S. Muster, Sascha Muster
+function maSchreibweisen(m) { const v = String(m.vorname || '').trim(), n = String(m.nachname || '').trim() || String(m.name).trim(); return [n].concat(v ? [v[0] + '. ' + n, v + ' ' + n] : []); }
+function maMitNamen(personen, text) { const t = normText(text); return personen.filter(function (m) { return maSchreibweisen(m).some(function (x) { return normText(x) === t; }); }); }
+function geprueftAusBuchungen(d, pruefungen, zid) {
+  const da = {}; (d.auftraege || []).forEach(function (a) {
+    if (a.geloescht || a.zentraleId !== zid || (a.art !== 'Inspektion' && a.art !== 'Wartung') || !pruefungen.some(function (p) { return p.id === a.pruefungId; })) return;
+    (a.zeiten || []).forEach(function (t) { if (Number(t.std) > 0) da[t.mitarbeiterId] = true; });
+  });
+  const personen = maPersonen(d), namen = [];
+  (d.mitarbeiter || []).forEach(function (m) {
+    if (!da[m.id] || !normText(m.name)) return; const s = maSchreibweisen(m); // so kurz wie eindeutig
+    const n = s.find(function (x) { return maMitNamen(personen, x).length < 2; }) || s[s.length - 1]; if (namen.indexOf(n) < 0) namen.push(n);
+  });
+  return namen.sort(function (a, b) { return a.localeCompare(b, 'de'); }).join(', ');
+}
+// Namen durch Kürzel ersetzen. Wer nicht eindeutig in der Mitarbeiterliste steht oder kein eindeutiges Kürzel hat, bleibt ausgeschrieben
+function geprueftKurz(d, text) {
+  const personen = maPersonen(d); let n = 0;
+  const teile = String(text || '').split(/\s*[,;\/&+\n]\s*|\s+und\s+/i).filter(Boolean).map(function (t) {
+    const m = maMitNamen(personen, t), k = m.length === 1 ? maKuerzel(m[0]) : '';
+    if (k.length < 2 || personen.some(function (x) { return x !== m[0] && normText(maKuerzel(x)) === normText(k); })) return t;
+    n++; return k;
+  });
+  return n ? teile.join(', ') : '';
+}
+// Rückgabe { text, kurz, auto, fest, pruefung }: auto = kommt aus den Buchungen, fest = gehört zu einer abgeschlossenen Prüfung,
+// pruefung = es gibt eine offene Prüfung, aus deren Buchungen sich das Feld füllen kann
+function geprueftFuer(d, z, pj, jahr, q) {
+  const k = (pj.quartale || {})[q] || {}, text = k.geprueft || '', info = k.geprueftInfo && k.geprueftInfo.text === text ? k.geprueftInfo : {};
+  const prs = (d.pruefungen || []).filter(function (p) { return !p.geloescht && (z.standVon ? p.id === z.standVon : p.kundeId === z.kundeId) && String(p.jahr) === String(jahr) && +p.quartal === +q; });
+  if (prs.some(eingefroren) || (z.standVon && !prs.length)) return { text: text, kurz: info.kurz || '', auto: false, fest: true };
+  const auto = prs.length > 0 && (!text || !!info.auto), t = auto ? geprueftAusBuchungen(d, prs, z.id) : text;
+  return { text: t, kurz: geprueftKurz(d, t), auto: auto, fest: false, pruefung: prs.length > 0 };
+}
+function geprueftFestschreiben(d, z, pj, jahr, q) {
+  const g = geprueftFuer(d, z, pj, jahr, q), k = (pj.quartale || {})[q]; if (g.fest || (!g.text && !(k && k.geprueft))) return;
+  pj.quartale = pj.quartale || {}; Object.assign(pj.quartale[q] = k || {}, { geprueft: g.text, geprueftInfo: { text: g.text, auto: g.auto, kurz: g.kurz } });
 }
 function eingefroren(p) { return !!(p && p.stand && p.status === 'abgeschlossen'); }
 function standEintrag(p, zid) { return p && p.stand && Array.isArray(p.stand.zentralen) ? p.stand.zentralen.find(function (e) { return e.id === zid; }) || null : null; }

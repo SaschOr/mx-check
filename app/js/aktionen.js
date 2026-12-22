@@ -107,6 +107,8 @@ AKT.teamLeeren = function (b) { const p = finde('pruefungen', b.dataset.id); p.m
 AKT.pruefungLoeschen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const au = auftraegeDerPruefung(p).alle;
   loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten']), '', function () {
+    // „Geprüft durch“ kommt aus den Aufträgen der Prüfung und bliebe ohne sie leer
+    if (!eingefroren(p)) zentralenVon(p.kundeId).forEach(function (z) { if ((z.pruefjahre || {})[p.jahr]) geprueftFestschreiben(D, z, z.pruefjahre[p.jahr], p.jahr, p.quartal); });
     inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId;
   });
 };
@@ -127,7 +129,13 @@ AKT.pruefungAbschliessen = function (b) {
     '<p>Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn die Zentralen später geändert oder neu aus einem Report eingelesen werden. Ansehen und Exportieren geht weiter; ändern lässt sie sich über „Wieder öffnen“.</p>' +
     '<p class="hinweis">Zeiten und Aufträge sind davon nicht betroffen.</p>' +
     dlgLeiste(fehlt > 0 ? 'Trotzdem abschließen' : 'Abschließen'), function () {
-    if (p.stand) { p.stand.am = new Date().toISOString(); delete p.stand.wiederGeoeffnet; delete p.stand.migriert; } else p.stand = standErzeugen(D, p);
+    if (p.stand) {
+      p.stand.zentralen.forEach(function (e) {
+        const vz = standZentrale(p, e), live = finde('anlagen', e.id); geprueftFestschreiben(D, vz, e.pj, p.jahr, p.quartal);
+        if (live && !live.geloescht) geprueftFestschreiben(D, live, pruefjahr(live, String(p.jahr)), p.jahr, p.quartal);
+      });
+      p.stand.am = new Date().toISOString(); delete p.stand.wiederGeoeffnet; delete p.stand.migriert;
+    } else p.stand = standErzeugen(D, p);
     p.status = 'abgeschlossen'; touch(p); toast(pruefungTitel(p) + ' abgeschlossen – Stand eingefroren.', 'ok'); neuZeichnen();
   });
 };
@@ -467,7 +475,7 @@ function pjUnterschiede(zpj, wpj, u, melder) {
   je(zpj.haken, wpj.haken, function (a, b, r) { je(a, b, function (x, y, q) { if (versch(x, y)) merke('haken', wer(r) + ', Q' + q, HAKEN_TEXT(x), HAKEN_TEXT(y)); }); });
   je(zpj.nmGrund, wpj.nmGrund, function (a, b, k) { const i = k.lastIndexOf('_'); if (versch(a, b)) merke('haken', wer(k.slice(0, i)) + ', Q' + k.slice(i + 1), 'n.m. ' + a, 'n.m. ' + b); });
   je(zpj.bem, wpj.bem, function (a, b, r) { if (versch(a, b)) merke('bem', wer(r), a, b); });
-  je(zpj.quartale, wpj.quartale, function (a, b, q) { je(a, b, function (x, y, f) { if (versch(x, y)) merke('kopf', 'Q' + q + ' ' + (KOPF_NAMEN[f] || f), x, y); }); });
+  je(zpj.quartale, wpj.quartale, function (a, b, q) { je(a, b, function (x, y, f) { if (f !== 'geprueftInfo' && versch(x, y)) merke('kopf', 'Q' + q + ' ' + (KOPF_NAMEN[f] || f), x, y); }); });
 }
 // Prüfliste eines Jahres vereinen: gesetzt vor leer; sind beide gesetzt und verschieden, gilt die gewählte Seite. Entschiedenes
 // bekommt den Zeitstempel t, sonst brächte ein Import alter Daten die verworfene Seite zurück.
@@ -855,7 +863,10 @@ document.addEventListener('change', async function (e) {
     }
     if (el.dataset.m) { const p = el.dataset.m.split(':'); const z = finde('anlagen', p[0]); const r = z.melder.find(function (x) { return x.id === p[1]; }); if (r) { r[p[2]] = val; touch(z); if (p[2] === 'einbau') { const td = el.closest('td').nextElementSibling; if (td && td.classList.contains('tausch')) td.outerHTML = tauschZelle(r); const ti = $('.tauschinfo'); if (ti) ti.outerHTML = tauschHinweis(z.melder); } } return; }
     if (el.dataset.gw) { const p = el.dataset.gw.split(':'); const z = finde('anlagen', p[0]); z.gwAnzahl[p[1]] = Math.max(0, Math.min(99, parseInt(val, 10) || 0)); if (z.report) melderNeuAufbauen(z); touch(z); return neuZeichnen(); }
-    if (el.dataset.q) { const p = el.dataset.q.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; stempeln(pj, 'k|' + p[2] + '|' + p[3], t); }); plFertig(ziel); return; }
+    if (el.dataset.q) { const p = el.dataset.q.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; stempeln(pj, 'k|' + p[2] + '|' + p[3], t);
+      if (p[3] === 'geprueft') { if (!val.trim()) pj.quartale[p[2]].geprueft = ''; delete pj.quartale[p[2]].geprueftInfo; stempeln(pj, 'k|' + p[2] + '|geprueftInfo', t); } });
+      if (p[3] === 'geprueft') { const g = geprueftFuer(D, ziel.z, ziel.pjs[0], p[1], p[2]); el.value = g.text; el.title = geprueftTitel(g); }
+      plFertig(ziel); return; }
     if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { if (val) pj.bem[p[2]] = val; else delete pj.bem[p[2]]; stempeln(pj, 'b|' + p[2], t); }); plFertig(ziel); return; }
     if (el.dataset.import != null) {
       const file = el.files[0]; el.value = ''; if (!file) return; const z = finde('anlagen', el.dataset.import);

@@ -607,7 +607,7 @@ async function zentraleAnlegen(kid, tp, name, file, res, rolle) {
 // ---------- Exporte ----------
 function prueflistenDaten(z, jahr) {
   const pj = pruefjahr(z, jahr); const quartale = {};
-  [1, 2, 3, 4].forEach(function (q) { quartale[q] = Object.assign({}, pj.quartale[q] || {}); });
+  [1, 2, 3, 4].forEach(function (q) { const g = geprueftFuer(D, z, pj, jahr, q); quartale[q] = Object.assign({}, pj.quartale[q] || {}, { geprueft: g.text, geprueftKurz: g.kurz }); });
   const zeilen = z.melder.map(function (r) {
     const hk = pj.haken[r.id] || {}; const nmText = [1, 2, 3, 4].filter(function (n) { return hk[n] === 'nm'; }).map(function (n) { const g = (pj.nmGrund || {})[r.id + '_' + n]; return n + 'Q nicht prüfbar' + (g ? ': ' + g : ''); }).join('; ');
     const bem = [pj.bem[r.id] || r.bemerkung || '', nmText].filter(Boolean).join(' · ');

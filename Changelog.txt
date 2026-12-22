@@ -1,6 +1,20 @@
 MX Check – Changelog
 ====================
 
+Version 1.7.2 – Vorabversion 1, 22.12.2026
+------------------------------------------
+Geändert:
+- "Geprüft durch" in der Prüfliste nennt nur noch die Kollegen, die Stunden auf
+  den Auftrag dieser Zentrale gebucht haben, nicht mehr das ganze Team. Kommen
+  Stunden dazu, kommt der Name von selbst dazu. Ohne Stunden bleibt das Feld leer.
+- Eigene Eingaben bei "Geprüft durch" gelten und werden nicht verändert. Feld
+  leeren holt die Namen aus den Stunden zurück. Was schon im Feld steht, bleibt.
+- Haben zwei Kollegen den gleichen Nachnamen, steht der Vorname abgekürzt davor.
+- Excel und PDF: Passen die Namen bei "Geprüft durch" nicht mehr gut lesbar ins
+  Feld, stehen dort die Kürzel. Wer nicht eindeutig in der Mitarbeiterliste
+  steht, bleibt ausgeschrieben.
+- Abgeschlossene Prüfungen und ihr Export bleiben, wie sie sind.
+
 Version 1.7.1 – Vorabversion 3, 22.12.2026
 ------------------------------------------
 Geändert:
