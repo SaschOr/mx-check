@@ -43,7 +43,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
 
   // ---- Bereiche ----
   ok(await bereiche() === 'team listen stunden planung export', 'Prüfung: Reihenfolge ' + await bereiche());
-  ok(await page.$eval('[data-k="pruefung:planung"]', b => b.getAttribute('aria-expanded')) === 'false', 'Planung am Anfang eingeklappt');
+  ok(await page.$('[data-bereich="pruefung:planung"] [data-a="planAnlegen"]') !== null, 'Prüfung ohne Planung: Frage „Planung anlegen?“');
   ok(await page.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y('[data-a="exportZip"]') < y('[data-a="pruefungAbschliessen"]') && y('[data-a="pruefungAbschliessen"]') < y('[data-a="pruefungLoeschen"]'); }), 'Export, Abschließen, Löschen stehen am Ende');
   const rot = await page.$$eval('#main .btn.primaer', l => [...new Set(l.map(b => b.textContent.trim()))].join('|')); ok(rot === 'Prüfliste bearbeiten', 'Prüfung: rot ist nur „Prüfliste bearbeiten“ (' + rot + ')');
   await geh('#/kunde/' + X.k); ok(await bereiche() === 'pruefungen auftraege zentralen daten', 'Kundenblatt: Reihenfolge ' + await bereiche());
@@ -180,10 +180,14 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
     });
     return { schlecht, groessen: [...groessen].sort((a, b) => a - b) };
   });
-  const alleGroessen = new Set(), planung = '#/planung/' + await page.evaluate(() => ((MXApp.daten.planung || []).find(p => !p.geloescht) || { datum: '2026-12-14' }).datum);
+  // Planung mit allem, was sie zeigen kann (geplant, Stunden, Besonderheit), und überschneidende Zeiten im Stundenblatt
+  await page.evaluate(id => { const D = MXApp.daten, p = D.pruefungen.find(p => p.id === id), a = D.auftraege.filter(a => a.pruefungId === id && !a.geloescht && a.zeiten.length); a[1].zeiten[0].von = a[0].zeiten[0].von; a[1].zeiten[0].mitarbeiterId = a[0].zeiten[0].mitarbeiterId; a[1].zeiten[0].datum = a[0].zeiten[0].datum;
+    D.planung.push({ id: 'd1', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: p.ende, kat: 'geplant', geaendert: 1 }, { id: 'd2', pruefungId: id, datum: p.beginn, kat: 'bes', art: 'anst', text: 'Test', geaendert: 1 }, { id: 'd3', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: planTagPlus(p.ende, 42), kat: 'geplant', geaendert: 1 }); }, X.p);
+  await geh('#/stunden/' + X.p); ok(await page.$('.ueberbox') !== null, 'Kontrast-Prüfung sieht auch den Hinweis auf überschneidende Zeiten');
+  const alleGroessen = new Set(), stunden = '#/stunden/' + X.p;
   for (const d of ['hell', 'dunkel']) {
     await page.evaluate(d => designSetzen(d), d); const schlecht = {};
-    for (const s of seiten.concat(planung, '#/pruefliste/' + X.z + '/' + await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p) + '/' + X.p)) { await geh(s); const m = await messen(); Object.assign(schlecht, m.schlecht); m.groessen.forEach(g => alleGroessen.add(g)); }
+    for (const s of seiten.concat(stunden, '#/pruefung/' + X.p, '#/pruefliste/' + X.z + '/' + await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p) + '/' + X.p)) { await geh(s); const m = await messen(); Object.assign(schlecht, m.schlecht); m.groessen.forEach(g => alleGroessen.add(g)); }
     ok(!Object.keys(schlecht).length, 'Kontrast ' + d + ' überall mindestens 4,5 ' + JSON.stringify(schlecht));
   }
   ok([...alleGroessen].every(g => [12, 13, 14, 16, 22].includes(g)), 'Schriftgrößen nur 12/13/14/16/22: ' + [...alleGroessen].sort((a, b) => a - b).join(', '));

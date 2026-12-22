@@ -52,6 +52,11 @@ function kundeOrt(k) { return [k.plz, k.ort].filter(Boolean).join(' '); }
 function plzOrt(t) { const m = String(t || '').trim().match(/^(\d{4,5})\s+(.+)$/); return m ? { plz: m[1], ort: m[2] } : { plz: '', ort: String(t || '').trim() }; }
 function zahl(v) { return (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function minuten(s) { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+// 1.7.0: Minuten, in denen sich zwei Zeiteinträge überschneiden (über Mitternacht zählt „bis“ zum nächsten Tag); 12:00 auf 12:00 = 0
+function minutenDoppelt(x, y) {
+  const spanne = function (z) { const v = minuten(z.von), b = minuten(z.bis); return v == null || b == null ? null : [v, b <= v ? b + 1440 : b]; };
+  const a = spanne(x), b = spanne(y); return a && b ? Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) : 0;
+}
 function stdBerechnen(von, bis, pauseMin) {
   const a = minuten(von), b = minuten(bis); if (a == null || b == null) return 0;
   let d = b - a; if (d < 0) d += 1440; d -= (Number(pauseMin) || 0);
@@ -151,7 +156,6 @@ function rollenRang(z) { if (!z) return 1000; const a = rolleArt(z), n = +rolleN
 const ZENTRALEN = ['FMZ 6000', 'Clunid FMZ6000 D04', 'Clunid FMZ6000 D14', 'Clunid FMZ6000 D21', 'Clunid FMZ6000 D40', 'FMZ 5000', 'FMZ 5000 / Mod S', 'FMZ 5000 / Mod 4', 'FMZ 5000 / Mod 12', 'FMZ 5000 / Mod XL 21HE', 'FMZ 5000 / Mod XL 31HE', 'FMZ 5000 / Mod XL 96', 'FMZ 5000 / Mod XL 128', 'FMZ 4100 / Gab 6', 'FMZ 4100 / Gab 24', 'FMZ 4100 / Gab 24 sub', 'FMZ 4100 / Gab 32', 'FMZ 4100 / Gab 36', 'FMZ 4100 / Gab 96', 'FMZ 4100 / Gab 128', 'FMZ 3000', 'FMZ 2001'];
 const AUFTRAGSARTEN = ['Wartung', 'Inspektion', 'Reparatur', 'Erweiterung', 'Sonstiges'];
 const STATUS = ['geplant', 'in Arbeit', 'abgeschlossen'];
-const KATEGORIEN = { auftrag: 'Auftrag', tuev: 'TÜV', urlaub: 'Urlaub', krank: 'Krank', schulung: 'Schulung', buero: 'Büro', sonst: 'Sonstiges' };
 // Einstellungen aus Startdatei / mitarbeiter.js (window.MXCHECK_*)
 function CFG(n) { return window['MXCHECK_' + n]; }
 const START_MA = Array.isArray(CFG('MITARBEITER')) ? CFG('MITARBEITER').map(function (n) { return String(n).trim(); }).filter(Boolean) : []; // Vorbelegung neuer Datendateien aus mitarbeiter.js im Programmordner (fehlt sie: leer)
@@ -164,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.6.2';
+const VERSION = '1.7.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -424,9 +428,11 @@ async function dateiLaden(handle) {
   // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
   let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster('Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } }
   let sich = null;
-  if (roh && (roh.meta || {}).appVersion !== VERSION) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
+  // 1.7.0: auch, solange noch alte Planungseinträge zu löschen sind (Krank, Urlaub, Schulung). Ohne Sicherung bleiben sie bis zum nächsten Öffnen.
+  const persoenlich = planPersoenlich(roh);
+  if (roh && ((roh.meta || {}).appVersion !== VERSION || persoenlich)) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
   const vorherV = roh ? (roh.meta || {}).appVersion : null;
-  D = normalisieren(roh || leer()); D.meta.appVersion = VERSION; fileHandle = handle; modus = 'datei';
+  D = normalisieren(roh || leer(), { planLassen: persoenlich && ordnerHandle && !sich }); D.meta.appVersion = VERSION; fileHandle = handle; modus = 'datei';
   // 1.4.3: Blieben beim letzten Mal Änderungen nur im Browser (Datendatei war nicht erreichbar), jetzt übernehmen
   let nachgeholt = null;
   try {

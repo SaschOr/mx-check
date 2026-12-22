@@ -94,19 +94,44 @@ tr.art-relais td{background:#effaf1}
 .liste.pruef td.q.akt{background:#fdecee}
 .haken{width:32px;height:24px;border:1px solid #8a9099;border-radius:6px;vertical-align:middle;padding:0;background:#fff;cursor:pointer;font-weight:700;font-size:14px;color:#0a7a2f}
 .haken.an{background:#dcfce7;border-color:#22c55e}
-/* Planung */
-table.planung{border-collapse:collapse;background:#fff;width:100%;font-size:13px}
-.planung th,.planung td{border:1px solid #e1e3e8;padding:3px;vertical-align:top}
-.planung thead th{background:var(--dunkel);color:#fff;font-weight:500;min-width:96px}
-.planung tbody th{text-align:left;white-space:nowrap;background:#f6f6f7;padding:4px 8px}
-.planung td{height:38px;cursor:pointer}
-.planung td:hover{background:#fafafa;outline:2px solid #fca5a5}
-.planung .wstart{border-left:3px solid #888}
-.planung .heute{background:#fff7d6}
-.pe{border-radius:4px;padding:1px 5px;margin:1px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
-.pe.inline{display:inline-block}
-.k-auftrag{background:#dbeafe;color:#1e3a8a}.k-tuev{background:#fee2e2;color:#991b1b}.k-urlaub{background:#dcfce7;color:#166534}
-.k-krank{background:#fde68a;color:#78350f}.k-schulung{background:#ede9fe;color:#5b21b6}.k-buero{background:#e5e7eb;color:#374151}.k-sonst{background:#f3f4f6;color:#374151}
+/* Planung einer Prüfung (1.7.0) */
+.planwerk{margin:0 0 8px}.planwerk .abst{margin-left:auto}.planwrap{max-height:none}
+.plan2{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;background:#fff;font-size:13px}
+.plan2 th,.plan2 td{border-right:1px solid #d9dce1;border-bottom:1px solid #d9dce1;text-align:center;padding:0;height:36px;font-weight:400;overflow:hidden}
+.plan2 th.wer{width:158px;text-align:left;padding:0 10px;font-weight:600;border-left:1px solid #d9dce1;position:sticky;left:0;z-index:2;background:#fff;white-space:nowrap;text-overflow:ellipsis}
+.plan2 thead th,.plan2 thead th.wer{background:var(--dunkel);color:#fff;height:28px}
+.plan2 thead tr+tr th{line-height:1.25;height:40px}
+.plan2 .ws{border-left:2px solid #8d949e}
+.plan2 .su{width:62px;background:#f6f6f7;font-weight:600}
+.plan2 tr.bes td,.plan2 tr.bes th.wer{background:#fafafa}
+.plan2 tr.bes td[data-a]{cursor:pointer}
+.plan2 tfoot td,.plan2 tfoot th.wer{background:#f6f6f7;font-weight:600}
+.plan2 td.heute{box-shadow:inset 2px 0 #f59e0b,inset -2px 0 #f59e0b}
+.plan2 thead th.heute{color:#fcd34d;font-weight:700;box-shadow:inset 2px 0 #f59e0b,inset -2px 0 #f59e0b,inset 0 3px #f59e0b}
+.plan2 .lue{width:52px;background:#ececee;vertical-align:middle}
+.plan2 thead th.su,.plan2 thead th.lue{background:var(--dunkel)}
+.plan2 thead .lue{font-size:12px;line-height:1.25}
+.luek{background:none;border:0;color:var(--text2);font:inherit;font-size:12px;display:inline-flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;padding:4px}
+.luek b{font-size:22px;line-height:1}.luek span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.luek.zu{color:#fff;font-size:16px;line-height:1;padding:0 6px}
+.z{display:flex;align-items:center;justify-content:center;margin:3px;height:29px;border-radius:6px;font:inherit;font-size:13px;font-weight:600;border:1px solid transparent;padding:0;background:none;color:inherit;white-space:nowrap}
+.plan2 button.z{width:calc(100% - 6px);cursor:pointer}
+.z.ist{background:#dcfce7;color:#166534}
+.z.plan{background:#dbeafe;color:#1e3a8a}
+.z.offen{border:1px dashed #8d949e;color:var(--text2);font-weight:500;font-size:12px}
+.z.bes{border-color:#8d949e;color:var(--text);font-weight:500;font-size:12px;height:24px}
+.plan2 button.z.frei:hover{background:#eff6ff}
+.plan2 button.z:focus-visible{outline-offset:-1px}
+.planbox .kz,.planbox .nurkurz,.tagkurz .lg,.beskurz .bes .lg{display:none}
+.tagkurz .kz,.beskurz .bes .kz,.beskurz .nurkurz{display:inline}
+.tagkurz .plan2 .z{margin:3px 1px;font-size:12px}.tagkurz .plan2 button.z{width:calc(100% - 2px)}
+.besliste{color:var(--text2);font-size:13px;margin:10px 0 0}.besliste b{color:var(--text)}
+.planleg{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--text2);font-size:13px;margin:10px 0 2px;align-items:center}
+.planleg .z{display:inline-flex;min-width:30px;height:22px;padding:0 7px;margin:0 6px 0 0;font-size:12px}
+/* Überschneidende Zeiten im Stundenblatt (1.7.0) */
+.ueberbox{margin:8px 0}.ueberbox .wzeile{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}.ueberbox .s{color:var(--pruefen-titel)}.ueberbox a{color:inherit}
+table.stdblatt td.kollision input.sv,table.stdblatt td.kollision select.sv{border-color:#f59e0b;background:#ffe9a8;color:#8f3f08;font-weight:700}
+.warnz{font-weight:700}
 /* Startdialog */
 #start{position:fixed;inset:0;background:rgba(30,30,30,.85);z-index:50;display:flex;align-items:center;justify-content:center}
 #start[hidden]{display:none}
@@ -123,7 +148,14 @@ dialog .feld{margin-bottom:8px}
 .toastknoepfe{display:flex;gap:6px;align-items:center;flex:none}
 .toastzu{background:none;border:0;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.85}.toastzu:hover{opacity:1}
 details summary{cursor:pointer}
-@media print{header,.noprint,.leiste,.kopfzeile,.berpfeil{display:none!important}main{padding:0}.planung td{height:34px}body{background:#fff}}
+@media print{header,.noprint,.leiste,.kopfzeile,.berpfeil{display:none!important}main{padding:0}body{background:#fff}}
+/* Ausdruck der Planung: A4 quer, ohne Farben; das Blatt liegt nur während des Druckens in der Seite */
+@page planung{size:A4 landscape;margin:10mm}
+#druck{display:none}
+@media print{body:has(>#druck)>*:not(#druck){display:none!important}
+#druck{display:block;page:planung;color:#111;font-size:13px}.druckseite+.druckseite{break-before:page}#druck h1{font-size:22px;margin:0}#druck p{margin:6px 0 10px}
+#druck .plan2 th,#druck .plan2 td{background:#fff;color:#111;border-color:#999;height:31px}#druck .plan2 thead th{border-top:1px solid #999}#druck .plan2 thead th,#druck .plan2 tfoot th,#druck .plan2 tfoot td,#druck .plan2 .su,#druck .plan2 .lue{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#druck .plan2 .ws{border-left-color:#333}#druck .z{background:none;color:#111;height:24px}#druck .z.bes{border-color:#555}#druck .tagkurz .plan2{font-size:12px}#druck .tagkurz .z,#druck .tagkurz tfoot td:not(.su){font-size:10px;letter-spacing:-.2px}#druck .luek{color:#333}#druck tr{break-inside:avoid}}
 /* Version 2 */
 .menukopf p{margin:-8px 0 6px;color:var(--text2);font-size:14px}
 .suche.gross{min-width:420px;font-size:16px;padding:9px 12px}
@@ -171,7 +203,6 @@ textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
 dialog .feld textarea{width:100%}
 small.beschr{color:var(--text2);display:inline-block;max-width:340px;white-space:normal}
 .beschrKopf{margin:-4px 0 12px;color:var(--text2);font-size:14px}
-.planung th.heute{background:#fde68a;color:#1f2937}
 /* Stundenblatt wie Stundenvorlage */
 .mareiter .btn small{opacity:.7;margin-left:4px}
 .stdwrap{overflow-x:auto;max-width:100%;border:1px solid var(--rand);border-radius:6px}
@@ -474,13 +505,14 @@ tr.gruppe2 td{background-image:linear-gradient(var(--gruppe),var(--gruppe))}
 .gok{display:inline-flex;color:var(--ok-titel);margin-left:3px;vertical-align:-2px}
 .gok svg{width:13px;height:13px}
 .fbadresse{border-top:1px solid var(--rand);border-bottom:1px solid var(--rand);padding:8px 0;margin:6px 0 10px}
-html.dunkel body .k-krank{background:#4a3c10;color:#fde68a}
-html.dunkel body .k-schulung{color:#c4b5fd}
-html.dunkel body .k-tuev{color:#fca5a5}
-html.dunkel body .k-auftrag{color:#bfdbfe}
 html.dunkel body .haken{border-color:#8a9099}
 html.dunkel body .haken.nm{color:#fdba74}
 html.dunkel body .liste.pruef td.q.akt{background-image:none}
+html.dunkel body .z.ist{background:#163d25;color:#86efac}
+html.dunkel body .z.plan{background:#1e3a66;color:#bfdbfe}
+html.dunkel body .plan2 button.z.frei:hover{background:#232f42}
+html.dunkel body .plan2 thead th.heute{color:#fcd34d}
+html.dunkel body table.stdblatt td.kollision input.sv,html.dunkel body table.stdblatt td.kollision select.sv{background:#5a4510;color:#fed7aa;border-color:#f59e0b}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -519,19 +551,19 @@ html.dunkel .balken{background:#2b2b2b}
 html.dunkel .liste.pruef td.q.akt{background:#33181b}
 html.dunkel .haken{background:#1c1c1c;color:#80f5a7}
 html.dunkel .haken.an{background:#1c3e28}
-html.dunkel table.planung{background:#1c1c1c}
-html.dunkel .planung th,html.dunkel .planung td{border:1px solid #575a62}
-html.dunkel .planung thead th{color:#ffffff}
-html.dunkel .planung tbody th{background:#232325}
-html.dunkel .planung td:hover{background:#212121;outline:2px solid #943c3c}
-html.dunkel .planung .heute{background:#433b1a}
-html.dunkel .k-auftrag{background:#1a2a40;color:#7f99e3}
-html.dunkel .k-tuev{background:#3b1818;color:#e77676}
-html.dunkel .k-urlaub{background:#1c3e28;color:#92e7b2}
-html.dunkel .k-krank{color:#f0ab84}
-html.dunkel .k-schulung{background:#1d1736;color:#9868e4}
-html.dunkel .k-buero{background:#2e3034;color:#d2d8e1}
-html.dunkel .k-sonst{background:#232528;color:#d2d8e1}
+html.dunkel .plan2{background:#1c1c1c}
+html.dunkel .plan2 th,html.dunkel .plan2 td{border-right:1px solid #5c6066;border-bottom:1px solid #5c6066}
+html.dunkel .plan2 th.wer{border-left:1px solid #5c6066;background:#1c1c1c}
+html.dunkel .plan2 thead th,html.dunkel .plan2 thead th.wer{color:#ffffff}
+html.dunkel .plan2 .su{background:#232325}
+html.dunkel .plan2 tr.bes td,html.dunkel .plan2 tr.bes th.wer{background:#212121}
+html.dunkel .plan2 tfoot td,html.dunkel .plan2 tfoot th.wer{background:#232325}
+html.dunkel .plan2 .lue{background:#2b2b2d}
+html.dunkel .luek.zu{color:#ffffff}
+html.dunkel .z.ist{background:#1c3e28;color:#92e7b2}
+html.dunkel .z.plan{background:#1a2a40;color:#7f99e3}
+html.dunkel .plan2 button.z.frei:hover{background:#132133}
+html.dunkel table.stdblatt td.kollision input.sv,html.dunkel table.stdblatt td.kollision select.sv{background:#615225;color:#f7a974}
 html.dunkel .startbox{background:#1c1c1c}
 html.dunkel body{background:#1c1c1c}
 html.dunkel .kundenkarte{background:#1c1c1c}
@@ -544,7 +576,6 @@ html.dunkel .liste.pruef tr.gruppeok td{background:#2b2b2d}
 html.dunkel .stundengitter tr.summe td{background:#232325}
 html.dunkel textarea{background:#1c1c1c}
 html.dunkel textarea:focus{outline:2px solid #275991;border-color:#285690}
-html.dunkel .planung th.heute{color:#b6c3d6}
 html.dunkel table.stdblatt{background:#1c1c1c}
 html.dunkel table.stdblatt th,html.dunkel table.stdblatt td{border-right:1px solid #5d5d5d;border-bottom:1px solid #5d5d5d}
 html.dunkel table.stdblatt thead th{background:#2d2d2d;color:#ececec}
