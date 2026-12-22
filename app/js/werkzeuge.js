@@ -61,7 +61,7 @@ const UPDATE_API = 'https://api.github.com/repos/SaschOr/mx-check/releases/lates
 const UPDATE_API_ALLE = 'https://api.github.com/repos/SaschOr/mx-check/releases?per_page=30'; // Kanal „Vorabversionen“ (1.4.0)
 const UPDATE_SEITE = 'https://github.com/SaschOr/mx-check/releases/latest';
 const UPD_KEY = 'mxcheck-update-ausgeblendet' + PROFIL;
-let updateInfo = null; // {version, url, zip, notizen, datum} oder {fehler}
+let updateInfo = null; // {version, vorab, url, zip, zipName} oder {fehler}
 async function updatePruefen(manuell) {
   if (!window.fetch || (location.protocol !== 'file:' && location.protocol !== 'https:' && location.protocol !== 'http:')) return null;
   try {
@@ -76,7 +76,7 @@ async function updatePruefen(manuell) {
     const v = versionNr(j.tag_name || j.name || '');
     if (!VERSION_RE.test(v)) throw new Error('Unbekannte Versionsangabe');
     const zip = (j.assets || []).find(function (a) { return /\.zip$/i.test(a.name); });
-    updateInfo = { version: v, vorab: !!j.prerelease || istVorab(v), url: j.html_url || UPDATE_SEITE, zip: zip ? zip.browser_download_url : '', zipName: zip ? zip.name : '', notizen: j.body || '', datum: j.published_at || '' };
+    updateInfo = { version: v, vorab: !!j.prerelease || istVorab(v), url: j.html_url || UPDATE_SEITE, zip: zip ? zip.browser_download_url : '', zipName: zip ? zip.name : '' };
   } catch (e) { updateInfo = { fehler: e.name === 'AbortError' ? 'Zeitüberschreitung' : (e.message || 'keine Verbindung') }; }
   updateInfo.geprueft = new Date();
   updateBandZeigen(manuell);
@@ -86,7 +86,7 @@ async function updatePruefen(manuell) {
 function updateNeuer() { return !!(updateInfo && updateInfo.version && versionVergleich(updateInfo.version, VERSION) > 0); }
 function updateBandZeigen(manuell) {
   let band = document.getElementById('updateBand');
-  let weg = null; try { weg = localStorage.getItem(UPD_KEY); } catch (e) { /* egal */ }
+  const weg = lsLesen(UPD_KEY);
   if (!updateNeuer() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
   if (!band) band = bandAnlegen('updateBand');
   band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
@@ -100,7 +100,7 @@ function updateBandZeigen(manuell) {
     if (ordnerHandle) return; e.preventDefault();
     toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter Einstellungen → Programmordner wählen.', 'fehler');
   });
-  band.querySelector('#updateBandZu').onclick = function () { try { localStorage.setItem(UPD_KEY, updateInfo.version); } catch (e) { /* egal */ } band.remove(); };
+  band.querySelector('#updateBandZu').onclick = function () { lsSchreiben(UPD_KEY, updateInfo.version); band.remove(); };
 }
 function updateKarteHtml() {
   let t;
@@ -129,7 +129,7 @@ function updFenster(titel, text, prozent, fertig) {
 }
 async function updateEinspielen(file) {
   if (!ordnerHandle) return toast('Bitte zuerst den Programmordner wählen.', 'fehler');
-  if ((await ordnerHandle.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await ordnerHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Kein Schreibzugriff auf den Programmordner.', 'fehler');
+  if (!(await zugriffErlaubt(ordnerHandle, 'readwrite'))) return toast('Kein Schreibzugriff auf den Programmordner.', 'fehler');
   const zip = await JSZip.loadAsync(file);
   const appEintrag = Object.keys(zip.files).find(function (n) { return /(^|\/)app\/js\/app\.js$/.test(n); });
   if (!appEintrag) return toast('Das ist kein MX-Check-Paket (app/js/app.js fehlt).', 'fehler');
@@ -199,7 +199,7 @@ async function feedbackDateiSchreiben(neuWaehlen, f) {
   }
   if (!window.showSaveFilePicker) return false;
   let hd = neuWaehlen ? null : await kvGet(FB_KEY).catch(function () { return null; });
-  if (hd && (await hd.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await hd.requestPermission({ mode: 'readwrite' })) !== 'granted') hd = null;
+  if (hd && !(await zugriffErlaubt(hd, 'readwrite'))) hd = null;
   if (!hd) {
     const opt = { suggestedName: f ? fbDateiname(f.name, f.version) : 'MX-Check-Feedback.txt', types: [{ description: 'Textdatei', accept: { 'text/plain': ['.txt'] } }] };
     if (fileHandle) opt.startIn = fileHandle;
@@ -212,7 +212,7 @@ async function feedbackDateiSchreiben(neuWaehlen, f) {
 
 const FB_MAIL = 'mxcheck.feedback@gmail.com';
 function fbBetreff(f) { return '[MX Check ' + String(f.version || VERSION).replace(/^\D+/, '') + (CFG('TEST') ? ' Test' : '') + '] ' + (f.art || 'Feedback') + ' – ' + (f.name || 'ohne Name'); }
-function fbBildname(f) { const z = new Date(f.zeit); const p = function (n) { return ('0' + n).slice(-2); }; return fbDateiname(f.name, f.version).replace(/\.txt$/, '') + '_' + z.getFullYear() + '-' + p(z.getMonth() + 1) + '-' + p(z.getDate()) + '_' + p(z.getHours()) + p(z.getMinutes()) + p(z.getSeconds()) + '.png'; }
+function fbBildname(f) { const z = new Date(f.zeit); return fbDateiname(f.name, f.version).replace(/\.txt$/, '') + '_' + z.getFullYear() + '-' + zwei(z.getMonth() + 1) + '-' + zwei(z.getDate()) + '_' + zwei(z.getHours()) + zwei(z.getMinutes()) + zwei(z.getSeconds()) + '.png'; }
 function browserInfo() {
   const ua = navigator.userAgent || ''; let m, b = 'unbekannter Browser';
   if ((m = ua.match(/Edg\/(\d+)/))) b = 'Edge ' + m[1];
@@ -313,11 +313,11 @@ AKT.feedback = function () {
   const onOk = async function (dlg, wert) {
     const text = $('#fbText').value.trim(); if (!text) return toast('Kein Text eingegeben, nichts gespeichert.', 'fehler');
     const name = $('#fbName').value.trim(); if (!name) return toast('Bitte deinen Namen eintragen, damit Rückfragen möglich sind. Nichts gespeichert.', 'fehler');
-    try { localStorage.setItem('mxflow-fbname', name); } catch (e) { /* ignorieren */ }
+    lsSchreiben('mxflow-fbname', name);
     const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
     const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
     const jetzt = new Date();
-    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + ('0' + jetzt.getHours()).slice(-2) + ':' + ('0' + jetzt.getMinutes()).slice(-2), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), darstellung: darstellungInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
+    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + zwei(jetzt.getHours()) + ':' + zwei(jetzt.getMinutes()), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), darstellung: darstellungInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
     const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
     D.feedback.push(fbNeu); speichern();
     let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
@@ -328,7 +328,7 @@ AKT.feedback = function () {
   onOk.werte = ['mail', 'eml'];
   dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit, Browser (' + h(browserInfo()) + ') und Darstellung (' + h(darstellungInfo()) + ') gespeichert.</p>' +
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
-    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || localStorage.getItem('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
+    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || lsLesen('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
     feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
     feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea>') +
     '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
@@ -453,10 +453,12 @@ const DLG_FB = '<button type="button" class="btn klein dezent dlgfb" data-a="fee
 function dialog(html, onOk, el) {
   const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + html + '</form>'; if (!el) dlgFeedback(dlg);
   dlg.oncancel = null; dlg.onsubmit = null;
-  dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && ((w === 'mail' && onOk.mitMail) || (onOk.werte && onOk.werte.indexOf(w) >= 0)))) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
+  dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && onOk.werte && onOk.werte.indexOf(w) >= 0)) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
   dlg.returnValue = ''; dlg.showModal();
   dlgFokus(dlg);
 }
+// übliche Knopfzeile eines Fensters: Hauptaktion + Abbrechen
+function dlgLeiste(text) { return '<div class="leiste"><button class="btn primaer" value="ok">' + text + '</button><button class="btn dezent" value="abbr">Abbrechen</button></div>'; }
 function dlgFeedback(dlg) {
   let l = $$('.leiste', dlg).pop();
   if (!l || !l.querySelector('button[value]')) { l = document.createElement('div'); l.className = 'dlgfuss'; dlg.firstChild.appendChild(l); }
@@ -558,8 +560,8 @@ async function pruefungDateien(p) {
   return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files, ohneMelder: ohne };
 }
 async function stundenPruefungBlob(p) {
-  const ag = auftraegeDerPruefung(p); const au = ag.haupt.concat(ag.zusatz); if (!au.length) return null;
-  return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, p.art + ' Q' + p.quartal + '/' + p.jahr)) };
+  const au = auftraegeDerPruefung(p).alle; if (!au.length) return null;
+  return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, pruefungKurz(p))) };
 }
 
 // ---------- Benutzer: Wer arbeitet an diesem PC? (1.4.0) ----------
@@ -572,10 +574,10 @@ function benutzerMa(b) {
   if (!b || !D) return null;
   let m = b.maId ? finde('mitarbeiter', b.maId) : null; if (m && m.zusammengefuehrtMit) m = finde('mitarbeiter', m.zusammengefuehrtMit);
   if (m && !m.geloescht) return m;
-  const k = maSchluessel([b.vorname, b.nachname].filter(Boolean).join(' '));
-  return alle('mitarbeiter').find(function (x) { return maSchluessel(x.name) === k; }) || null;
+  const k = normText(maNameAus(b));
+  return alle('mitarbeiter').find(function (x) { return normText(x.name) === k; }) || null;
 }
-function benutzerName(b) { const m = benutzerMa(b); return m ? m.name : [b.vorname, b.nachname].filter(Boolean).join(' '); }
+function benutzerName(b) { const m = benutzerMa(b); return m ? m.name : maNameAus(b); }
 function benutzerKuerzel(b) { if (!b) return ''; const m = benutzerMa(b); return m ? maKuerzel(m) : (String(b.kuerzel || '').trim() || maInitialen(b)); }
 function kopfBenutzer() {
   const k = $('#benutzerKnopf'); if (!k) return; const b = benutzer();
@@ -619,18 +621,18 @@ function benutzerSetzen(w) {
   if (!b) {
     let maId = w.maId || '';
     if (!maId && w.aufnehmen && D) {
-      const key = maSchluessel([w.vorname, w.nachname].filter(Boolean).join(' '));
-      let m = alle('mitarbeiter').find(function (x) { return maSchluessel(x.name) === key; });
-      if (!m) { const ali = D.mitarbeiter.find(function (x) { return x.zusammengefuehrtMit && x.zusammenVonHand && maSchluessel(x.name) === key; }); if (ali) { m = finde('mitarbeiter', ali.zusammengefuehrtMit); if (m && m.geloescht) m = null; } } // 1.5.1: zusammengeführter Name
+      const key = normText(maNameAus(w));
+      let m = alle('mitarbeiter').find(function (x) { return normText(x.name) === key; });
+      if (!m) { const ali = maAlias(key); if (ali) { m = finde('mitarbeiter', ali.zusammengefuehrtMit); if (m && m.geloescht) m = null; } } // 1.5.1: zusammengeführter Name
       if (!m) { m = { id: uid(), vorname: w.vorname, nachname: w.nachname, kuerzel: w.kuerzel || '', aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m); D.mitarbeiter.push(m); speichern(); }
       maId = m.id;
     }
     const m = maId ? finde('mitarbeiter', maId) : null;
     const dt = m ? { maId: m.id, vorname: m.vorname || '', nachname: m.nachname || '', kuerzel: m.kuerzel || '' } : { maId: '', vorname: w.vorname || '', nachname: w.nachname || '', kuerzel: w.kuerzel || '' };
-    const key = maSchluessel([dt.vorname, dt.nachname].filter(Boolean).join(' '));
-    b = ES.benutzer.find(function (x) { return (dt.maId && x.maId === dt.maId) || maSchluessel([x.vorname, x.nachname].filter(Boolean).join(' ')) === key; });
+    const key = normText(maNameAus(dt));
+    b = ES.benutzer.find(function (x) { return (dt.maId && x.maId === dt.maId) || normText(maNameAus(x)) === key; });
     // neuer Benutzer übernimmt die bisherige Darstellung dieses PCs
-    if (!b) { b = { id: uid(), design: ES.gast.design, exportHinweis: ES.gast.exportHinweis, bereiche: ES.gast.bereiche && JSON.parse(JSON.stringify(ES.gast.bereiche)) }; ES.benutzer.push(b); }
+    if (!b) { b = { id: uid(), design: ES.gast.design, exportHinweis: ES.gast.exportHinweis, bereiche: kopie(ES.gast.bereiche) }; ES.benutzer.push(b); }
     Object.assign(b, dt); b.geaendert = Date.now();
   }
   ES.aktuell = b.id; ES.spaeter = false; esSpeichern(); designAnwenden(); kopfBenutzer();
@@ -674,7 +676,7 @@ function benutzerWechselnDialog() {
   const b = benutzer();
   dialog('<h3>Benutzer wechseln</h3><p class="hinweis">Jeder Benutzer hat eigene Einstellungen (Darstellung, Export-Erinnerung). Es gibt kein Passwort: der Name dient nur dazu, Exporte zuzuordnen.</p>' +
     (b ? '<p>Zurzeit angemeldet: <b>' + h(benutzerName(b)) + '</b> (' + h(benutzerKuerzel(b)) + ')</p>' : '<p>Zurzeit ohne Namen.</p>') + namensWahlHtml(true, true) +
-    '<div class="leiste"><button class="btn primaer" value="ok">Übernehmen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', function () {
+    dlgLeiste('Übernehmen'), function () {
     const w = namensWahlLesen(); if (!w) return;
     const nb = benutzerSetzen(w); toast(nb ? 'Angemeldet als ' + benutzerName(nb) : 'Ohne Namen angemeldet', 'ok');
     if (nb && !hinweisVerstanden()) setTimeout(function () { ersterStartDialog(); }, 30);

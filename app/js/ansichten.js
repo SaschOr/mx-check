@@ -1,4 +1,4 @@
-/* MX Check – Router, Bausteine und Ansichten (Hauptmenü, Kunde, Zentrale, Prüfung, Prüfliste, Auftrag, Stundenblatt, Planung, Einstellungen) */
+/* MX Check – Router, Bausteine und Ansichten (Hauptmenü, Kunde, Zentrale, Prüfung, Prüfliste, Auftrag, Stundenblatt, Planung) */
 // Teil des Hauptprogramms (bis 1.3.2 alles in app.js). Alle Teile teilen sich einen gemeinsamen Gültigkeitsbereich
 // und werden von app/start.js in fester Reihenfolge geladen. Die Reihenfolge dort nicht ändern.
 'use strict';
@@ -54,10 +54,10 @@ function fokusInhalt(vorher) {
 const BER_KEY = 'mxcheck-bereiche' + PROFIL; // bis 1.6.0-vorab.2: je PC; wird einmal vom Benutzer übernommen
 function ber() {
   let b = bEinst('bereiche'); if (b && b.offen && b.folge) return b;
-  try { b = JSON.parse(localStorage.getItem(BER_KEY) || 'null'); } catch (e) { b = null; }
+  try { b = JSON.parse(lsLesen(BER_KEY) || 'null'); } catch (e) { b = null; }
   if (!b || !b.offen || !b.folge) return { offen: {}, folge: {} };
   // ohne neuen Zeitstempel: sonst würde ein alter Stand dieses PCs die übrigen Einstellungen auf dem Stick überschreiben
-  (benutzer() || ES.gast).bereiche = b; esSpeichern(); try { localStorage.removeItem(BER_KEY); } catch (e) { /* egal */ }
+  (benutzer() || ES.gast).bereiche = b; esSpeichern(); lsLoeschen(BER_KEY);
   return b;
 }
 function berSetzen(b) { bEinstSetzen('bereiche', b); }
@@ -133,6 +133,7 @@ function hinweisAnzeige(eintraege) {
 }
 // Suche in Aufbau/Prüfliste: 1.3.0 auch Modul, Loop und Adresse (z. B. „GW“, „S1-M7“)
 function melderSuchfelder(r, mitBem) { return [r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau, r.modul, r.loop, r.adresse].concat(mitBem ? [r.bemerkung] : []); }
+function suchfeld(k) { return '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="' + k + '" value="' + h(ui.filter[k] || '') + '">'; }
 // Umfang nach Zeilenart, z. B. „173 Loop · 10 GW · 23 StLi · 3 Relais · 37 Aktoren“
 function umfangText(z) {
   const n = {}; z.melder.forEach(function (r) { const k = r.art === 'steuer' ? 'stli' : r.art; n[k] = (n[k] || 0) + 1; });
@@ -147,7 +148,8 @@ function zName(z) { return z ? zKurztitel(z) + (z.tp ? ' (' + z.tp + ')' : '') :
 function maName(id) { const m = finde('mitarbeiter', id); return m ? m.name : '?'; }
 function maSortiert() { return alle('mitarbeiter').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }); }); }
 function aktiveMA() { return maSortiert().filter(function (m) { return m.aktiv !== false; }); }
-function zentralenVon(kid) { return alle('anlagen').filter(function (z) { return z.kundeId === kid; }).sort(zSortierung); }
+function vonKunde(k, kid) { return alle(k).filter(function (x) { return x.kundeId === kid; }); }
+function zentralenVon(kid) { return vonKunde('anlagen', kid).sort(zSortierung); }
 // Summe der Stunden einer Liste von Zeiteinträgen (fehlende Werte zählen 0)
 function stdSumme(zeiten) { return zeiten.reduce(function (s, z) { return s + (Number(z.std) || 0); }, 0); }
 function stdVonMa(a, maId) { return stdSumme(a.zeiten.filter(function (z) { return z.mitarbeiterId === maId; })); }
@@ -200,9 +202,9 @@ VIEWS.menu = function () {
       // Stand im laufenden Quartal; „Zuletzt“ nur, wenn es dort keine Prüfung gibt
       const pr = pruefungenVon(k.id), q = quartalNr(heute()), qs = quartalStand(pr, q), letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; });
       return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
-        '<small>' + zs.length + ' Zentrale' + (zs.length === 1 ? '' : 'n') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
-        '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(letzte.art) + ' Q' + letzte.quartal + '/' + letzte.jahr + '</small>' : '') +
-        (of ? '<small><span class="rot">' + of + (of === 1 ? ' offener Auftrag' : ' offene Aufträge') + '</span></small>' : '') + '</a>';
+        '<small>' + mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
+        '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
+        (of ? '<small><span class="rot">' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</span></small>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>');
 };
 
@@ -211,8 +213,8 @@ VIEWS.kunde = function (id) {
   const k = finde('kunden', id); if (!k || k.geloescht) return '<p>Kunde nicht gefunden. <a href="#/menu">Zum Hauptmenü</a></p>';
   const zs = zentralenVon(id);
   const jahr = ui.jahr[id] || aktJahr();
-  const pr = alle('pruefungen').filter(function (p) { return p.kundeId === id; });
-  const au = auftraegeSortieren(alle('auftraege').filter(function (a) { return a.kundeId === id; }));
+  const pr = vonKunde('pruefungen', id);
+  const au = auftraegeSortieren(vonKunde('auftraege', id));
   const B = 'kunde:' + id + ':';
   const jahreMit = Array.from(new Set(pr.map(function (p) { return p.jahr; }))).filter(function (j) { return j !== jahr; }).sort().reverse();
   return pfadZeile(null, [['#/menu', 'Hauptmenü']]) + '<h2><span class="kname">' + h(k.name) + '</span> <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' + hinweisFeld('kunde', k, 'Kunde') +
@@ -274,10 +276,10 @@ function auftragsTabelle(list, ohneKunde) {
   return '<div class="breitwrap"><table class="liste"><thead><tr><th>Auftragsnr.</th>' + (ohneKunde ? '' : '<th>Kunde</th>') + '<th>Zentrale</th><th>Art</th><th>Zeitraum</th><th class="r">Richtzeit</th><th class="r">Ist</th><th class="r">Rest</th><th>Belastung</th><th>Status</th></tr></thead><tbody>' +
     list.map(function (a) {
       const i = ist(a), r = Number(a.richtzeit) || 0;
-      return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><a class="zeilenlink" href="#/auftrag/' + a.id + '">' + h(a.auftragsnummer || '(ohne Nr.)') + '</a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
+      return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><a class="zeilenlink" href="#/auftrag/' + a.id + '">' + h(auftragNr(a)) + '</a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
     }).join('') + '</tbody>' + (function () {
       const S = summen(list), RZ = S.rz, I = S.ist;
-      return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></div><small>' + S.prozent + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
+      return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + mehrzahl(list.length, 'Auftrag', 'Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></div><small>' + S.prozent + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
     })() + '</table></div>';
 }
 
@@ -288,8 +290,10 @@ function pruefungVon(a) { const p = a.pruefungId && finde('pruefungen', a.pruefu
 function prNr(p) { return p.jahr * 10 + p.quartal; } // 20264 = 4. Quartal 2026
 function neuestePruefungZuerst(a, b) { return prNr(b) - prNr(a); }
 function pruefungTitel(p) { return p.art + ' ' + p.jahr + ' Q' + p.quartal; }
+function pruefungKurz(p) { return p.art + ' Q' + p.quartal + '/' + p.jahr; }
+function auftragNr(a) { return a.auftragsnummer || '(ohne Nr.)'; }
 function quartalNr(d) { const x = parseIso(d); return x.getFullYear() * 10 + Math.floor(x.getMonth() / 3) + 1; }
-function pruefungenVon(kid) { return alle('pruefungen').filter(function (p) { return p.kundeId === kid; }).sort(neuestePruefungZuerst); }
+function pruefungenVon(kid) { return vonKunde('pruefungen', kid).sort(neuestePruefungZuerst); }
 // laufende Prüfung: offene Prüfung im aktuellen Quartal, sonst die neueste offene (nicht in der Zukunft); abgeschlossene nie (1.2.1)
 function laufendePruefung(kid) {
   const pr = pruefungenVon(kid), q = quartalNr(heute());
@@ -299,10 +303,9 @@ function auftraegeDerPruefung(p) {
   const zs = zentralenVon(p.kundeId);
   const zi = function (a) { const i = zs.findIndex(function (z) { return z.id === a.zentraleId; }); return i < 0 ? 99 : i; };
   const au = alle('auftraege').filter(function (a) { return a.pruefungId === p.id; });
-  return {
-    haupt: au.filter(istHauptauftrag).sort(function (x, y) { return zi(x) - zi(y); }),
-    zusatz: au.filter(function (a) { return !istHauptauftrag(a); }).sort(function (x, y) { return (x.beginn || '').localeCompare(y.beginn || '') || String(x.auftragsnummer || '').localeCompare(String(y.auftragsnummer || '')); })
-  };
+  const haupt = au.filter(istHauptauftrag).sort(function (x, y) { return zi(x) - zi(y); });
+  const zusatz = au.filter(function (a) { return !istHauptauftrag(a); }).sort(function (x, y) { return (x.beginn || '').localeCompare(y.beginn || '') || String(x.auftragsnummer || '').localeCompare(String(y.auftragsnummer || '')); });
+  return { haupt: haupt, zusatz: zusatz, alle: haupt.concat(zusatz) };
 }
 // Auswahl „Gehört zu Prüfung“ (1.2.1): offene + laufendes/letztes Jahr, neueste oben; Rest hinter „Ältere Prüfungen …“
 function pruefungOpt(p) { return { v: p.id, t: pruefungTitel(p) + (p.status === 'abgeschlossen' ? ' (abgeschlossen)' : '') }; }
@@ -340,19 +343,19 @@ function zuordnungsVorschlaege(kid) {
 function vorschlagHtml(v) {
   const n = v.auftraege.length, p = v.p;
   const ids = v.auftraege.map(function (a) { return a.id; }).join(',');
-  return '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> <span>' + (n === 1 ? '1 Auftrag hat' : n + ' Aufträge haben') + ' Zeiten in Q' + p.quartal + ' ' + p.jahr + ' (' + v.auftraege.map(function (a) { return h(a.auftragsnummer || '(ohne Nr.)'); }).join(', ') + '). ' +
+  return '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> <span>' + mehrzahl(n, 'Auftrag hat', 'Aufträge haben') + ' Zeiten in Q' + p.quartal + ' ' + p.jahr + ' (' + v.auftraege.map(function (a) { return h(auftragNr(a)); }).join(', ') + '). ' +
     (n === 1 ? 'Ihn' : 'Sie') + ' der ' + h(p.art) + ' Q' + p.quartal + ' zuordnen?</span> <button class="btn klein" data-a="zuordnenJa" data-p="' + p.id + '" data-ids="' + ids + '">Zuordnen</button> <button class="btn klein" data-a="zuordnenNein" data-ids="' + ids + '">So lassen</button></div>';
 }
 function auftragsBlock(schluessel, titel, zusatzKopf, list, offenStd, inhaltVorn) {
   const offen = ui.auOffen[schluessel] !== undefined ? ui.auOffen[schluessel] : offenStd;
   return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + schluessel + '" data-std="' + (offenStd ? 1 : 0) + '"><summary><b>' + h(titel) + '</b> ' + zusatzKopf +
-    ' <small>(' + list.length + (list.length === 1 ? ' Auftrag' : ' Aufträge') + ')</small> ' + (list.length ? summenHtml(list) : '') + '</summary>' + (inhaltVorn || '') + auftragsTabelle(list, true) + '</details>';
+    ' <small>(' + mehrzahl(list.length, 'Auftrag', 'Aufträge') + ')</small> ' + (list.length ? summenHtml(list) : '') + '</summary>' + (inhaltVorn || '') + auftragsTabelle(list, true) + '</details>';
 }
 function kundenAuftraege(kid, au) {
   const lauf = laufendePruefung(kid);
   let html = '';
   pruefungenVon(kid).forEach(function (p) {
-    const g = auftraegeDerPruefung(p); const list = g.haupt.concat(g.zusatz);
+    const list = auftraegeDerPruefung(p).alle;
     if (!list.length && p !== lauf) return;
     html += auftragsBlock(kid + ':' + p.id, pruefungTitel(p), STATUS_TAG(p.status) + ' <a class="klein" href="#/pruefung/' + p.id + '">zur Prüfung</a>', list, p.status !== 'abgeschlossen', '');
   });
@@ -429,7 +432,7 @@ VIEWS.zentrale = function (id, modusZ) {
     '<h2>' + h(zKurztitel(z)) + ' <small>' + h(z.tp) + ' · ' + h(zentralenArt(z)) + '</small></h2>' +
     '<div class="tabs"><a class="tab ' + (bearbeiten ? '' : 'aktiv') + '" href="#/zentrale/' + id + '">Ansehen</a><a class="tab ' + (bearbeiten ? 'aktiv' : '') + '" href="#/zentrale/' + id + '/bearbeiten">Bearbeiten</a></div>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }]) + hinweisFeld('anlage', z, 'Zentrale');
-  const suche = '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="m' + id + '" value="' + h(ui.filter['m' + id] || '') + '">';
+  const suche = suchfeld('m' + id);
   if (!bearbeiten) {
     const gruppen = new Set(z.melder.map(gruppenSchluessel).filter(Boolean)).size;
     const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert);
@@ -478,14 +481,15 @@ function exportPfadBeispiel(p) {
 const PR_COLS = '<colgroup><col style="width:30%"><col style="width:34%"><col style="width:20%"><col style="width:16%"></colgroup>';
 function prZentrale(z) { return z ? '<b>' + h(zKurztitel(z)) + '</b><br><small>' + h(z.tp) + '</small>' : '<small>ohne Zentrale</small>'; }
 function prAuftrag(a) {
-  const nr = h(a.auftragsnummer || '(ohne Nr.)'), std = zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.';
+  const nr = h(auftragNr(a)), std = zahl(ist(a)) + ' / ' + zahl(a.richtzeit) + ' Std.';
   return a.beschreibung ? '<a href="#/auftrag/' + a.id + '"><b>' + h(a.beschreibung) + '</b></a><br><small>' + nr + ' · ' + std + '</small>'
     : '<a href="#/auftrag/' + a.id + '"><b>' + nr + '</b></a><br><small>' + std + '</small>';
 }
 // 1.5.0: Abschließen / Wieder öffnen
 function standDatum(p) { return p.stand && p.stand.am ? new Date(p.stand.am).toLocaleDateString('de-DE') : ''; }
+function standText(p) { return p.stand.migriert ? 'beim Update auf 1.5.0' : 'am ' + standDatum(p); }
 function standBlock(p) {
-  if (eingefroren(p)) return '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + (p.stand.migriert ? 'beim Update auf 1.5.0 ' : 'am ' + standDatum(p) + ' ') + 'eingefroren</b>' +
+  if (eingefroren(p)) return '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + standText(p) + ' eingefroren</b>' +
     '<p>Melderliste, Haken und Kopf der Prüflisten bleiben so, auch wenn die Zentralen später geändert oder neu aus einem Report eingelesen werden. Ansehen und Exportieren geht weiter, ändern erst nach „Wieder öffnen“.</p>' +
     '<div class="leiste"><button class="btn" data-a="pruefungWiederOeffnen" data-id="' + p.id + '">Wieder öffnen …</button></div></div>';
   return p.stand ? '<div class="hinweisbox standbox"><b>Wieder geöffnet</b><p>Diese Prüfung arbeitet weiter mit dem eingefrorenen Melderstand vom ' + standDatum(p) + '. Haken und Kopf sind wieder änderbar; spätere Änderungen am Aufbau der Zentralen gelten hier nicht. ' +
@@ -494,7 +498,7 @@ function standBlock(p) {
 VIEWS.pruefung = function (id) {
   const p = finde('pruefungen', id); if (!p || p.geloescht) return '<p>Prüfung nicht gefunden.</p>';
   const zs = pruefungZentralen(p); const zu = eingefroren(p);
-  const ag = auftraegeDerPruefung(p); const au = ag.haupt, alleAu = ag.haupt.concat(ag.zusatz);
+  const ag = auftraegeDerPruefung(p); const au = ag.haupt, alleAu = ag.alle;
   const B = 'pruefung:' + id + ':';
   const pTeam = p.mitarbeiter = p.mitarbeiter || [];
   const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
@@ -557,7 +561,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const pr = pruefungId && finde('pruefungen', pruefungId);
   // 1.5.0: Prüfung mit eigenem Stand → Melderliste und Prüfliste aus dem Stand
   const se = standEintrag(pr, id);
-  if (pr && pr.stand && !se) return pfadZeile(pr.kundeId, [['#/pruefung/' + pr.id, pr.art + ' Q' + pr.quartal + '/' + pr.jahr]]) + '<p class="leer">Diese Zentrale gehört nicht zum eingefrorenen Stand der Prüfung (später angelegt).</p>';
+  if (pr && pr.stand && !se) return pfadZeile(pr.kundeId, [['#/pruefung/' + pr.id, pruefungKurz(pr)]]) + '<p class="leer">Diese Zentrale gehört nicht zum eingefrorenen Stand der Prüfung (später angelegt).</p>';
   const z = se ? standZentrale(pr, se) : finde('anlagen', id); if (!z || (!se && z.geloescht)) return '<p>Zentrale nicht gefunden.</p>';
   const pj = pruefjahr(z, jahr);
   const aq = pr ? pr.quartal : (ui.quartal[id] || aktQuartal()); // nur dieses Quartal ist bearbeitbar
@@ -577,10 +581,10 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const back = pr ? '#/pruefung/' + pr.id : '#/zentrale/' + id;
   const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert);
   const kq = pj.quartale[aq] || {}; const kopfText = [['Zeitraum', kq.zeitraum], ['Arbeitsauftrag', kq.arbeitsauftrag], ['Geprüft durch', kq.geprueft]].map(function (x) { return x[0] + ' <b>' + h(x[1] || '–') + '</b>'; }).join(' · ');
-  return pfadZeile(z.kundeId, [[back, pr ? pr.art + ' Q' + pr.quartal + '/' + pr.jahr : 'Zentrale']]) +
+  return pfadZeile(z.kundeId, [[back, pr ? pruefungKurz(pr) : 'Zentrale']]) +
     '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }, { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) +
-    (zu ? '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + (pr.stand.migriert ? 'beim Update auf 1.5.0' : 'am ' + standDatum(pr)) + ' eingefroren</b><p>Nur ansehen und exportieren. Ändern nach „Wieder öffnen“ auf der Seite der <a href="#/pruefung/' + pr.id + '">' + h(pr.art) + '</a>.</p></div>' :
+    (zu ? '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + standText(pr) + ' eingefroren</b><p>Nur ansehen und exportieren. Ändern nach „Wieder öffnen“ auf der Seite der <a href="#/pruefung/' + pr.id + '">' + h(pr.art) + '</a>.</p></div>' :
       se ? '<div class="hinweisbox standbox"><b>Wieder geöffnet – eingefrorener Melderstand vom ' + standDatum(pr) + '</b><p>Haken, Bemerkungen und Kopf sind änderbar. Änderungen am Aufbau der Zentrale gelten hier nicht.</p></div>' :
       sp ? '<div class="hinweisbox standbox"><b>' + aq + '. Quartal nur zum Ansehen</b><p>Es gehört zur ' + (eingefroren(sp) ? 'abgeschlossenen ' : '') + '<a href="#/pruefliste/' + z.id + '/' + h(jahr) + '/' + sp.id + '">' + h(pruefungTitel(sp)) + '</a> mit eigenem Stand. Dort ansehen' + (eingefroren(sp) ? ' oder nach „Wieder öffnen“ ändern' : ' und ändern') + '.</p></div>' : '') +
     klappe('pruefliste:kopf', false, '<b>Prüflisten-Kopf</b> ' + aq + '. Quartal: ' + kopfText, '<table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -589,7 +593,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
     // 1.6.0: eine Leiste (bleibt beim Scrollen oben): Stand, Quartal, Suche, Filter, Abhaken, Export
     '<div class="plleiste"><div class="leiste"><span class="plstand" title="' + (st.nm ? 'davon ' + st.nm + ' nicht prüfbar' : '') + '"><span><b>' + aq + '. Quartal:</b> ' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (st.nm ? ' <small>(' + st.nm + ' n.m.)</small>' : '') + '</span><span class="balken"><i style="width:' + (st.soll ? Math.round(st.ist / st.soll * 100) : 0) + '%"></i></span></span>' +
     (pr ? '' : [1, 2, 3, 4].map(function (n) { return '<button class="btn' + (aq === n ? ' aktivbtn' : '') + '" data-a="quartal" data-id="' + id + '" data-q="' + n + '" aria-pressed="' + (aq === n) + '">' + n + 'Q</button>'; }).join('')) +
-    '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="p' + id + '" value="' + h(ui.filter['p' + id] || '') + '">' +
+    suchfeld('p' + id) +
     '<label class="chk"><input type="checkbox" data-filterchk="po' + id + '"' + (nurOffen ? ' checked' : '') + '> ' + (art === 'Inspektion' ? 'nur Gruppen ohne geprüften Melder' : 'nur offene') + '</label>' +
     (art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten in ' + aq + 'Q abhaken</button>' : '') +
     (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="0">Haken in ' + aq + 'Q zurücksetzen …</button>') +
@@ -628,7 +632,7 @@ VIEWS.auftrag = function (id) {
   const mas = a.mitarbeiter.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
   const tage = Array.from(new Set(a.zeiten.map(function (z) { return z.datum; }))).sort();
   const prf = a.pruefungId && finde('pruefungen', a.pruefungId);
-  return pfadZeile(a.kundeId, [['#/kunde/' + a.kundeId, 'Kundenblatt']].concat(prf ? [['#/pruefung/' + prf.id, prf.art + ' Q' + prf.quartal + '/' + prf.jahr]] : [])) +
+  return pfadZeile(a.kundeId, [['#/kunde/' + a.kundeId, 'Kundenblatt']].concat(prf ? [['#/pruefung/' + prf.id, pruefungKurz(prf)]] : [])) +
     '<h2>Auftrag ' + h(a.auftragsnummer || '(ohne Nummer)') + ' <small>' + h(a.art) + ' · ' + h(zName(finde('anlagen', a.zentraleId))) + '</small></h2>' + (a.beschreibung ? '<p class="beschrKopf">' + h(a.beschreibung) + '</p>' : '') +
     '<div class="kennzahlen"><div><b>' + zahl(r) + '</b>Richtzeit (Std.)</div><div><b>' + zahl(i) + '</b>verbraucht</div><div class="' + (r - i < 0 ? 'rot' : '') + '"><b>' + zahl(r - i) + '</b>noch übrig</div><div style="min-width:220px"><b>' + (r ? Math.round(i / r * 100) + ' %' : '–') + '</b>Belastung' + belastungsBalken(a) + '</div></div>' +
     '<div class="karte"><div class="raster">' +
@@ -669,23 +673,26 @@ function maAuswahl(a, prf) {
 // ---------- Stundenblatt (wie Stundenvorlage) ----------
 function zeitNorm(v) {
   v = String(v || '').trim().replace(/[.,;h ]/g, ':'); if (!v) return '';
-  let m = v.match(/^(\d{1,2}):(\d{1,2})$/); if (m) return ('0' + m[1]).slice(-2) + ':' + ('0' + m[2]).slice(-2);
+  let m = v.match(/^(\d{1,2}):(\d{1,2})$/); if (m) return zwei(m[1]) + ':' + zwei(m[2]);
   m = v.match(/^(\d{1,4})$/); if (!m) return null;
   const d = m[1]; let hh, mm;
   if (d.length <= 2) { hh = +d; mm = 0; } else { hh = +d.slice(0, d.length - 2); mm = +d.slice(-2); }
-  if (hh > 23 || mm > 59) return null; return ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2);
+  if (hh > 23 || mm > 59) return null; return zwei(hh) + ':' + zwei(mm);
 }
+// Wochenauswahl in Stundenblatt und Planung; ohne eigene Wahl so viele Wochen, wie der Zeitraum der Prüfung braucht (höchstens 6)
+function wochenFuer(p) { return Math.min(6, Math.max(1, Math.ceil((parseIso(p.ende) - montag(parseIso(p.beginn))) / 864e5 / 7 + 0.01))); }
+function wochenKnoepfe(auswahl, akt, aktion) { return auswahl.map(function (n) { return '<button class="btn ' + (akt === n ? 'aktivbtn' : '') + '" data-a="' + aktion + '" data-v="' + n + '">' + n + ' Wo.</button>'; }).join(''); }
 VIEWS.stunden = function (pid, maId) {
   let p = finde('pruefungen', pid); let au = null;
   if (!p || p.geloescht) { au = finde('auftraege', pid); if (!au || au.geloescht) return '<p>Nicht gefunden.</p>'; }
   const teamIds = p ? (p.mitarbeiter || []) : au.mitarbeiter;
   const team = teamIds.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
-  const rows = p ? auftraegeDerPruefung(p) : { haupt: [au], zusatz: [] }; const alleA = rows.haupt.concat(rows.zusatz);
+  const rows = p ? auftraegeDerPruefung(p) : { haupt: [au], zusatz: [], alle: [au] }; const alleA = rows.alle;
   if (!p) p = { id: au.id, kundeId: au.kundeId, beginn: au.beginn, ende: au.ende, art: 'Auftrag', nurAuftrag: true };
   // Mitarbeiter mit Zeiten auch zeigen
   alleA.forEach(function (a) { a.zeiten.forEach(function (z) { if (!team.some(function (m) { return m.id === z.mitarbeiterId; })) { const m = finde('mitarbeiter', z.mitarbeiterId); if (m) team.push(m); } }); });
   const ma = finde('mitarbeiter', maId) || team[0];
-  let html = pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt'], p.nurAuftrag ? ['#/auftrag/' + au.id, 'Auftrag ' + (au.auftragsnummer || '')] : ['#/pruefung/' + p.id, p.art + ' Q' + p.quartal + '/' + p.jahr]]) +
+  let html = pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt'], p.nurAuftrag ? ['#/auftrag/' + au.id, 'Auftrag ' + (au.auftragsnummer || '')] : ['#/pruefung/' + p.id, pruefungKurz(p)]]) +
     '<h2>Stundenblatt <small>' + (p.nurAuftrag ? h(au.art) + 'auftrag ' + h(au.auftragsnummer || '') : h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr) + '</small></h2>';
   const maZu = sel('', '', aktiveMA().filter(function (m) { return !team.some(function (t) { return t.id === m.id; }); }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter', 'data-stdma="' + pid + '"');
   if (!team.length) return html + '<p class="leer">Noch kein Mitarbeiter ausgewählt. Wer war dabei?</p><div class="leiste">' + maZu + '</div>';
@@ -693,7 +700,7 @@ VIEWS.stunden = function (pid, maId) {
   // Zeitraum
   const startD = ui.stdStart[pid] || montag(p.beginn ? parseIso(p.beginn) : (rows.haupt[0] && rows.haupt[0].beginn ? parseIso(rows.haupt[0].beginn) : new Date()));
   let wochen = ui.stdWochen || 2;
-  if (!ui.stdWochen && p.beginn && p.ende) wochen = Math.min(6, Math.max(1, Math.ceil((parseIso(p.ende) - montag(parseIso(p.beginn))) / 864e5 / 7 + 0.01)));
+  if (!ui.stdWochen && p.beginn && p.ende) wochen = wochenFuer(p);
   const tage = [];
   for (let i = 0; i < wochen * 7; i++) { const d = new Date(startD); d.setDate(d.getDate() + i); const t = iso(d); const we = d.getDay() === 0 || d.getDay() === 6;
     if (!we || ui.stdWE || alleA.some(function (a) { return a.zeiten.some(function (z) { return z.datum === t && z.mitarbeiterId === ma.id; }); })) tage.push(t); }
@@ -701,7 +708,7 @@ VIEWS.stunden = function (pid, maId) {
     const s = alleA.reduce(function (t, a) { return t + stdVonMa(a, m.id); }, 0);
     return '<a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>'; }).join('') + maZu + '</div>' +
     '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
-    [1, 2, 3, 4].map(function (n) { return '<button class="btn ' + (wochen === n ? 'aktivbtn' : '') + '" data-a="stdWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') +
+    wochenKnoepfe([1, 2, 3, 4], wochen, 'stdWochen') +
     '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
     klappe('stunden:hilfe', true, 'So trägst du ein', '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist 30 min vorbelegt, sobald Von und Bis drin sind. Eingaben werden sofort gespeichert. „Wie Vortag“ übernimmt für alle Aufträge die Zeiten vom letzten Tag davor.</p>', 'hilfeklappe');
   // Wochen-Gruppen
@@ -713,7 +720,7 @@ VIEWS.stunden = function (pid, maId) {
   const zeile = function (a, label) {
     const z = finde('anlagen', a.zentraleId);
     const sum = stdVonMa(a, ma.id);
-    return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(a.auftragsnummer || '(ohne Nr.)') + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b><br><small class="agsum" title="Auftrag gesamt: alle Mitarbeiter">alle: ' + zahl(ist(a)) + '</small></td>' +
+    return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(auftragNr(a)) + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b><br><small class="agsum" title="Auftrag gesamt: alle Mitarbeiter">alle: ' + zahl(ist(a)) + '</small></td>' +
       tage.map(function (t) {
         const e = a.zeiten.find(function (x) { return x.datum === t && x.mitarbeiterId === ma.id; });
         return '<td class="t0"><input class="sv" data-d="' + t + '" data-f="von" value="' + h(e ? e.von : '') + '"></td><td><input class="sv" data-d="' + t + '" data-f="bis" value="' + h(e ? e.bis : '') + '"></td>' +
@@ -741,7 +748,7 @@ function stdSummen() {
   const ge = $('#stdGesamt'); if (ge) ge.textContent = zahl(g);
   const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + stdVonMa(x, maId); }, 0)) + ' h'; }
 }
-function stdZelleSpeichern(tr, d, maId, quelleFeld) {
+function stdZelleSpeichern(tr, d, maId) {
   const a = finde('auftraege', tr.dataset.auf);
   const vonEl = $('input[data-d="' + d + '"][data-f="von"]', tr), bisEl = $('input[data-d="' + d + '"][data-f="bis"]', tr), pEl = $('select[data-d="' + d + '"][data-f="pause"]', tr);
   [vonEl, bisEl].forEach(function (el) { el.classList.remove('unvollst'); const n = zeitNorm(el.value); if (n === null) { el.classList.add('fehlerfeld'); } else { el.classList.remove('fehlerfeld'); el.value = n; } });
@@ -753,7 +760,7 @@ function stdZelleSpeichern(tr, d, maId, quelleFeld) {
     const pause = Number(pEl.value) || 0;
     const e = { id: i >= 0 ? a.zeiten[i].id : uid(), datum: d, mitarbeiterId: maId, von: von, bis: bis, pauseMin: pause, std: stdBerechnen(von, bis, pause), notiz: i >= 0 ? a.zeiten[i].notiz : '' };
     zeitSetzen(a, i, e);
-    if (a.mitarbeiter.indexOf(maId) < 0) a.mitarbeiter.push(maId);
+    maDazu(a, maId);
     if (a.status === 'geplant') a.status = 'in Arbeit';
     stdTd.textContent = zahl(e.std); touch(a);
   } else if (i >= 0) {
@@ -765,10 +772,11 @@ function stdZelleSpeichern(tr, d, maId, quelleFeld) {
 }
 
 // Planung
-function planungsRaster(mo, wochen, kompakt, maListe) {
+function planLegende() { return Object.keys(KATEGORIEN).map(function (k) { return '<span class="pe k-' + k + ' inline">' + KATEGORIEN[k] + '</span>'; }).join(' '); }
+function planungsRaster(mo, wochen, maListe) {
   const tage = []; for (let w = 0; w < wochen; w++) for (let i = 0; i < 5; i++) { const d = new Date(mo); d.setDate(d.getDate() + w * 7 + i); tage.push(iso(d)); }
   const pl = alle('planung');
-  let html = '<div class="tabwrap"><table class="planung' + (kompakt ? ' kompakt' : '') + '"><thead><tr><th></th>';
+  let html = '<div class="tabwrap"><table class="planung"><thead><tr><th></th>';
   tage.forEach(function (d, i) { const dt = parseIso(d); html += '<th class="' + (i % 5 === 0 ? 'wstart' : '') + (d === heute() ? ' heute' : '') + '">' + (i % 5 === 0 ? '<small>KW ' + kw(dt) + '</small><br>' : '') + WT[dt.getDay()] + ' ' + de(d).slice(0, 6) + '</th>'; });
   html += '</tr></thead><tbody>';
   (maListe || aktiveMA()).forEach(function (m) {
@@ -785,20 +793,19 @@ function pruefungPlanung(p, team) {
   const st = ui.prPlan[p.id] || (p.beginn ? parseIso(p.beginn) : new Date());
   const mo = montag(st);
   let w = ui.planWochen || 2;
-  if (p.beginn && p.ende && !ui.planWochenGesetzt) w = Math.min(6, Math.max(1, Math.ceil((parseIso(p.ende) - montag(parseIso(p.beginn))) / 864e5 / 7 + 0.01)));
-  const inhalt = '<div class="leiste noprint"><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="-7">← Woche</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="7">Woche →</button>' +
-    [1, 2, 4].map(function (n) { return '<button class="btn ' + (w === n ? 'aktivbtn' : '') + '" data-a="planWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
+  if (p.beginn && p.ende && !ui.planWochenGesetzt) w = wochenFuer(p);
+  return '<div class="leiste noprint"><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="-7">← Woche</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="prPlanWoche" data-id="' + p.id + '" data-v="7">Woche →</button>' +
+    wochenKnoepfe([1, 2, 4], w, 'planWochen') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
     (team.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt, deshalb werden alle Mitarbeiter gezeigt.</p>') +
-    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern (z. B. TÜV, Urlaub). Legende: ' + Object.keys(KATEGORIEN).map(function (k) { return '<span class="pe k-' + k + ' inline">' + KATEGORIEN[k] + '</span>'; }).join(' ') + '</p>' +
-    planungsRaster(mo, w, false, team.length ? team : null);
-  return inhalt;
+    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern (z. B. TÜV, Urlaub). Legende: ' + planLegende() + '</p>' +
+    planungsRaster(mo, w, team.length ? team : null);
 }
 VIEWS.planung = function (start) {
   const mo = montag(start ? parseIso(start) : new Date()); const w = ui.planWochen || 2;
   const vor = new Date(mo); vor.setDate(vor.getDate() - 7); const nach = new Date(mo); nach.setDate(nach.getDate() + 7);
   return '<h2>Planung <small>ab KW ' + kw(mo) + '</small></h2><div class="leiste noprint"><a class="btn" href="#/planung/' + iso(vor) + '">← Woche</a><a class="btn" href="#/planung">Heute</a><a class="btn" href="#/planung/' + iso(nach) + '">Woche →</a>' +
-    [1, 2, 4].map(function (n) { return '<button class="btn ' + (w === n ? 'aktivbtn' : '') + '" data-a="planWochen" data-v="' + n + '">' + n + ' Wo.</button>'; }).join('') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
-    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern. Legende: ' + Object.keys(KATEGORIEN).map(function (k) { return '<span class="pe k-' + k + ' inline">' + KATEGORIEN[k] + '</span>'; }).join(' ') + '</p>' + planungsRaster(mo, w, false);
+    wochenKnoepfe([1, 2, 4], w, 'planWochen') + '<button class="btn" data-a="drucken">Drucken / PDF</button></div>' +
+    '<p class="hinweis noprint">Auf ein Feld klicken, um einen Eintrag hinzuzufügen oder zu ändern. Legende: ' + planLegende() + '</p>' + planungsRaster(mo, w);
 };
 // 1.4.0: Mitarbeiter stehen unter Einstellungen (alter Link #/mitarbeiter führt dorthin)
 VIEWS.mitarbeiter = function () { return VIEWS.einstellungen('mitarbeiter'); };
@@ -813,251 +820,3 @@ VIEWS.daten = function () {
     feedbackKarte() +
     '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
 };
-
-// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Sicherungen (1.4.1) | Version & Update | Mitarbeiter | Papierkorb) ----------
-const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['sicherung', 'Sicherungen'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['papierkorb', 'Papierkorb']];
-VIEWS.einstellungen = function (tab) {
-  tab = EINST_TABS.some(function (t) { return t[0] === tab; }) ? tab : 'benutzer';
-  const nPk = papierkorbListe().length;
-  return '<h2>Einstellungen <small>' + VERSION_TEXT + '</small></h2><div class="tabs">' + EINST_TABS.map(function (t) { return '<a class="tab' + (t[0] === tab ? ' aktiv' : '') + '" href="#/einstellungen/' + t[0] + '">' + h(t[1]) + (t[0] === 'papierkorb' && nPk ? ' <small>(' + nPk + ')</small>' : '') + '</a>'; }).join('') + '</div>' +
-    EINST_ANSICHT[tab]();
-};
-const radios = function (name, werte, akt) { return Object.keys(werte).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="' + name + '" value="' + k + '" data-einst="' + name + '"' + (k === akt ? ' checked' : '') + '> ' + (typeof werte[k] === 'string' ? werte[k] : werte[k].t) + '</label>'; }).join(''); };
-function einstOrtHinweis(was) { return '<p class="hinweis">' + was + (ordnerHandle ? ' Gespeichert im Programmordner „' + h(ordnerHandle.name) + '“ (daten/einstellungen.json) – reist also mit dem Stick.' : ' Zurzeit nur in diesem Browser gespeichert (kein Programmordner verbunden).') + '</p>'; }
-const EINST_ANSICHT = {
-  benutzer: function () {
-    const b = benutzer(), w = designWahl(); const st = EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche; const m = b && benutzerMa(b);
-    return '<div class="karte"><h3>Wer arbeitet an diesem PC?</h3>' +
-      (b ? '<p>Angemeldet als <b>' + h(benutzerName(b)) + '</b> · Kürzel <b>' + h(benutzerKuerzel(b)) + '</b>' + (m ? ' <span class="hinweis">(Name und Kürzel änderst du unter <a href="#/einstellungen/mitarbeiter">Mitarbeiter</a>)</span>' : '') + '</p>' +
-        (m ? '' : '<div class="raster">' + feld('Vorname', '<input data-benutzer="vorname" value="' + h(b.vorname) + '">') + feld('Nachname', '<input data-benutzer="nachname" value="' + h(b.nachname) + '">') + feld('Kürzel', '<input data-benutzer="kuerzel" value="' + h(b.kuerzel) + '" placeholder="' + h(maInitialen(b)) + '">') + '</div>') :
-        '<p>Noch kein Name gewählt.</p>') +
-      '<p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur das Kürzel. Kein Passwort – jeder kann wechseln.</p>' +
-      '<div class="leiste"><button class="btn" data-a="benutzerWechseln">' + (b ? 'Benutzer wechseln …' : 'Name wählen …') + '</button></div></div>' +
-      '<div class="karte"><h3>Darstellung</h3>' + einstOrtHinweis('Gilt für ' + (b ? h(benutzerName(b)) : 'die Arbeit ohne Namen') + '. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.') +
-      '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div>' +
-      '<h4>Schriftgröße</h4>' + radios('schrift', SCHRIFTEN, schriftWahl()) + '<p class="hinweis">Zusätzlich geht jederzeit Strg + Mausrad.</p>' +
-      '<h4>Bereiche auf Kundenblatt und Prüfung</h4><p class="hinweis">Bereiche lassen sich dort einklappen und mit den Pfeilen verschieben. MX Check merkt sich das je Benutzer.</p><div class="leiste"><button class="btn" data-a="bereicheZurueck">Bereiche zurücksetzen</button></div></div>' +
-      '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
-      radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
-      (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +
-      '<p class="hinweis">Das Datum des letzten Exports gehört zu den Daten (Datendatei), die Erinnerung selbst zum Benutzer.</p></div>' +
-      '<div class="karte"><h3>Datenimport</h3><p>Beim Import werden die Prüflisten-Haken je Melder abgeglichen: Haken beider Seiten bleiben erhalten. Hat derselbe Melder auf beiden Seiten verschiedene Einträge, gilt der neuere.</p>' +
-      '<label class="chk blockchk"><input type="checkbox" data-einst="importAbweichungen"' + (einst('importAbweichungen') !== false ? ' checked' : '') + '> Nach dem Import eine kurze Liste der abweichenden Haken zeigen</label></div>';
-  },
-  ordner: function () {
-    return '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten in „daten“, Einstellungen in „daten/einstellungen.json“, Sicherungen in „daten/sicherungen“, Feedback in „feedback“.</p>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Kein Programmordner verbunden. Empfohlen: einmal den Ordner wählen, in dem „MX Check starten.html“ liegt. Die aktuellen Daten werden dorthin übernommen. Bis dahin gelten die Einstellungen nur in diesem Browser.</div>') +
-      (window.showDirectoryPicker ? '<div class="leiste"><button class="btn' + (ordnerHandle ? '' : ' primaer') + '" data-a="ordnerVerbinden">' + (ordnerHandle ? 'Anderen Programmordner wählen …' : 'Programmordner wählen …') + '</button></div>' : '') +
-      '<p class="hinweis">Diese Einstellungen gelten für alle, die mit diesem Programmordner arbeiten: <a href="#/einstellungen/sicherung">Sicherungen</a> und der Update-Kanal unter <a href="#/einstellungen/update">Version &amp; Update</a>.</p></div>' +
-      '<div class="karte"><h3>Datendatei</h3>' + (modus === 'datei' ? '<p>Verbunden mit <b>' + h(fileHandle.name) + '</b>. Jede Änderung wird sofort dort gespeichert.</p>' : '<div class="hinweisbox dringend"><b>Dringend:</b> Zurzeit ist keine Datendatei verbunden. Die Daten liegen nur in diesem Browser.</div>') +
-      (fsOk ? '<div class="leiste"><button class="btn" data-a="dateiWechseln">Andere Datendatei öffnen …</button><button class="btn" data-a="dateiSpeichernUnter">Aktuelle Daten als neue Datendatei speichern …</button></div>' : '') + '</div>';
-  },
-  sicherung: sicherungSeite,
-  update: function () { return versionsKarte(); },
-  mitarbeiter: mitarbeiterSeite,
-  papierkorb: papierkorbSeite
-};
-AKT.benutzerWechseln = function () { benutzerWechselnDialog(); };
-// Mitarbeiter (1.4.0): Vor-/Nachname + Kürzel, sortierbar, Zeile zum Neuanlegen; mit Zeiten nur „inaktiv“
-function mitarbeiterSeite() {
-  const s = ui.maSort || { k: 'nachname', ab: false };
-  const wert = function (m) { return s.k === 'aktiv' ? (m.aktiv !== false ? 0 : 1) : s.k === 'kuerzel' ? maKuerzel(m) : String(m[s.k] || ''); };
-  const list = alle('mitarbeiter').slice().sort(function (a, b) { const x = wert(a), y = wert(b); const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'de', { sensitivity: 'base' }); return (s.ab ? -r : r) || String(a.nachname || '').localeCompare(String(b.nachname || ''), 'de') || String(a.vorname || '').localeCompare(String(b.vorname || ''), 'de'); });
-  const kopf = function (k, t, cls) { return '<th class="sortierbar' + (cls ? ' ' + cls : '') + '"><button type="button" data-a="maSortieren" data-k="' + k + '" title="Nach ' + t + ' sortieren">' + t + (s.k === k ? (s.ab ? ' ▼' : ' ▲') : '') + '</button></th>'; };
-  const zeiten = {}; alle('auftraege').forEach(function (a) { a.zeiten.forEach(function (z) { zeiten[z.mitarbeiterId] = (zeiten[z.mitarbeiterId] || 0) + 1; }); });
-  const b = benutzer(); const bm = b && benutzerMa(b);
-  const kzAnz = {}; list.forEach(function (m) { const k = maKuerzel(m).toUpperCase(); if (k) kzAnz[k] = (kzAnz[k] || 0) + 1; });
-  const kzDoppelt = function (m) { return kzAnz[maKuerzel(m).toUpperCase()] > 1; };
-  // 1.5.1: ähnliche Namen – vielleicht dieselbe Person (Tippfehler)?
-  const paare = maAehnlichePaare();
-  const aehnlich = paare.length ? '<div class="hinweisbox pruefen maaehnlich"><b>Bitte prüfen: Ähnliche Namen – vielleicht dieselbe Person?</b>' + paare.map(function (p) {
-    // vorgeschlagen bleibt der ausgeschriebene Vorname (nicht „T.“), dann der Eintrag mit mehr Zeiten/Einträgen (im Fenster änderbar)
-    const gew = function (m) { const u = maUmfang(m.id); return (/^[^\s.]{0,2}\.?$/.test(String(m.vorname || '').trim()) ? 0 : 1e9) + u.zeiten * 1000 + (u.auftraege + u.pruefungen + u.planung + u.benutzer) * 10 + String(m.name || '').length / 100; };
-    const ziel = gew(p[0]) >= gew(p[1]) ? p[0] : p[1]; const weg = ziel === p[0] ? p[1] : p[0];
-    return '<div class="mapaar"><span><b>' + h(weg.name) + '</b> und <b>' + h(ziel.name) + '</b></span> <button class="btn klein" data-a="maZusammen" data-id="' + weg.id + '" data-ziel="' + ziel.id + '">Zusammenführen …</button> <button class="btn klein dezent" data-a="maNichtGleich" data-a1="' + p[0].id + '" data-a2="' + p[1].id + '">Ist nicht dieselbe Person</button></div>';
-  }).join('') + '</div>' : '';
-  return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' + aehnlich +
-    '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
-    list.map(function (m) {
-      const n = zeiten[m.id] || 0;
-      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="' + KZ_DOPPELT_TITEL : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
-        '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
-        '<td class="mitte aktionen">' + (list.length > 1 ? '<button class="x zus" data-a="maZusammen" data-id="' + m.id + '" title="Mit einem anderen Mitarbeiter zusammenführen (z. B. Tippfehler-Doppelte)">⇄</button>' : '') + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
-    }).join('') +
-    '<tr class="maneu"><td><input id="maNeuN" placeholder="Nachname"></td><td><input id="maNeuV" placeholder="Vorname"></td><td><input id="maNeuK" placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
-    '</tbody></table>' +
-    '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten. Doppelte Einträge (z. B. Tippfehler) führst du mit ⇄ zusammen.</p></div>';
-}
-// Papierkorb (1.4.0): was in den letzten 30 Tagen gelöscht wurde (ohne das, was mit einem Kunden mitgelöscht wurde)
-const PK_NAMEN = { kunden: 'Kunde', anlagen: 'Zentrale', pruefungen: 'Prüfung', auftraege: 'Auftrag', mitarbeiter: 'Mitarbeiter' };
-function pkTitel(k, r) {
-  if (k === 'kunden') return 'Kunde „' + r.name + '“';
-  if (k === 'anlagen') return 'Zentrale ' + zKurztitel(r);
-  if (k === 'pruefungen') return pruefungTitel(r);
-  if (k === 'auftraege') return 'Auftrag ' + (r.auftragsnummer || '(ohne Nr.)');
-  return 'Mitarbeiter ' + (r.name || '');
-}
-function papierkorbListe() {
-  if (!D) return [];
-  const l = []; const jetzt = new Date();
-  ['kunden', 'anlagen', 'pruefungen', 'auftraege', 'mitarbeiter'].forEach(function (k) { (D[k] || []).forEach(function (r) {
-    if (!r.geloescht || !r.geloeschtAm || r.entfernt || r.zusammengefuehrtMit || pkAblauf(r) <= jetzt) return;
-    if (r.geloeschtMit) { const kd = finde('kunden', r.geloeschtMit); if (kd && kd.geloescht) return; } // hängt am gelöschten Kunden
-    l.push({ k: k, r: r });
-  }); });
-  return l.sort(function (a, b) { return String(b.r.geloeschtAm).localeCompare(String(a.r.geloeschtAm)); });
-}
-function papierkorbSeite() {
-  const l = papierkorbListe();
-  const detail = function (k, r) {
-    if (k === 'kunden') { const n = function (c) { return D[c].filter(function (x) { return x.geloescht && x.geloeschtMit === r.id && !x.entfernt; }).length; }; return [n('anlagen') + ' Zentralen', n('pruefungen') + ' Prüfungen', n('auftraege') + ' Aufträge'].join(' · '); }
-    if (k === 'anlagen') return kundeName(r.kundeId) + (r.tp ? ' · ' + r.tp : '') + ' · ' + (r.melder || []).length + ' Zeilen';
-    if (k === 'pruefungen') return kundeName(r.kundeId);
-    if (k === 'auftraege') return kundeName(r.kundeId) + ' · ' + r.art + ' · ' + zahl(ist(r)) + ' Std.';
-    return '';
-  };
-  return '<div class="karte"><h3>Papierkorb <small>(' + l.length + ')</small></h3><p class="hinweis">Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und Mitarbeiter bleiben ' + PAPIERKORB_TAGE + ' Tage ab dem Löschen wiederherstellbar (die Frist reist mit jedem Export mit). Danach wird der Inhalt endgültig entfernt; nur ein Lösch-Vermerk bleibt, damit ein alter Export eines Kollegen den Eintrag nicht zurückholt.</p>' +
-    (l.length ? '<table class="liste"><thead><tr><th>Was</th><th>Details</th><th>Gelöscht am</th><th>Endgültig weg ab</th><th></th></tr></thead><tbody>' + l.map(function (x) {
-      return '<tr><td><b>' + h(pkTitel(x.k, x.r)) + '</b></td><td><small>' + h(detail(x.k, x.r)) + '</small></td><td>' + h(new Date(x.r.geloeschtAm).toLocaleDateString('de-DE')) + '</td><td>' + h(pkAblauf(x.r).toLocaleDateString('de-DE')) + '</td><td class="r"><button class="btn klein" data-a="wiederherstellen" data-k="' + x.k + '" data-id="' + x.r.id + '">Wiederherstellen</button></td></tr>';
-    }).join('') + '</tbody></table>' : '<p class="leer">Der Papierkorb ist leer.</p>') + '</div>';
-}
-// ---------- Einstellungen → Sicherungen (1.4.1) ----------
-function mbText(b) { return b >= 1048576 ? zahl(b / 1048576).replace(/0$/, '') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-function datumZeit(t) { const d = new Date(t); return d.toLocaleDateString('de-DE') + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-function sicherungSeite() {
-  const lsBox = SICH_STATUS.lsZuGross ? (modus === 'datei' ? '<div class="hinweisbox"><b>Info:</b> Die Zusatzkopie im Browser ließ sich nicht speichern. Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.</div>' : '<div class="hinweisbox dringend"><b>Dringend:</b> Speichern im Browser nicht möglich. Ohne Datendatei ist das der einzige Speicherort – bitte jetzt unter <a href="#/einstellungen/ordner">Programmordner</a> eine Datendatei anlegen oder unter <a href="#/daten">Daten</a> exportieren.</div>') : '';
-  const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox dringend"><b>Dringend:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
-  return lsBox + fehlerBox + '<div class="karte"><h3>Sicherung</h3>' +
-    '<div id="sicherungInfo" class="sichinfo">' + (ordnerHandle ? 'Sicherungen werden gelesen …' : '') + '</div>' +
-    '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
-    feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
-    (ordnerHandle ? '<p class="hinweis">Sicherungen liegen unter „daten/sicherungen“, getrennt nach Art: täglich (wie eingestellt), vor Update (5), Programm vor Update (5), vor Import (10), vor Wiederherstellen (5), „Jetzt sichern“ (alle). Ältere werden automatisch gelöscht. Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft.</p>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Automatische Sicherungen brauchen den <a href="#/einstellungen/ordner">Programmordner</a>. Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</div>') +
-    '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>' +
-    sich2Karte() +
-    '<div class="karte"><h3>Sicherung wiederherstellen</h3><p class="hinweis">Holt einen früheren Stand der Daten zurück. Vorher zeigt MX Check einen Vergleich und sichert den jetzigen Stand. Ältere Sicherungen werden dabei automatisch auf die aktuelle Version umgestellt. Das Programm selbst bleibt unverändert (ältere Programmversionen werden nicht zurückgespielt).</p>' +
-    '<div id="sicherungListe">' + (ordnerHandle ? '' : '<p class="leer">Ohne Programmordner gibt es keine Liste – eine Sicherungsdatei lässt sich aber direkt öffnen.</p>') + '</div>' +
-    '<div class="leiste"><button class="btn" data-a="sichAusDatei">Sicherung aus Datei öffnen …</button></div></div>';
-}
-function sich2Karte() {
-  if (!window.showDirectoryPicker) return '';
-  const i = sich2Info(); const hd = sich2Handle;
-  return '<div class="karte"><h3>Zweiter Sicherungsort <small>(optional, nur auf diesem PC)</small></h3>' +
-    '<p class="hinweis">Die tägliche Sicherung und „Jetzt sichern“ werden zusätzlich in einen Ordner auf diesem PC kopiert (z. B. Dokumente oder OneDrive). So bleibt eine Kopie, auch wenn der Stick verloren geht oder kaputt ist. Dort bleiben ebenfalls die letzten ' + sichAnzahl('taeglich') + ' täglichen.</p>' +
-    (hd ? '<p>Ordner: <b>' + h(hd.name) + '</b>' + (i.zuletzt ? ' · letzte Kopie ' + h(datumZeit(i.zuletzt)) : ' · noch keine Kopie') + '</p>' +
-      (i.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(i.fehler) + '</div>' : '') +
-      '<div class="leiste"><button class="btn" data-a="sich2Erlauben">Zugriff erlauben und jetzt kopieren</button><button class="btn" data-a="sich2Waehlen">Anderen Ordner wählen …</button><button class="btn dezent" data-a="sich2Weg">Nicht mehr verwenden</button></div>'
-      : '<div class="leiste"><button class="btn" data-a="sich2Waehlen">Ordner wählen …</button></div>') + '</div>';
-}
-async function sicherungInfoZeigen() {
-  const el = $('#sicherungInfo'), li = $('#sicherungListe');
-  if (!el && !li) return;
-  if (!sich2Geladen) { await sich2Laden(); if (/^#\/einstellungen\/sicherung/.test(location.hash) && sich2Handle) return neuZeichnen(); }
-  if (!ordnerHandle) return;
-  let l = []; try { l = await sicherungenAlle(); } catch (e) { if (el) el.textContent = 'Sicherungen konnten nicht gelesen werden: ' + e.message; return; }
-  if (el) {
-    const summe = l.reduce(function (s, x) { return s + x.groesse; }, 0); const daten = l.filter(function (x) { return x.art !== 'programm' && x.art !== 'sonstige'; });
-    const je = Object.keys(SICH_ARTEN).map(function (a) { const n = l.filter(function (x) { return x.art === a; }).length; return n ? SICH_ARTEN[a].t + ' ' + n : ''; }).filter(Boolean);
-    const sonst = l.filter(function (x) { return x.art === 'sonstige'; }).length; if (sonst) je.push('Sonstige ' + sonst);
-    el.innerHTML = l.length ? '<b>Letzte Sicherung: ' + h(datumZeit((daten[0] || l[0]).zeit)) + ' (' + h(sichArtText((daten[0] || l[0]).art)) + ')</b> · ' + l.length + ' Dateien · ' + h(mbText(summe)) + '<br><small>' + h(je.join(' · ')) + '</small>' : 'Noch keine Sicherung im Ordner.';
-  }
-  if (li) {
-    const daten = l.filter(function (x) { return x.art !== 'programm'; });
-    li.innerHTML = daten.length ? '<div class="tabwrap sichwrap"><table class="liste"><thead><tr><th>Datum</th><th>Art</th><th class="r">Größe</th><th></th></tr></thead><tbody>' + daten.map(function (x) {
-      return '<tr><td>' + h(datumZeit(x.zeit)) + '</td><td>' + h(sichArtText(x.art, x.name)) + '</td><td class="r">' + h(mbText(x.groesse)) + '</td><td class="r"><button class="btn klein" data-a="sichWiederherstellen" data-pfad="' + h(x.pfad) + '">Wiederherstellen …</button></td></tr>';
-    }).join('') + '</tbody></table></div>' : '<p class="leer">Noch keine Datensicherung vorhanden.</p>';
-  }
-}
-function sichArtText(art, name) {
-  if (art === 'vor-update') { const m = String(name || '').match(/_vor-v([^_]+)_/); return 'Vor Update' + (m ? ' auf ' + m[1] : ''); }
-  return SICH_ARTEN[art] ? SICH_ARTEN[art].t : 'Sonstige';
-}
-AKT.jetztSichern = async function () {
-  await jetztSpeichern(); const txt = JSON.stringify(D);
-  if (ordnerHandle) {
-    const n = await sicherungAnlegen(txt, 'manuell');
-    if (n) { const z = sich2Handle && await sich2Kopieren(n.split('/').pop(), txt); toast('Gesichert: daten/sicherungen/' + n + (z ? ' (auch im zweiten Ort)' : ''), 'ok'); return neuZeichnen(); }
-    toast('Sicherung im Programmordner nicht möglich, lade stattdessen herunter.', 'fehler');
-  }
-  const n2 = DATEINAME.replace(/\.json$/i, '') + '_sicherung_' + zeitstempel() + '.json'; download(new Blob([txt], { type: 'application/json' }), n2); toast('Sicherung heruntergeladen: ' + n2, 'ok');
-};
-AKT.sich2Waehlen = async function () {
-  let dir; try { dir = await window.showDirectoryPicker({ id: 'mxcheck-sicherung2', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
-  if (ordnerHandle && (await ordnerHandle.isSameEntry(dir).catch(function () { return false; }))) return toast('Das ist der Programmordner selbst. Bitte einen Ordner außerhalb wählen (z. B. auf dem PC).', 'fehler');
-  sich2Handle = dir; sich2Geladen = true; await kvSet(SICH2_KEY, dir); sich2InfoSetzen({ zuletzt: null, datei: null, fehler: null, id: null });
-  sich2Gemeldet = false; sich2Abgelehnt = false;
-  try { await sich2KennungUebernehmen(); } catch (e) { console.warn(e); }
-  const ok = await sich2Nachziehen(); toast(ok ? 'Zweiter Sicherungsort: „' + dir.name + '“. Die neueste tägliche Sicherung wurde dorthin kopiert.' : 'Zweiter Sicherungsort: „' + dir.name + '“ (Kopie folgt mit der nächsten täglichen Sicherung).', 'ok'); neuZeichnen();
-};
-AKT.sich2Erlauben = async function () {
-  if (!(await sich2Zugriff(true))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
-  sich2InfoSetzen({ fehler: null }); sich2Abgelehnt = false; sich2Gemeldet = false; const ok = await sich2Nachziehen(); if (ok) toast('Zweiter Sicherungsort ist aktuell.', 'ok'); else if (!sich2Info().fehler) toast('Noch keine tägliche Sicherung zum Kopieren vorhanden.'); neuZeichnen();
-};
-AKT.sich2Weg = async function () {
-  if (!confirm('Zweiten Sicherungsort nicht mehr verwenden? Die Dateien dort bleiben erhalten.')) return;
-  sich2Handle = null; await kvSet(SICH2_KEY, null); try { localStorage.removeItem(SICH2_LS); } catch (e) { /* egal */ } toast('Zweiter Sicherungsort entfernt.', 'ok'); neuZeichnen();
-};
-// Kennzahlen für den Vergleich Sicherung ↔ jetzt
-function datenKennzahlen(d) {
-  const a = function (k) { return (d[k] || []).filter(function (x) { return !x.geloescht; }); };
-  const au = a('auftraege'); const pr = a('pruefungen');
-  return [
-    ['Kunden', a('kunden').length], ['Zentralen', a('anlagen').length],
-    ['Prüfungen', pr.length + ' (' + pr.filter(function (p) { return p.status === 'abgeschlossen'; }).length + ' abgeschlossen)'],
-    ['Prüflisten-Haken', (d.anlagen || []).filter(function (z) { return !z.geloescht; }).reduce(function (s, z) { Object.keys(z.pruefjahre || {}).forEach(function (j) { const hk = (z.pruefjahre[j] || {}).haken || {}; Object.keys(hk).forEach(function (r) { Object.keys(hk[r] || {}).forEach(function (q) { if (hk[r][q]) s++; }); }); }); return s; }, 0)],
-    ['Aufträge', au.length], ['Zeiteinträge', au.reduce(function (s, x) { return s + (x.zeiten || []).length; }, 0)],
-    ['Stunden gesamt', zahl(au.reduce(function (s, x) { return s + ist(x); }, 0))], ['Mitarbeiter', a('mitarbeiter').length],
-    ['Zuletzt gespeichert', d.meta && d.meta.gespeichert ? datumZeit(d.meta.gespeichert) : '–'], ['Programmversion', (d.meta && d.meta.appVersion) || 'älter / unbekannt']
-  ];
-}
-async function sichWiederherstellenDialog(txt, titel) {
-  let roh; try { roh = JSON.parse(txt); } catch (e) { return toast('Die Sicherung „' + titel + '“ ist beschädigt und kann nicht gelesen werden.', 'fehler'); }
-  if (!roh || typeof roh !== 'object' || (!roh.kunden && !roh.meta)) return toast('„' + titel + '“ ist keine MX-Check-Datensicherung.', 'fehler');
-  const altV = (roh.meta || {}).appVersion; const neu = normalisieren(roh); // ältere Sicherungen auf die aktuelle Version umstellen
-  const s = datenKennzahlen(neu), j = datenKennzahlen(D);
-  dialog('<h3>Sicherung wiederherstellen?</h3><p><b>' + h(titel) + '</b></p>' +
-    '<table class="liste sichvergleich"><thead><tr><th></th><th class="r">Sicherung</th><th class="r">Jetzt</th></tr></thead><tbody>' + s.map(function (x, i) {
-      const anders = String(x[1]) !== String(j[i][1]); return '<tr' + (anders ? ' class="anders"' : '') + '><td>' + h(x[0]) + '</td><td class="r">' + h(x[1]) + '</td><td class="r">' + h(j[i][1]) + '</td></tr>';
-    }).join('') + '</tbody></table>' +
-    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' Andere offene MX-Check-Fenster vorher schließen.</div>' +
-    '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="ok">Wiederherstellen</button></div>', async function () {
-    await jetztSpeichern();
-    const vorher = JSON.stringify(D);
-    let gesichert = null;
-    if (ordnerHandle) { gesichert = await sicherungAnlegen(vorher, 'vor-wiederherstellen'); if (!gesichert) return toast('Abgebrochen: Der jetzige Stand konnte nicht gesichert werden. Nichts wurde verändert.', 'fehler'); }
-    else { gesichert = DATEINAME.replace(/\.json$/i, '') + '_vor-wiederherstellen_' + sichZeitstempel() + '.json'; download(new Blob([vorher], { type: 'application/json' }), gesichert); }
-    const letzterExport = D.meta.letzterExport;
-    D = neu; D.meta.appVersion = VERSION;
-    if (letzterExport && (!D.meta.letzterExport || letzterExport > D.meta.letzterExport)) D.meta.letzterExport = letzterExport;
-    await jetztSpeichern(); neuZeichnen(); exportBandZeigen();
-    toast('Sicherung wiederhergestellt. Der vorherige Stand liegt in ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'den Downloads (' + gesichert + ')') + '.', 'ok');
-  });
-}
-AKT.sichWiederherstellen = async function (el) {
-  const teile = String(el.dataset.pfad || '').split('/'); let dir = await sicherungsOrdner();
-  if (teile.length > 1) dir = await dir.getDirectoryHandle(teile[0]);
-  let txt; try { txt = await (await (await dir.getFileHandle(teile[teile.length - 1])).getFile()).text(); } catch (e) { return toast('Sicherung nicht gefunden: ' + e.message, 'fehler'); }
-  const art = teile.length > 1 ? teile[0] : 'sonstige';
-  return sichWiederherstellenDialog(txt, sichArtText(art, teile[teile.length - 1]) + ' vom ' + datumZeit(sichZeit(teile[teile.length - 1]) || Date.now()));
-};
-AKT.sichAusDatei = async function () {
-  let f;
-  if (window.showOpenFilePicker) { try { const [hd] = await window.showOpenFilePicker({ types: JSON_TYP, id: 'mxcheck-sicherung2' }); f = await hd.getFile(); } catch (e) { if (e.name === 'AbortError') return; throw e; } }
-  else { f = await new Promise(function (res) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = function () { res(i.files[0]); }; i.click(); }); if (!f) return; }
-  return sichWiederherstellenDialog(await f.text(), 'Datei „' + f.name + '“ (' + datumZeit(sichZeit(f.name) || f.lastModified) + ')');
-};
-document.addEventListener('change', function (e) {
-  const el = e.target; if (!el.dataset || !el.dataset.einst || el.closest('dialog')) return;
-  const k = el.dataset.einst;
-  if (k === 'schrift') { bEinstSetzen('schrift', el.value); schriftAnwenden(); return; }
-  if (k === 'design') return designSetzen(el.value);
-  if (!D) return;
-  if (k === 'importAbweichungen') { einstSetzen(k, el.checked); return; }
-  if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }
-  if (k === 'sicherungAnzahl') { const n = Math.max(1, Math.min(365, Math.round(+el.value) || 10)); el.value = n; einstSetzen(k, n); taeglicheSicherung(true).then(sicherungInfoZeigen); toast('Es werden die letzten ' + n + ' täglichen Sicherungen aufbewahrt.', 'ok'); return; }
-  if (k === 'exportHinweis') { einstSetzen(k, el.value); exportBandZeigen(); neuZeichnen(); }
-  if (k === 'updateKanal') { einstSetzen(k, el.value); toast('Update-Kanal: ' + UPDATE_KANAELE[el.value].t, 'ok'); updatePruefen(true); }
-});
-// Name des Benutzers ohne Eintrag in der Mitarbeiterliste (Einstellungen → Benutzer)
-document.addEventListener('change', function (e) {
-  const el = e.target; if (!el.dataset || !el.dataset.benutzer) return; const b = benutzer(); if (!b) return;
-  b[el.dataset.benutzer] = el.value.trim(); b.geaendert = Date.now(); esSpeichern(); kopfBenutzer();
-});
