@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.7.1 – Vorabversion 3, 22.12.2026
-------------------------------------------
+Version 1.7.1 – 22.12.2026
+--------------------------
 Geändert:
 - Update einspielen geht schneller: Es werden nur noch Dateien geschrieben, die
   sich geändert haben, und mehrere davon gleichzeitig.
