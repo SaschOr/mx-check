@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.6.0 – Design – Vorabversion 3, 22.12.2026
----------------------------------------------------
+Version 1.6.0 – Design – 22.12.2026
+-----------------------------------
 Neu:
 - Einheitliches Aussehen: Rot gefüllt ist die eine wichtigste Aktion je
   Bereich, rot umrandet heißt immer Löschen. Hinweise gibt es nur noch in vier
@@ -39,8 +39,7 @@ Geändert:
 - Hauptmenü: Jede Kundenkarte zeigt den Stand im laufenden Quartal als Wort
   (z. B. "Q4/2026: Inspektion begonnen") und als Streifen links: grau = keine
   Prüfung angelegt, blau = angelegt, gelb = begonnen, grün = abgeschlossen.
-  Künftige Prüfungen stehen als "Nächste: Q1/2027". Offene Aufträge haben eine
-  eigene Zeile.
+  Offene Aufträge haben eine eigene Zeile.
 - Fehlende Angaben stehen grau da: "Ort fehlt", "TP fehlt", "Typ fehlt".
 - Feedback nennt zusätzlich die Darstellung: hell/dunkel, Schriftgröße,
   Fenstergröße und Zoom.

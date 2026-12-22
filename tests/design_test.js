@@ -146,7 +146,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   const karte = n => page.$eval('.kundenkarte[href="#/kunde/kt' + n + '"]', e => ({ z: [...e.children].slice(1).map(x => x.textContent.trim()), f: e.querySelector('.kstreif').className.split(' ')[1], t: e.querySelector('.kstreif').title }));
   const [qt, jz] = await page.evaluate(() => { const d = new Date(); return ['Q' + (Math.floor(d.getMonth() / 3) + 1) + '/' + d.getFullYear(), d.getFullYear()]; }), gleich = (a, b, was) => ok(JSON.stringify(a) === JSON.stringify(b), was + ': ' + JSON.stringify(a));
   let c = await karte(1); gleich([c.f, ...c.z.slice(1)], ['grau', 'Ort fehlt', '1 Zentrale · TP fehlt', qt + ': keine Prüfung angelegt'], 'Karte grau, Ort und TP fehlen');
-  c = await karte(2); gleich([c.f, ...c.z.slice(3)], ['grau', qt + ': keine Prüfung angelegt', 'Zuletzt: Inspektion Q4/' + (jz - 1) + ' · Nächste: Q3/' + (jz + 1)], 'Karte: Zuletzt und Nächste');
+  c = await karte(2); gleich([c.f, ...c.z.slice(3)], ['grau', qt + ': keine Prüfung angelegt', 'Zuletzt: Inspektion Q4/' + (jz - 1)], 'Karte: Zuletzt, künftige Prüfungen stehen nicht da');
   c = await karte(3); gleich([c.f, ...c.z.slice(3)], ['blau', qt + ': Inspektion angelegt', '1 offener Auftrag'], 'Karte blau, ein offener Auftrag in eigener Zeile');
   c = await karte(4); gleich([c.f, c.t, ...c.z.slice(3)], ['gelb', 'Gelb = Prüfung in diesem Quartal begonnen', qt + ': Inspektion begonnen', '2 offene Aufträge'], 'Karte gelb durch die erste Zeit');
   c = await karte(5); gleich([c.f, c.z[3]], ['gruen', qt + ': Inspektion abgeschlossen'], 'Karte grün');
