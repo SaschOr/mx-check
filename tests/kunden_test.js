@@ -115,7 +115,47 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
     ok(x.melder.filter(m => m.gruppe === m0.gruppe && m.melder === m0.melder).length === 1 && x.melder.some(m => m.id === id) && x.pruefjahre['2026'].haken[id][4] === true && !kaputt(d).length, 'Aufbau „' + wahl + '“: Haken hängt an der gültigen Zeile, auch nach Import alter Daten'); await p5.context().close();
   }
 
-  // 7. Warnung beim Abschließen
+  // 7. „Ist das dieselbe Zentrale?“: UZ1 beim Doppelten mit vertipptem Technischen Platz, gleicher Auftragsnummer und gleichem Kürzel
+  const V = mitDoppeltem(JSON.parse(H.lies('testdaten.json'))), uz = V.d.anlagen.find(x => x.kundeId === V.k && x.tp === '6-000101-000-01-001'), ua = V.d.auftraege.find(x => x.zentraleId === uz.id && x.pruefungId === V.p4), T8 = Date.UTC(2026, 11, 2);
+  V.d.kunden.find(x => x.id === 'W').name = V.d.kunden[0].name;
+  V.d.anlagen.push(Object.assign(kopie(uz), { id: 'ZT', kundeId: 'W', tp: '6-000191-000-01-001', geaendert: T8 }));
+  V.d.pruefungen.find(x => x.id === 'PW4').art = 'Inspektion'; ua.status = 'in Arbeit';
+  V.d.auftraege.push(Object.assign(kopie(ua), { id: 'AT', kundeId: 'W', zentraleId: 'ZT', pruefungId: 'PW4', status: 'abgeschlossen', geaendert: T8, zeiten: [{ id: 'zt', datum: '2026-11-13', mitarbeiterId: 'test-ma-3', von: '08:00', bis: '10:00', pauseMin: 0, std: 2, notiz: '', geaendert: T8 }] }));
+  V.d.anlagen.push(Object.assign(kopie(uz), { id: 'ZN', kundeId: 'W', tp: '6-000666-000-01-002', rolle: 'Unterzentrale 2', rolleNr: '2', name: 'Andere Halle', geaendert: T8 })); // nur gleiches Kürzel UZ2
+  const oeffnen = async (daten, opts) => { const p = await auf(daten, opts); await p.evaluate(([w, z]) => { location.hash = '#/kunde/' + w; kundeZusammenDialog(w, z); }, ['W', V.k]); await p.waitForTimeout(200); return p; };
+  for (const seite of ['ziel', 'weg', 'nein']) {
+    const p = await oeffnen(V.d, seite === 'weg' ? { colorScheme: 'dark' } : undefined), vor = await stand(p); if (seite === 'weg') await p.evaluate(() => document.documentElement.classList.add('dunkel'));
+    const g = await p.$$eval('.kzgleich', l => l.map(x => x.innerText.replace(/\s+/g, ' ')));
+    if (seite === 'ziel') {
+      ok(g.length === 2 && /^UZ1.*gleiche Auftragsnummer \d+, gleiches Kürzel UZ1.*6-000101-000-01-001.*6-000191-000-01-001.*Nein/.test(g[0]) && /^UZ2.*Grund: gleiches Kürzel UZ2/.test(g[1]) && !/vereint: [^.]*UZ[12]/.test(await p.innerText('#dialog')), 'Nachfrage zu UZ1 (Nummer und Kürzel) und UZ2 (nur Kürzel), ohne Antwort nicht vereint: ' + g.join(' | '));
+      ok(/Bleibt: Papierwerk Musterhafen GmbH \(3 Zentralen, \d+ Aufträge\)/i.test(await p.innerText('.kzkonf thead')) && /Doppelt: Papierwerk Musterhafen GmbH \(4 Zentralen, \d+ Aufträge\)/i.test(await p.innerText('.kzkonf thead')) && /zuletzt geändert/.test(await p.innerText('#kzZiel option:checked').catch(() => p.$eval('#kzZiel', s => s.selectedOptions[0].textContent))), 'Gleichnamige Kunden sind unterscheidbar');
+      await p.check('input[name="kzF0"][value="ziel"]');
+    }
+    await p.check('input[name="kzG0"][value="' + seite + '"]'); await p.waitForTimeout(100);
+    if (seite === 'ziel') ok(await p.isChecked('input[name="kzG0"][value="ziel"]') && await p.isChecked('input[name="kzF0"][value="ziel"]') && await p.evaluate(() => document.activeElement.name === 'kzG0'), 'Antwort baut das Fenster neu auf, andere Antworten und Fokus bleiben');
+    const t = await p.innerText('#dialog');
+    ok(!/Danach mehrfach/.test(t), 'Solange eine Antwort fehlt, keine Meldung über Doppeltes');
+    if (seite !== 'nein') ok(t.includes('nach deiner Antwort vereint: UZ1 (' + (seite === 'weg' ? '6-000191-000-01-001' : '6-000101-000-01-001') + ')') && t.includes('Auftrag ' + ua.auftragsnummer + ' ist nur bei einem der beiden abgeschlossen und danach wieder „in Arbeit“'), '„' + seite + '“: Umfang und Hinweis auf wieder offenen Auftrag');
+    await p.click('#dialog button[value="ok"]'); ok(await p.$eval('#dialog', d => d.open) && lebend(await stand(p), 'kunden').length === 5, 'Offene Nachfrage verhindert das Zusammenführen');
+    await p.check('input[name="kzG1"][value="nein"]'); await p.waitForTimeout(100);
+    ok(new RegExp('Danach mehrfach vorhanden: Auftragsnummer ' + ua.auftragsnummer).test(await p.innerText('#dialog')) === (seite === 'nein') && /Danach mehrfach vorhanden: [^.]*UZ2/.test(await p.innerText('#dialog')), '„' + seite + '“: was danach doppelt bleibt, steht im Fenster');
+    for (const n of await p.$$eval('.kzkonf input[value="ziel"]', l => l.map(x => x.name))) await p.check('input[name="' + n + '"][value="ziel"]');
+    await p.$eval('#dialog', d => { d.scrollTop = 0; }); await p.screenshot({ path: OUT + '/5_zentrale_' + seite + '.png' }); await p.$eval('.kzgleich', x => x.scrollIntoView()); await p.screenshot({ path: OUT + '/5_zentrale_' + seite + '_unten.png' });
+    await Promise.all([p.waitForEvent('download'), p.click('#dialog button[value="ok"]')]); await p.waitForTimeout(300);
+    const pruef = (d, wo) => { const z = d.anlagen.find(x => x.id === uz.id), au = lebend(d, 'auftraege').filter(x => x.auftragsnummer === ua.auftragsnummer), eins = seite !== 'nein';
+      ok(!kaputt(d).length && lebend(d, 'anlagen').filter(x => x.kundeId === V.k).length === (eins ? 5 : 6) && z.tp === (seite === 'weg' ? '6-000191-000-01-001' : '6-000101-000-01-001') && au.length === (eins ? 1 : 2) && (!eins || (au[0].status === 'in Arbeit' && au[0].zeiten.some(x => x.id === 'zt'))) && lebend(d, 'anlagen').some(x => x.id === 'ZN'), '„' + seite + '“ ' + wo + ': Zentrale, Technischer Platz, Auftrag und Zeiten ' + kaputt(d).join(', ')); };
+    const d1 = await stand(p); pruef(d1, 'nach dem Zusammenführen'); await importieren(p, vor); const d2 = await stand(p); pruef(d2, 'nach Import alter Daten'); ok(std(d1) === std(d2), 'Stunden bleiben gleich (' + std(d1) + ')');
+    await p.context().close();
+  }
+
+  // 8. Hinweis bei schon vorhandener Auftragsnummer
+  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, M.k); await page.waitForTimeout(150); await klick(page, '[data-a="auftragNeu"][data-art="Reparatur"]');
+  await page.fill('#dANr', '90000010'); ok(!await page.$('#dialog .nrdoppelt'), 'Neue Nummer: kein Hinweis');
+  await page.fill('#dANr', '900000104'); ok(/Auftragsnummer 900000104 gibt es schon[\s\S]*Papierwerk Musterhafen GmbH · HZ7/.test(await page.innerText('#dialog .nrdoppelt')), 'Vorhandene Nummer: Hinweis mit Kunde und Zentrale'); await page.screenshot({ path: OUT + '/6_nummer.png' });
+  await klick(page, '#dialog button[value="ok"]'); ok(/gibt es schon/.test(await page.innerText('#main .nrdoppelt')) && !!await page.$('#main .nrdoppelt a[href^="#/auftrag/"]'), 'Anlegen geht trotzdem, Auftragsseite zeigt den Hinweis mit Verweis');
+  await page.fill('[data-b$=":auftragsnummer"]', '900777777'); await page.keyboard.press('Tab'); await page.waitForTimeout(150); ok(!await page.$('#main .nrdoppelt'), 'Nach dem Ändern der Nummer ist der Hinweis weg');
+
+  // 9. Warnung beim Abschließen
   const W = await page.evaluate(() => MXApp.daten.pruefungen.filter(p => !p.geloescht && p.status === 'offen').map(p => ({ id: p.id, art: p.art, n: pruefungStand(p).soll - pruefungStand(p).ist })));
   for (const art of ['Inspektion', 'Wartung']) {
     const p = W.find(x => x.art === art && x.n > 1); await page.evaluate(id => { location.hash = '#/pruefung/' + id; }, p.id); await page.waitForTimeout(150); await klick(page, '[data-a="pruefungAbschliessen"]');

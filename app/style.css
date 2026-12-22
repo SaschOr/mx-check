@@ -399,7 +399,9 @@ html.dunkel .dezentwahl{color:#b0b5bd}
 .mzkonf td{vertical-align:top}
 .mzkonf label.chk{font-weight:normal}
 /* Kunden zusammenführen (1.6.2): breiteres Fenster, drei gleich breite Spalten */
-dialog:has(.kzkonf){width:820px}
+dialog:has(.kzkonf),dialog:has(.kzgleich){width:820px}
+.kzgleich{border:1px solid var(--rand);border-radius:8px;margin:0 0 10px;padding:6px 12px 10px}.kzgleich legend{font-weight:600;padding:0 6px}
+.kzgleich label.chk{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:normal}
 .kzkonf{table-layout:fixed;width:100%}.kzkonf td,.kzkonf th{overflow-wrap:anywhere;white-space:normal}
 html.dunkel .x.zus:hover{color:#7aa7ff}
 
