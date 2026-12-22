@@ -557,6 +557,17 @@ function pruefjahr(z, jahr) {
   const pj = z.pruefjahre[jahr] = z.pruefjahre[jahr] || {};
   pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {}; return pj;
 }
+// Zeilen, die die Prüfliste gerade zeigt (Suche + „nur offene“ bzw. „nur Gruppen ohne geprüften Melder“).
+// Auch „Alle angezeigten abhaken“ und „Haken zurücksetzen“ arbeiten damit, damit Ausgeblendetes nie mitgeändert wird.
+function plAngezeigt(z, pj, q, art) {
+  const f = (ui.filter['p' + z.id] || '').toLowerCase(), nurOffen = ui.filter['po' + z.id];
+  const gs = nurOffen && art === 'Inspektion' ? gruppenStand(z, pj, q) : null;
+  return z.melder.filter(function (r) {
+    if (!filterPasst(melderSuchfelder(r), f)) return false;
+    if (gs) { const g = gs[gruppenSchluessel(r)]; return !(g && g.erledigt); }
+    return !nurOffen || !(pj.haken[r.id] || {})[q];
+  });
+}
 VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const pr = pruefungId && finde('pruefungen', pruefungId);
   // 1.5.0: Prüfung mit eigenem Stand → Melderliste und Prüfliste aus dem Stand
@@ -568,14 +579,9 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const zu = eingefroren(pr); const sp = !pr ? standPruefungFuer(z, jahr, aq) : null; const nurLesen = zu || !!sp;
   const bearb = function (n) { return aq === n && !nurLesen; };
   const art = pr ? pr.art : '';
-  const f = (ui.filter['p' + id] || '').toLowerCase();
   const nurOffen = ui.filter['po' + id];
   const gs = gruppenStand(z, pj, aq); const gruppeOk = {}; Object.keys(gs).forEach(function (k) { if (gs[k].erledigt) gruppeOk[k] = true; });
-  const zeilen = z.melder.filter(function (r) {
-    if (!filterPasst(melderSuchfelder(r), f)) return false;
-    if (nurOffen) { if (art === 'Inspektion') return !gruppeOk[gruppenSchluessel(r)]; return !(pj.haken[r.id] || {})[aq]; }
-    return true;
-  });
+  const zeilen = plAngezeigt(z, pj, aq, art);
   const QF = [['jahr', 'Jahr'], ['quartal', 'Quartal'], ['zeitraum', 'Zeitraum'], ['arbeitsauftrag', 'Arbeitsauftrag'], ['geprueft', 'Geprüft durch']];
   const st = zentraleQuartalStand(z, jahr, aq, art === 'Inspektion' ? 'Inspektion' : 'Wartung');
   const back = pr ? '#/pruefung/' + pr.id : '#/zentrale/' + id;
@@ -596,7 +602,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
     suchfeld('p' + id) +
     '<label class="chk"><input type="checkbox" data-filterchk="po' + id + '"' + (nurOffen ? ' checked' : '') + '> ' + (art === 'Inspektion' ? 'nur Gruppen ohne geprüften Melder' : 'nur offene') + '</label>' +
     (art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten in ' + aq + 'Q abhaken</button>' : '') +
-    (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="0">Haken in ' + aq + 'Q zurücksetzen …</button>') +
+    (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-art="' + h(art) + '" data-v="0" title="Gilt nur für die angezeigten Zeilen">Haken in ' + aq + 'Q zurücksetzen …</button>') +
     '<button class="btn schub" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '" title="Original-Vorlage">Excel</button><button class="btn" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></div></div>' +
     '<p class="hinweis">' + (pr && !zu ? 'Bearbeitbar ist ' + aq + 'Q (' + h(pr.art) + '), die anderen Quartale sind nur zum Ansehen. ' : '') + (art === 'Inspektion' ? 'Haken neben der Gruppe und grauer Hintergrund = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich; die Begründung steht im Export in der Bemerkung.</p>' +
     sortHinweis() + '<div class="tabwrap seite"><table class="liste pruef"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort']) + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + sortKoepfe(['modul', 'loop', 'adresse'], { adresse: 'Adr.' }) + '<th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>' +

@@ -263,12 +263,12 @@ AKT.nichtMoeglich = function (b) {
 };
 AKT.alleHaken = function (b) {
   const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const pj = ziel.pjs[0]; const q = +b.dataset.q || ui.quartal[z.id] || aktQuartal();
-  const f = (ui.filter['p' + z.id] || '').toLowerCase(); const an = b.dataset.v === '1'; const t = Date.now();
-  if (!an && !confirm('Haken in ' + q + 'Q für alle angezeigten Zeilen entfernen?')) return;
-  z.melder.forEach(function (r) {
-    if (!filterPasst(melderSuchfelder(r), f)) return; const v = (pj.haken[r.id] || {})[q];
-    if (an && !v) hakenSetzen(ziel, r.id, q, true, '', t); else if (!an && v) hakenSetzen(ziel, r.id, q, null, '', t);
-  });
+  const an = b.dataset.v === '1'; const t = Date.now(); const gesetzt = function (r) { return !!(pj.haken[r.id] || {})[q]; };
+  // 1.6.1: nur die wirklich angezeigten Zeilen (vorher blieb „nur offene“ unbeachtet und ausgeblendete Haken gingen verloren)
+  const zeilen = plAngezeigt(z, pj, q, b.dataset.art || '').filter(function (r) { return gesetzt(r) !== an; });
+  if (!an && !zeilen.length) return toast('In den angezeigten Zeilen ist in ' + q + 'Q nichts abgehakt.', 'hinweis');
+  if (!an && !confirm(mehrzahl(zeilen.length, 'Eintrag', 'Einträge') + ' (Haken und n.m.) in ' + q + 'Q entfernen?\n\nDas gilt nur für die angezeigten Zeilen. Ausgeblendete Zeilen bleiben, wie sie sind.')) return;
+  zeilen.forEach(function (r) { hakenSetzen(ziel, r.id, q, an ? true : null, '', t); });
   plFertig(ziel); neuZeichnen();
 };
 AKT.exportPLxlsx = async function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };
@@ -361,11 +361,13 @@ AKT.dateiSpeichernUnter = async function () { try { const hd = await window.show
 function planDialog(maId, datum, idx) {
   const eintraege = alle('planung').filter(function (p) { return p.mitarbeiterId === maId && p.datum === datum; });
   const p = idx >= 0 ? eintraege[idx] : null;
-  const auf = alle('auftraege').filter(function (a) { return a.status !== 'abgeschlossen'; });
+  // 1.6.1: der schon eingetragene Auftrag steht immer mit in der Auswahl, auch abgeschlossen (sonst ging er beim Speichern verloren)
+  const auf = D.auftraege.filter(function (a) { return (!a.geloescht && a.status !== 'abgeschlossen') || (p && a.id === p.auftragId); });
+  const zusatz = function (a) { return a.geloescht ? ' (gelöscht)' : a.status === 'abgeschlossen' ? ' (abgeschlossen)' : ''; };
   const dlg = $('#dialog'); dlg.returnValue = '';
   dlg.innerHTML = '<form method="dialog"><h3>' + h(maName(maId)) + ' – ' + WT[parseIso(datum).getDay()] + ', ' + de(datum) + '</h3>' +
     feld('Art', '<select id="pKat">' + Object.keys(KATEGORIEN).map(function (k) { return '<option value="' + k + '"' + ((p ? p.kat : 'auftrag') === k ? ' selected' : '') + '>' + KATEGORIEN[k] + '</option>'; }).join('') + '</select>') +
-    feld('Auftrag', '<select id="pAuf"><option value="">– keiner –</option>' + auf.map(function (a) { return '<option value="' + a.id + '"' + (p && p.auftragId === a.id ? ' selected' : '') + '>' + h(kundeName(a.kundeId) + ' ' + (a.auftragsnummer || '') + ' (' + a.art + ')' + (a.beschreibung ? ' – ' + a.beschreibung : '')) + '</option>'; }).join('') + '</select>') +
+    feld('Auftrag', '<select id="pAuf"><option value="">– keiner –</option>' + auf.map(function (a) { return '<option value="' + a.id + '"' + (p && p.auftragId === a.id ? ' selected' : '') + '>' + h(kundeName(a.kundeId) + ' ' + (a.auftragsnummer || '') + ' (' + a.art + ')' + (a.beschreibung ? ' – ' + a.beschreibung : '') + zusatz(a)) + '</option>'; }).join('') + '</select>') +
     feld('Text', '<input id="pText" value="' + h(p ? p.text : '') + '" placeholder="z. B. TÜV beim Kunden, Urlaub …">') +
     (p ? '' : feld('Bis einschließlich (für mehrere Tage)', '<input type="date" id="pBis" value="' + h(datum) + '">')) +
     '<div class="leiste"><button class="btn primaer" value="ok">Speichern</button>' + '<button class="btn dezent" value="abbr">Abbrechen</button></div>' + (p ? '<div class="gefahr"><button class="btn loeschen" value="weg">Eintrag löschen</button></div>' : '') + '</form>'; dlgFeedback(dlg);
