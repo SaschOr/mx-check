@@ -578,6 +578,7 @@ function plAngezeigt(z, pj, q, art) {
     return !nurOffen || !(pj.haken[r.id] || {})[q];
   });
 }
+function geprueftTitel(g) { return !g.pruefung ? '' : g.auto ? 'Kommt aus den gebuchten Stunden. Eigene Eingabe ersetzt den Text.' : 'Von Hand eingetragen. Feld leeren = wieder aus den gebuchten Stunden.'; }
 VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const pr = pruefungId && finde('pruefungen', pruefungId);
   // 1.5.0: Prüfung mit eigenem Stand → Melderliste und Prüfliste aus dem Stand
@@ -596,7 +597,8 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const st = zentraleQuartalStand(z, jahr, aq, art === 'Inspektion' ? 'Inspektion' : 'Wartung');
   const back = pr ? '#/pruefung/' + pr.id : '#/zentrale/' + id;
   const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert);
-  const kq = pj.quartale[aq] || {}; const kopfText = [['Zeitraum', kq.zeitraum], ['Arbeitsauftrag', kq.arbeitsauftrag], ['Geprüft durch', kq.geprueft]].map(function (x) { return x[0] + ' <b>' + h(x[1] || '–') + '</b>'; }).join(' · ');
+  const geprueft = {}; [1, 2, 3, 4].forEach(function (n) { geprueft[n] = geprueftFuer(D, z, pj, jahr, n); }); // 1.7.2: aus den gebuchten Stunden
+  const kq = pj.quartale[aq] || {}; const kopfText = [['Zeitraum', kq.zeitraum], ['Arbeitsauftrag', kq.arbeitsauftrag], ['Geprüft durch', geprueft[aq].text]].map(function (x) { return x[0] + ' <b>' + h(x[1] || '–') + '</b>'; }).join(' · ');
   return pfadZeile(z.kundeId, [[back, pr ? pruefungKurz(pr) : 'Zentrale']]) +
     '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
     hinweisAnzeige([{ rec: finde('kunden', z.kundeId), titel: 'Kunde', link: '#/kunde/' + z.kundeId }, { rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) +
@@ -604,7 +606,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
       se ? '<div class="hinweisbox standbox"><b>Wieder geöffnet – eingefrorener Melderstand vom ' + standDatum(pr) + '</b><p>Haken, Bemerkungen und Kopf sind änderbar. Änderungen am Aufbau der Zentrale gelten hier nicht.</p></div>' :
       sp ? '<div class="hinweisbox standbox"><b>' + aq + '. Quartal nur zum Ansehen</b><p>Es gehört zur ' + (eingefroren(sp) ? 'abgeschlossenen ' : '') + '<a href="#/pruefliste/' + z.id + '/' + h(jahr) + '/' + sp.id + '">' + h(pruefungTitel(sp)) + '</a> mit eigenem Stand. Dort ansehen' + (eingefroren(sp) ? ' oder nach „Wieder öffnen“ ändern' : ' und ändern') + '.</p></div>' : '') +
     klappe('pruefliste:kopf', false, '<b>Prüflisten-Kopf</b> ' + aq + '. Quartal: ' + kopfText, '<table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (bearb(n) ? 'akt' : 'nurlesen') + '"><input aria-label="' + q[1] + ' ' + n + '. Quartal" data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(d[q[0]]) + '"' + (bearb(n) ? '' : ' readonly tabindex="-1" title="' + (nurLesen ? 'Nur ansehen' : 'Nur das ' + aq + '. Quartal ist bearbeitbar') + '"') + '></td>'; }).join('') + '</tr>'; }).join('') +
+      QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (bearb(n) ? 'akt' : 'nurlesen') + '"><input aria-label="' + q[1] + ' ' + n + '. Quartal" data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(q[0] === 'geprueft' ? geprueft[n].text : d[q[0]]) + '"' + (bearb(n) ? (q[0] === 'geprueft' ? (geprueft[n].pruefung ? ' placeholder="noch keine Stunden"' : '') + ' title="' + h(geprueftTitel(geprueft[n])) + '"' : '') : ' readonly tabindex="-1" title="' + (nurLesen ? 'Nur ansehen' : 'Nur das ' + aq + '. Quartal ist bearbeitbar') + '"') + '></td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table>', 'karte plkopf') +
     // 1.6.0: eine Leiste (bleibt beim Scrollen oben): Stand, Quartal, Suche, Filter, Abhaken, Export
     '<div class="plleiste"><div class="leiste"><span class="plstand" title="' + (st.nm ? 'davon ' + st.nm + ' nicht prüfbar' : '') + '"><span><b>' + aq + '. Quartal:</b> ' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (st.nm ? ' <small>(' + st.nm + ' n.m.)</small>' : '') + '</span><span class="balken"><i style="width:' + (st.soll ? Math.round(st.ist / st.soll * 100) : 0) + '%"></i></span></span>' +

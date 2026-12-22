@@ -57,8 +57,9 @@ Ablauf
      Beim Anlegen legt "Gehört zu Prüfung" fest, zu welcher Prüfung ein Auftrag zählt.
 3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist). Je Zentrale Auftrag anlegen
    (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
-   Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag, Geprüft durch) wird aus dem
-   Auftrag vorbelegt. Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
+   Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag) wird aus dem Auftrag vorbelegt,
+   "Geprüft durch" aus den Stunden, die auf den Auftrag der Zentrale gebucht sind.
+   Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
    in einer festen Ordnerstruktur je Kunde und Zentrale (Dateiname z. B.
    UZ4_Melderprüfliste_2027.xlsx). Als Ziel den obersten Ordner wählen (z. B. den USB-Stick),
    die Unterordner legt MX Check an. Zentralen ohne Melder werden übersprungen.
@@ -192,6 +193,9 @@ Prüfliste
 Aus einer Inspektion/Wartung geöffnet, lässt sich nur das Quartal dieser Prüfung abhaken und
 ausfüllen; die anderen Quartale sind nur zum Ansehen.
 Der Prüflisten-Kopf (Zeitraum, Arbeitsauftrag, Geprüft durch) ist eingeklappt; Klick darauf öffnet ihn.
+"Geprüft durch" nennt alle, die Stunden auf den Auftrag dieser Zentrale gebucht haben, und ergänzt sich
+von selbst. Eine eigene Eingabe ersetzt das; Feld leeren holt die Namen aus den Stunden zurück.
+Passen die Namen in Excel und PDF nicht gut lesbar ins Feld, stehen dort die Kürzel.
 Ein Klick auf einen Spaltenkopf (z. B. Gruppe oder Adr.) sortiert die Ansicht, ein zweiter dreht die
 Richtung um, ein dritter stellt die normale Reihenfolge wieder her. Excel und PDF ändern sich dadurch nicht.
 Tastatur: Pfeil hoch/runter springt zum Kästchen in der Zeile darüber/darunter, Leertaste setzt den Haken.

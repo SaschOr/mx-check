@@ -51,10 +51,20 @@
     return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s;
   }
 
+  // „Geprüft durch“: Namen, solange sie im PDF in einer Zeile mit mindestens 4,5 pt Platz haben, sonst Kürzel (wenn bekannt).
+  // Excel nimmt denselben Text, damit beide Dateien gleich sind; dort ist das Feld etwas breiter.
+  const GEPRUEFT_MM = 18.6, GEPRUEFT_PT = 4.5;
+  function geprueftText(d, doc) {
+    const t = String(d.geprueft || ''); if (!t || !d.geprueftKurz) return t;
+    if (!doc) doc = new window.jspdf.jsPDF();
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(GEPRUEFT_PT);
+    return doc.getTextWidth(t) <= GEPRUEFT_MM ? t : d.geprueftKurz;
+  }
+
   /*
    * Melderprüfliste in die Original-Vorlage schreiben.
    * info: {objekt, tp:{nr,bereich,suffix,extra}, installationsort, zentrale}
-   * quartale: {1:{jahr,quartal,zeitraum,arbeitsauftrag,geprueft},...}
+   * quartale: {1:{jahr,quartal,zeitraum,arbeitsauftrag,geprueft,geprueftKurz},...}
    * zeilen: [{relais,stgrp,gruppe,melder,typ,einbau,ebene,ort,q:{1:true..},modul,loop,adresse,bemerkung}]
    */
   async function prueflisteXlsx(info, quartale, zeilen) {
@@ -78,7 +88,7 @@
     [1, 2, 3, 4].forEach(function (q) {
       const d = quartale[q] || {};
       Object.keys(qRows).forEach(function (k) {
-        let v = d[k] || '';
+        let v = k === 'geprueft' ? geprueftText(d) : d[k] || '';
         if (k === 'jahr' || k === 'quartal') v = numOrStr(v);
         xml = setCell(xml, qCols[q] + qRows[k], v);
       });
@@ -156,9 +166,9 @@
       ['I.', 'II.', 'III.', 'IV.'].forEach(function (t, i) { doc.text(t, qx[i + 1] + 10, M + 9, { align: 'center' }); });
       // „Geprüft durch“: langer Text wird kleiner, ab 4,5 pt in zwei Zeilen, statt abgeschnitten
       const klein = function (t, x, y) {
-        const einzeilig = 6.5 * Math.min(1, 18.6 / (doc.getTextWidth(t) || 1));
-        if (einzeilig >= 4.5) { doc.setFontSize(einzeilig); return doc.text(t, x, y); }
-        let g = 5.5, z; do { g -= 0.25; doc.setFontSize(g); z = doc.splitTextToSize(t, 18.6); } while (z.length > 2 && g > 2);
+        const einzeilig = 6.5 * Math.min(1, GEPRUEFT_MM / (doc.getTextWidth(t) || 1));
+        if (einzeilig >= GEPRUEFT_PT) { doc.setFontSize(einzeilig); return doc.text(t, x, y); }
+        let g = 5.5, z; do { g -= 0.25; doc.setFontSize(g); z = doc.splitTextToSize(t, GEPRUEFT_MM); } while (z.length > 2 && g > 2);
         doc.text(z.slice(0, 2), x, y - 1.2, { lineHeightFactor: 1.1 });
       };
       const rows = [['Jahr:', 'jahr'], ['Quartal:', 'quartal'], ['Zeitraum', 'zeitraum'], ['Arbeitsauftrag', 'arbeitsauftrag'], ['Geprüft durch', 'geprueft']];
@@ -169,8 +179,8 @@
           const d = quartale[q] || {};
           doc.setFillColor(255, 255, 255); doc.rect(qx[q], y - 4, 20, 5.3, 'F');
           doc.setTextColor(0, 0, 0); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
+          if (r[1] === 'geprueft') { const g = geprueftText(d, doc); doc.setFontSize(6.5); return klein(g, qx[q] + 0.8, y - 0.2); }
           const txt = String(d[r[1]] || '');
-          if (r[1] === 'geprueft') return klein(txt, qx[q] + 0.8, y - 0.2);
           doc.text(doc.splitTextToSize(txt, 19)[0] || '', qx[q] + 0.8, y - 0.2);
         });
       });
