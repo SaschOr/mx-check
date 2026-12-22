@@ -2,11 +2,11 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.6.2 – Vorabversion 2, 22.12.2026
+## Version 1.6.2 – Vorabversion 3, 22.12.2026
 
 **Neu:**
 
-- Kunden zusammenführen: Ist ein Kunde doppelt angelegt, führst du beide auf dem Kundenblatt unter "Kundendaten" mit "Mit anderem Kunden zusammenführen ..." zusammen. Zentralen, Prüfungen, Aufträge und Zeiten gehen über.
+- Kunden zusammenführen: Ist ein Kunde doppelt angelegt, führst du beide auf dem Kundenblatt unter "Kundendaten", "Kunde verwalten" mit "Mit anderem Kunden zusammenführen ..." zusammen. Zentralen, Prüfungen, Aufträge und Zeiten gehen über.
 - Zentralen mit gleichem Technischen Platz werden dabei vereint, ebenso Prüfungen im selben Quartal und Aufträge mit gleicher Nummer. Haben beide Verschiedenes (Aufbau, Haken, Zeiten am selben Tag), fragt MX Check, was gilt.
 - Vorher zeigt MX Check, was übernommen wird, und legt eine Sicherung an (Art "Vor Zusammenführen").
 - Der doppelte Kunde bleibt als Verweis in den Daten. Bringt ein Import später noch alte Daten von ihm, landen Haken, Zeiten und neue Aufträge automatisch beim richtigen Kunden.
@@ -14,8 +14,19 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Wird ein abgeschlossener Auftrag durch das Zusammenführen wieder offen, steht das vorher im Fenster. (Vorabversion 2)
 - Gleichnamige Kunden lassen sich im Fenster und im Hinweis unterscheiden: Umfang und letzte Änderung stehen dabei. (Vorabversion 2)
 - Auftragsnummer eintragen: Gibt es die Nummer schon, kommt ein Hinweis mit Kunde, Zentrale und Prüfung. Gesperrt wird nichts. (Vorabversion 2)
+- Ist ein Mitarbeiter durch das Zusammenführen am selben Tag zu sich überschneidenden Zeiten in zwei Aufträgen eingetragen, fragt MX Check, ob die Zeiten des einen, des anderen oder beide gelten. (Vorabversion 3)
+- Haben beide für denselben Auftrag eine andere Richtzeit, fragt MX Check, welche gilt, und zeigt die Belastung dazu. (Vorabversion 3)
+- Die Zeile "Danach" im Fenster zeigt Zentralen, Prüfungen, Aufträge und Stunden nach dem Zusammenführen und rechnet mit jeder Antwort neu. (Vorabversion 3)
 - Hinweis im Hauptmenü: MX Check meldet Kunden, die vielleicht doppelt sind (gleicher Technischer Platz oder Name und Ort fast gleich). Mit "Sind verschiedene Kunden" ist der Hinweis für das Paar weg, auch auf anderen PCs nach dem Abgleich.
 - Prüfung abschließen: Ist noch etwas ungeprüft, warnt das Fenster jetzt deutlich, z. B. "12 Gruppen sind noch nicht geprüft. Trotzdem abschließen?", und nennt die Anzahl je Zentrale. Ist alles erledigt, kommt keine Warnung.
+
+**Geändert:**
+
+- Kundenblatt, Kundendaten: "Kunde löschen" und das Zusammenführen stehen jetzt eingeklappt unter "Kunde verwalten". (Vorabversion 3)
+
+**Behoben:**
+
+- Hohe Fenster öffneten sich nach unten gescrollt. Sie beginnen jetzt wieder oben. (Vorabversion 3)
 
 **Hinweis:**
 

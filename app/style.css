@@ -402,6 +402,10 @@ html.dunkel .dezentwahl{color:#b0b5bd}
 dialog:has(.kzkonf),dialog:has(.kzgleich){width:820px}
 .kzgleich{border:1px solid var(--rand);border-radius:8px;margin:0 0 10px;padding:6px 12px 10px}.kzgleich legend{font-weight:600;padding:0 6px}
 .kzgleich label.chk{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:normal}
+dialog:has(.kzfuss) form{background:inherit}.kzfuss{position:sticky;bottom:-20px;margin:0 -22px -20px;padding:4px 22px 14px;background:inherit;border-radius:0 0 12px 12px;border-top:1px solid var(--rand)}.kzdanach{margin:8px 0 0}
+.tabwrap:has(.kzkonf){max-height:none;overflow:visible}.kzkonf th{position:static}
+.kzkonf tr:has(+ .kzbeide) td{border-bottom:0}
+.verwalten{margin-top:18px;border-top:1px solid var(--rand);padding-top:12px}.verwalten>summary{color:var(--text2)}.verwalten .gefahr{margin-top:16px}
 .kzkonf{table-layout:fixed;width:100%}.kzkonf td,.kzkonf th{overflow-wrap:anywhere;white-space:normal}
 html.dunkel .x.zus:hover{color:#7aa7ff}
 

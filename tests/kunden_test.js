@@ -60,9 +60,12 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
   ok(!await zweit.$(box), 'auch auf dem zweiten PC nach dem Abgleich'); await zweit.context().close();
 
   // 2. Fenster
-  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, 'W'); await page.waitForTimeout(150); await klick(page, '[data-k="kunde:daten"]'); await klick(page, '[data-a="kundeZusammen"]');
+  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, 'W'); await page.waitForTimeout(150); await klick(page, '[data-k="kunde:daten"]');
+  ok(!await page.isVisible('[data-a="kundeZusammen"]') && !await page.isVisible('[data-a="kundeLoeschen"]'), '„Kunde verwalten“ ist eingeklappt'); await klick(page, '.verwalten summary');
+  ok(await page.isVisible('[data-a="kundeLoeschen"]'), 'Aufgeklappt: Zusammenführen und Löschen'); await page.$eval('.verwalten', x => x.scrollIntoView({ block: 'center' })); await page.screenshot({ path: OUT + '/7_verwalten.png' }); await klick(page, '[data-a="kundeZusammen"]');
   ok(await page.$eval('#dialog button[value="ok"]', b => b.disabled), 'Ohne gewähltes Ziel ist „Zusammenführen“ gesperrt');
   await page.selectOption('#kzZiel', M.k); await page.waitForTimeout(150);
+  ok(await page.$eval('#dialog', d => d.scrollHeight > d.clientHeight && d.scrollTop === 0), 'Hohes Fenster beginnt oben');
   const text = await page.innerText('#dialog'), fragen = await page.$$eval('.kzkonf tbody tr', l => l.map(r => r.innerText.replace(/\s+/g, ' ')));
   ok(/2 Zentralen, davon mit gleichem Technischen Platz vereint: HZ7/.test(text) && /3 Prüfungen, davon im selben Quartal zu einer vereint: Q4\/2026, Q3\/2026/.test(text) && /1 Zeiteintrag|2 Zeiteinträge sind auf beiden Seiten gleich/.test(text), 'Umfang im Fenster');
   ok(fragen.length === 4 && /^Aufbau HZ7/.test(fragen[0]) && /^Prüfliste HZ7.*1 Haken.*Q4: x.*Q4: n\.m\./.test(fragen[1]) && /Inspektion Wartung$/.test(fragen[2]) && /06:00–16:00/.test(fragen[3]), 'Vier Fragen: ' + fragen.join(' | '));
@@ -155,7 +158,26 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
   await klick(page, '#dialog button[value="ok"]'); ok(/gibt es schon/.test(await page.innerText('#main .nrdoppelt')) && !!await page.$('#main .nrdoppelt a[href^="#/auftrag/"]'), 'Anlegen geht trotzdem, Auftragsseite zeigt den Hinweis mit Verweis');
   await page.fill('[data-b$=":auftragsnummer"]', '900777777'); await page.keyboard.press('Tab'); await page.waitForTimeout(150); ok(!await page.$('#main .nrdoppelt'), 'Nach dem Ändern der Nummer ist der Hinweis weg');
 
-  // 9. Warnung beim Abschließen
+  // 9. Überschneidende Zeiten in zwei Aufträgen und verschiedene Richtzeit; die Zeile „Danach“ stimmt mit dem Ergebnis überein
+  const U = mitDoppeltem(JSON.parse(H.lies('testdaten.json'))), T9 = Date.UTC(2026, 11, 2), z9 = (id, datum, von, bis, h) => ({ id, datum, mitarbeiterId: 'test-ma-2', von, bis, pauseMin: 0, std: h, notiz: '', geaendert: T9 });
+  U.d.auftraege.find(x => x.id === U.a).zeiten.push(z9('b1', '2026-09-21', '07:00', '12:00', 5), z9('b2', '2026-09-22', '07:00', '09:00', 2)); U.d.auftraege.find(x => x.id === 'AW').richtzeit = '99';
+  U.d.auftraege.find(x => x.id === 'AX').zeiten.push(z9('d1', '2026-09-21', '08:00', '11:00', 3), z9('d3', '2026-09-22', '09:00', '10:00', 1));
+  U.d.auftraege.push(Object.assign(kopie(U.d.auftraege.find(x => x.id === 'AX')), { id: 'AY', auftragsnummer: '900999998', zeiten: [z9('d2', '2026-09-21', '12:00', '13:00', 1)] })); // je Auftrag und Tag gibt es einen Eintrag
+  const soll = { ziel: [['b1', 'b2', 'd2', 'd3'], 0], weg: [['b2', 'd1', 'd2', 'd3'], -2], beide: [['b1', 'b2', 'd1', 'd2', 'd3'], 3] }; let basis = null;
+  for (const v of ['ziel', 'weg', 'beide']) {
+    const p = await auf(U.d), vor = await stand(p); await p.evaluate(([w, z]) => { location.hash = '#/kunde/' + w; kundeZusammenDialog(w, z); }, ['W', U.k]); await p.waitForTimeout(150);
+    const zeilen = await p.$$eval('.kzkonf tbody tr', l => l.map(x => x.innerText.replace(/\s+/g, ' ')));
+    if (v === 'ziel') ok(zeilen.filter(x => /überschneiden/.test(x)).length === 1 && zeilen.some(x => /^21\.09\.2026.*07:00–12:00.*08:00–11:00/.test(x) && !/12:00–13:00/.test(x)) && zeilen.some(x => /Beide behalten, zusammen 8,00/.test(x)) && zeilen.some(x => /^Richtzeit 900000104.*99,00 Std\. \(Belastung \d+ %\)/.test(x)), 'Fragen zu Überschneidung (nur der betroffene Tag, angrenzende Zeiten nicht) und Richtzeit');
+    ok(/vorläufig, 6 Fragen offen/.test(await p.innerText('.kzdanach')), 'Danach-Zeile nennt offene Fragen');
+    for (let i = 0; i < 12; i++) { const f = await p.$$eval('.kzkonf input[data-frage]', l => { const g = {}; l.forEach(x => { g[x.dataset.frage] = g[x.dataset.frage] || x.checked; }); return Object.keys(g).find(k => !g[k]); }); if (!f) break; await p.check('input[data-frage="' + f + '"][value="' + (/^ueber/.test(f) ? v : /^richtzeit/.test(f) ? 'weg' : 'ziel') + '"]'); await p.waitForTimeout(60); }
+    const zeile = await p.innerText('.kzdanach'); await p.$eval('#dialog', d => { d.scrollTop = d.scrollHeight; }); ok(await p.evaluate(() => $$('.kzkonf tr').pop().getBoundingClientRect().bottom <= $('.kzfuss').getBoundingClientRect().top + 1), 'Ganz unten verdeckt die Fußzeile keine Frage'); if (v === 'beide') await p.evaluate(() => document.documentElement.classList.add('dunkel')); await p.screenshot({ path: OUT + '/8_ueberschneidung_' + v + '.png' });
+    await Promise.all([p.waitForEvent('download'), p.click('#dialog button[value="ok"]')]); await p.waitForTimeout(300);
+    const pruef = async wo => { const d = await stand(p), l = k => lebend(d, k).filter(x => x.kundeId === U.k), h = l('auftraege').reduce((s, a) => s + a.zeiten.reduce((t, z) => t + z.std, 0), 0), ids = l('auftraege').flatMap(a => a.zeiten.map(z => z.id)).filter(x => /^[bd]\d$/.test(x)).sort(); if (basis === null) basis = h;
+      ok(JSON.stringify(ids) === JSON.stringify(soll[v][0]) && Math.abs(h - basis - soll[v][1]) < 0.01 && l('auftraege').find(x => x.id === U.a).richtzeit === '99' && zeile.replace(/\s+/g, ' ').trim() === 'Danach: ' + l('anlagen').length + ' Zentralen, ' + l('pruefungen').length + ' Prüfungen, ' + l('auftraege').length + ' Aufträge, ' + h.toFixed(2).replace('.', ',') + ' Std.', 'Überschneidung „' + v + '“ ' + wo + ': ' + ids.join(' ') + ' | ' + zeile); };
+    await pruef('danach'); await importieren(p, vor); await pruef('nach Import alter Daten'); await p.context().close();
+  }
+
+  // 10. Warnung beim Abschließen
   const W = await page.evaluate(() => MXApp.daten.pruefungen.filter(p => !p.geloescht && p.status === 'offen').map(p => ({ id: p.id, art: p.art, n: pruefungStand(p).soll - pruefungStand(p).ist })));
   for (const art of ['Inspektion', 'Wartung']) {
     const p = W.find(x => x.art === art && x.n > 1); await page.evaluate(id => { location.hash = '#/pruefung/' + id; }, p.id); await page.waitForTimeout(150); await klick(page, '[data-a="pruefungAbschliessen"]');
