@@ -1,8 +1,8 @@
 MX Check – Changelog
 ====================
 
-Version 1.7.0 – Vorabversion 2, 22.12.2026
-------------------------------------------
+Version 1.7.0 – 22.12.2026
+--------------------------
 Neu:
 - Planung je Prüfung: Im Bereich "Planung" siehst du, wer an welchem Tag vor
   Ort ist. Feld anklicken = geplant, nochmal anklicken = leer. Für mehrere
