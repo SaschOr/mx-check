@@ -45,7 +45,7 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
     location.hash = '#/pruefung/' + p.id; return p.id;
   });
   await page.waitForTimeout(400);
-  const passt = sel => page.evaluate(sel => { const e = [...document.querySelectorAll(sel + ' .plan2 tfoot th.wer')].find(e => e.textContent === 'Mitarbeiter vor Ort'); return e && { frei: e.clientWidth - e.scrollWidth, tage: +e.closest('table').dataset.tage, b: e.clientWidth }; }, sel);
+  const passt = sel => page.evaluate(sel => { const e = [...document.querySelectorAll(sel + ' .plan2 tfoot th.wer')].find(e => e.textContent === 'Mitarbeiter vor Ort'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return { frei: Math.floor(e.getBoundingClientRect().right - r.getBoundingClientRect().right), schrift: getComputedStyle(e).fontFamily.split(',')[0], tage: +e.closest('table').dataset.tage, b: e.clientWidth }; }, sel);
   await page.locator('.plan2').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, 'planung.png') });
   let w = await passt('#main'); ok(w && w.frei >= 0 && w.tage >= 28, 'Planung: „Mitarbeiter vor Ort“ passt, ' + JSON.stringify(w));
   await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-a="planDrucken"]'); await page.emulateMedia({ media: 'print' }); await page.setViewportSize({ width: 1050, height: 740 }); await page.waitForTimeout(200);
