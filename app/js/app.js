@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.7.0';
+const VERSION = '1.7.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -444,6 +444,7 @@ async function dateiLaden(handle) {
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
   if (sort && (sort.verschoben || sort.entfernt)) setTimeout(function () { toast('Sicherungen neu geordnet: ' + sort.verschoben + ' Dateien in Unterordner einsortiert, ' + sort.entfernt + ' ältere entfernt (Einstellungen → Sicherungen).', 'ok'); }, 3200);
   nachDemStart(vorherV); exportBandZeigen(); taeglicheSicherung(false);
+  setTimeout(programmSicherungVorab, 15000);
 }
 // Zugriff auf einen Ordner oder eine Datei prüfen, sonst danach fragen
 async function zugriffErlaubt(hd, mode) { return (await hd.queryPermission({ mode: mode })) === 'granted' || (await hd.requestPermission({ mode: mode })) === 'granted'; }

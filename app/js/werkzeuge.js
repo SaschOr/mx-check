@@ -118,10 +118,11 @@ window.addEventListener('beforeunload', function (e) { if (updateLaeuft) { e.pre
 function updFenster(titel, text, prozent, fertig) {
   let el = $('#updFenster');
   if (titel === null && text === undefined) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'updFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3></h3><div class="hinweisbox pruefen updwarn"></div><div class="balken breit"><i></i></div><p class="updtext"></p><div class="leiste"></div></div>'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'updFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3></h3><div class="hinweisbox pruefen updwarn"></div><div class="balken breit"><i></i></div><p class="updtext"></p><p class="updhinweis" role="status"></p><div class="leiste"></div></div>'; document.body.appendChild(el); }
   if (titel) $('h3', el).textContent = titel;
   $('.updwarn', el).textContent = fertig ? 'Das Update ist abgeschlossen.' : 'Bitte den Browser NICHT schließen und nicht neu laden, bis das Update fertig ist.';
   $('.updwarn', el).classList.toggle('ok', !!fertig); $('.updwarn', el).classList.toggle('pruefen', !fertig);
+  $('.updhinweis', el).hidden = !!fertig;
   if (text != null) $('.updtext', el).textContent = text;
   if (prozent != null) $('.balken i', el).style.width = prozent + '%';
   $('.leiste', el).innerHTML = fertig ? '<button class="btn primaer" id="updNeuLaden">Jetzt neu laden</button>' : '';
@@ -148,39 +149,122 @@ async function updateEinspielen(file) {
   else if (neuV !== '?' && istAelter(neuV)) frage = 'Achtung: Version ' + neuV + ' ist ÄLTER als die laufende Version ' + VERSION + '. Trotzdem einspielen?';
   if (ordnerV && ordnerV !== VERSION) frage += '\n\nHinweis: Im gewählten Ordner liegt Version ' + ordnerV + ', hier läuft ' + VERSION + '. Ist das der richtige Programmordner?';
   if (!confirm(frage)) return;
+  const beginn = performance.now(); const warte = updWarteHinweis();
   updateLaeuft = true; updFenster('Update auf Version ' + neuV + ' läuft …', 'Daten werden gespeichert …', 0);
   try {
   await jetztSpeichern();
-  updFenster(null, 'Sicherung des bisherigen Programms wird erstellt …', 5);
-  // 1) Sicherung des bisherigen Programms
-  const alt = new JSZip();
-  async function sichern(dir, pfad) { for await (const e of dir.values()) { if (e.kind === 'file') alt.file(pfad + e.name, await e.getFile()); else await sichern(e, pfad + e.name + '/'); } }
-  await sichern(await ordnerHandle.getDirectoryHandle('app'), 'app/');
-  for (const n of ['Anleitung.txt', 'Changelog.txt', STARTDATEI]) { try { alt.file(n, await (await ordnerHandle.getFileHandle(n)).getFile()); } catch (e) { /* fehlt */ } }
-  // 1.4.1: in daten/sicherungen/programm, nach dem Schreiben geprüft; es bleiben die letzten 5
-  const sd = await sichOrdner('programm');
-  const sichName = 'programm_v' + VERSION + '_' + sichZeitstempel() + '.zip';
-  await sichSchreiben(sd, sichName, await alt.generateAsync({ type: 'blob' }));
-  try { await sichAufraeumen('programm', sd); } catch (e) { console.warn(e); }
-  const gesamt = Object.keys(zip.files).filter(function (n) { const e = zip.files[n]; if (e.dir || n.indexOf(praefix) !== 0) return false; const rel = n.slice(praefix.length); return /^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt'; }).length;
-  updFenster(null, 'Sicherung fertig. Neue Programmdateien werden geschrieben …', 20);
-  // 2) neue Programmdateien schreiben
-  let anzahl = 0;
-  async function schreiben(rel, inhalt) {
-    const teile = rel.split('/'); let dir = ordnerHandle;
-    for (let i = 0; i < teile.length - 1; i++) dir = await dir.getDirectoryHandle(teile[i], { create: true });
-    await dateiSchreiben(dir, teile[teile.length - 1], inhalt); anzahl++;
-    if (gesamt) updFenster(null, 'Neue Programmdateien: ' + Math.min(anzahl, gesamt) + ' von ' + gesamt, 20 + Math.round(Math.min(anzahl, gesamt) / gesamt * 80));
-  }
+  // 1) Sicherung des bisherigen Programms: meist schon nach dem Start angelegt (programmSicherungVorab), hier wird sie
+  // Datei für Datei mit dem Programmordner verglichen. Fehlt sie oder passt sie nicht, entsteht sie jetzt neu.
+  updFenster(null, 'Sicherung des bisherigen Programms wird geprüft …', 5);
+  if (programmSicherungLaeuft) await warte.auf('sicherung', programmSicherungLaeuft);
+  const bisher = await programmLesen();
+  let sichName = await programmSicherungSuchen(bisher);
+  if (!sichName) { updFenster(null, 'Sicherung des bisherigen Programms wird erstellt …', 8); sichName = await warte.auf('sicherung', programmSichern(bisher)); }
+  // 2) nur Dateien schreiben, deren Inhalt sich unterscheidet (Edge hält einzelne neue Dateien rund 10 s zur Prüfung fest)
+  updFenster(null, 'Sicherung fertig. Programmdateien werden verglichen …', 20);
+  const neu = []; let gesamt = 0;
   for (const n of Object.keys(zip.files)) {
     const e = zip.files[n]; if (e.dir || n.indexOf(praefix) !== 0) continue;
     const rel = n.slice(praefix.length);
-    if (/^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt') await schreiben(rel, await e.async('blob'));
-    else if (rel === 'mitarbeiter.js') { let da = true; try { await ordnerHandle.getFileHandle('mitarbeiter.js'); } catch (x) { da = false; } if (!da) await schreiben(rel, await e.async('blob')); }
+    if (/^app\//.test(rel) || rel === 'Anleitung.txt' || rel === 'Changelog.txt') {
+      gesamt++; const inhalt = await e.async('uint8array');
+      if (!bisher[rel] || !gleicheBytes(bisher[rel], inhalt)) neu.push({ rel: rel, inhalt: inhalt });
+    } else if (rel === 'mitarbeiter.js') { let da = true; try { await ordnerHandle.getFileHandle(rel); } catch (x) { da = false; } if (!da) { gesamt++; neu.push({ rel: rel, inhalt: await e.async('uint8array') }); } }
   }
-  updateLaeuft = false;
-  updFenster('Update auf Version ' + neuV + ' fertig', anzahl + ' Dateien geschrieben. Sicherung des alten Programms: daten/sicherungen/programm/' + sichName, 100, true);
-  } catch (err) { updateLaeuft = false; updFenster(null); throw err; }
+  await programmSchreiben(neu, warte, function (n) { updFenster(null, 'Neue Programmdateien: ' + n + ' von ' + neu.length, 20 + Math.round(n / neu.length * 80)); });
+  const sek = Math.round((performance.now() - beginn) / 1000);
+  updateLaeuft = false; warte.ende();
+  updFenster('Update auf Version ' + neuV + ' fertig', 'Fertig in ' + (sek < 1 ? 'weniger als 1 Sekunde' : sek === 1 ? '1 Sekunde' : sek + ' Sekunden') + ', ' + neu.length + ' von ' + gesamt + ' Dateien geändert.\nSicherung des alten Programms: daten/sicherungen/programm/' + sichName, 100, true);
+  } catch (err) { updateLaeuft = false; warte.ende(); updFenster(null); throw err; }
+}
+// Hinweis im Update-Fenster, sobald eine Datei länger als 3 Sekunden braucht (der Browser prüft neue Programmdateien)
+function updWarteHinweis() {
+  const offen = new Map();
+  const zeigen = function () {
+    let n = 0; offen.forEach(function (seit) { if (performance.now() - seit > 3000) n++; });
+    const el = $('#updFenster .updhinweis'); const t = !n ? '' : 'Der Browser prüft gerade ' + (n === 1 ? 'die Datei' : n + ' Dateien') + ', bitte warten.';
+    if (el && el.textContent !== t) el.textContent = t;
+  };
+  const uhr = setInterval(zeigen, 500);
+  return {
+    auf: async function (name, arbeit) { offen.set(name, performance.now()); try { return await arbeit; } finally { offen.delete(name); zeigen(); } },
+    ende: function () { clearInterval(uhr); offen.clear(); zeigen(); }
+  };
+}
+function gleicheBytes(a, b) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+async function bytesLesen(hd) { return new Uint8Array(await (await hd.getFile()).arrayBuffer()); }
+// Programmdateien im Programmordner: { Pfad: Inhalt }
+async function programmLesen() {
+  const o = {};
+  async function lesen(dir, pfad) { for await (const e of dir.values()) { if (e.kind === 'file') o[pfad + e.name] = await bytesLesen(e); else await lesen(e, pfad + e.name + '/'); } }
+  await lesen(await ordnerHandle.getDirectoryHandle('app'), 'app/');
+  for (const n of ['Anleitung.txt', 'Changelog.txt', STARTDATEI]) { try { o[n] = await bytesLesen(await ordnerHandle.getFileHandle(n)); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }
+  return o;
+}
+// Sicherungen der laufenden Programmversion, neueste zuerst
+async function programmSicherungenDa(dir) {
+  const l = []; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf('programm_v' + VERSION + '_') === 0 && /\.zip$/i.test(e.name)) l.push(e); }
+  return l.sort(function (a, b) { return sichZeit(b.name) - sichZeit(a.name); });
+}
+// Name der Sicherung, die genau diesen Programmdateien entspricht, sonst null
+async function programmSicherungSuchen(dateien) {
+  const soll = Object.keys(dateien);
+  for (const hd of await programmSicherungenDa(await sichOrdner('programm'))) {
+    try {
+      const z = await JSZip.loadAsync(await hd.getFile()); const ist = Object.keys(z.files).filter(function (n) { return !z.files[n].dir; });
+      let passt = ist.length === soll.length;
+      for (const n of soll) { if (!passt) break; passt = !!z.file(n) && gleicheBytes(await z.file(n).async('uint8array'), dateien[n]); }
+      if (passt) return hd.name;
+    } catch (e) { console.warn('Programm-Sicherung nicht lesbar: ' + hd.name, e); }
+  }
+  return null;
+}
+// 1.4.1: in daten/sicherungen/programm, nach dem Schreiben geprüft; es bleiben die letzten 5
+async function programmSichern(dateien) {
+  const alt = new JSZip(); Object.keys(dateien).forEach(function (n) { alt.file(n, dateien[n]); });
+  const sd = await sichOrdner('programm'); const name = 'programm_v' + VERSION + '_' + sichZeitstempel() + '.zip';
+  await sichSchreiben(sd, name, await alt.generateAsync({ type: 'blob' }));
+  try { await sichAufraeumen('programm', sd); } catch (e) { console.warn(e); }
+  return name;
+}
+// 1.7.1: Sicherung des Programms schon nach dem ersten Start einer Version im Hintergrund anlegen, damit ein Update nicht
+// darauf warten muss. Klappt das nicht, bleibt es still: Das Update legt sie dann selbst an.
+let programmSicherungLaeuft = null;
+function programmSicherungVorab() {
+  if (programmSicherungLaeuft || updateLaeuft || !ordnerHandle) return programmSicherungLaeuft;
+  programmSicherungLaeuft = (async function () {
+    try {
+      const js = await (await ordnerHandle.getDirectoryHandle('app')).getDirectoryHandle('js');
+      const m = (await (await (await js.getFileHandle('app.js')).getFile()).text()).match(/const VERSION = '([^']+)'/);
+      if (!m || m[1] !== VERSION) return null; // anderer Ordner oder gerade aktualisiert
+      const sd = await sichOrdner('programm');
+      for (const hd of await programmSicherungenDa(sd)) {
+        if ((await hd.getFile()).size) return hd.name;
+        if (Date.now() - sichZeit(hd.name) > 600000) await sd.removeEntry(hd.name); // leerer Rest: Browser beim Schreiben geschlossen
+      }
+      return await programmSichern(await programmLesen());
+    } catch (e) { console.warn('Programm-Sicherung im Hintergrund nicht möglich', e); return null; }
+  })().finally(function () { programmSicherungLaeuft = null; });
+  return programmSicherungLaeuft;
+}
+// Mehrere Dateien gleichzeitig schreiben, damit sich Wartezeiten überlappen. Jede Datei wird zurückgelesen; was nicht
+// klappt, wird danach einzeln noch einmal versucht.
+async function programmSchreiben(liste, warte, fortschritt) {
+  const ordner = { '': ordnerHandle }; let fertig = 0;
+  for (const x of liste) {
+    const teile = x.rel.split('/'); x.name = teile.pop(); x.ordner = teile.join('/'); let pfad = '';
+    for (const t of teile) { const oben = ordner[pfad]; pfad = pfad ? pfad + '/' + t : t; if (!ordner[pfad]) ordner[pfad] = await oben.getDirectoryHandle(t, { create: true }); }
+  }
+  const schreiben = async function (x) {
+    await warte.auf(x.rel, dateiSchreiben(ordner[x.ordner], x.name, x.inhalt));
+    if (!gleicheBytes(await bytesLesen(await ordner[x.ordner].getFileHandle(x.name)), x.inhalt)) throw new Error('Inhalt weicht ab');
+    fortschritt(++fertig);
+  };
+  const offen = liste.slice(), nochmal = [], fehlt = [];
+  if (liste.length) fortschritt(0);
+  await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async function () { while (offen.length) { const x = offen.shift(); try { await schreiben(x); } catch (e) { console.warn(x.rel, e); nochmal.push(x); } } }));
+  for (const x of nochmal) { try { await schreiben(x); } catch (e) { console.error(x.rel, e); fehlt.push(x.rel); } }
+  if (fehlt.length) throw new Error('Update unvollständig, nicht geschrieben: ' + fehlt.join(', ') + '. Bitte MX Check nicht neu laden und das Update noch einmal einspielen.');
 }
 
 // ---------- Feedback ----------

@@ -13,6 +13,7 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
+| `update_test.js` | Update schreibt nur geänderte Dateien, mehrere gleichzeitig, vorbereitete Sicherung, Störungen |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
 Von Hand (mit installiertem Google Chrome): `cd tests && npm ci`, dann `MXCHECK_BROWSER=chrome npm test`. Einzeln: `node start.js report stand`. Dauer etwa eine Minute.

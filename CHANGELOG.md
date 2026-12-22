@@ -2,6 +2,16 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.7.1 – Vorabversion 1, 22.12.2026
+
+**Geändert:**
+
+- Update einspielen geht schneller: Es werden nur noch Dateien geschrieben, die sich geändert haben, und mehrere davon gleichzeitig.
+- Die Sicherung des Programms entsteht schon kurz nach dem ersten Start einer neuen Version im Hintergrund. Vor dem Update prüft MX Check, ob sie vollständig ist und zum Programm passt. Wenn nicht, legt es sie neu an.
+- Dauert eine Datei länger als 3 Sekunden, steht im Update-Fenster, dass der Browser sie gerade prüft.
+- Am Ende steht, wie lange das Update gedauert hat und wie viele Dateien sich geändert haben.
+- Schneller wird es erst ab dem nächsten Update, weil das Einspielen immer die bisherige Version übernimmt.
+
 ## Version 1.7.0 – 22.12.2026
 
 **Neu:**
