@@ -1,4 +1,4 @@
-/* MX Check – Grundlagen: Hilfsfunktionen, Version, Darstellung, Daten laden/speichern/sichern, Umstellungen älterer Datendateien, Abgleich */
+/* MX Check – Grundlagen: Hilfsfunktionen, Version, Darstellung, Daten laden/speichern/sichern, Programmordner */
 // Erster Teil des Hauptprogramms. Die weiteren Teile lädt app/start.js in fester Reihenfolge danach;
 // alle Teile teilen sich einen gemeinsamen Gültigkeitsbereich. Die Versionszeile muss in dieser Datei bleiben (Update-Erkennung).
 'use strict';
@@ -12,6 +12,15 @@ function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 const heute = function () { return iso(new Date()); };
 function parseIso(s) { const p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function de(s) { if (!s) return ''; const p = s.split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
+// gemeinsame kleine Helfer (1.6.1: vorher an mehreren Stellen einzeln)
+function zwei(n) { return ('0' + n).slice(-2); }
+function mehrzahl(n, eins, viele) { return n + ' ' + (n === 1 ? eins : viele); }
+function normText(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); } // zum Vergleichen von Namen
+function ohneDoppelte(l) { return l.filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+// Browser-Speicher: kann gesperrt oder voll sein, dann wie „nichts gespeichert“
+function lsLesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSchreiben(k, wert) { try { localStorage.setItem(k, wert); return true; } catch (e) { return false; } }
+function lsLoeschen(k) { try { localStorage.removeItem(k); } catch (e) { /* egal */ } }
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 // Suche: "LB14 & LB16", "LB14, LB16", "LB14 oder LB16" = eines davon; Leerzeichen = alle Wörter
 function filterPasst(felder, f) {
@@ -30,7 +39,7 @@ function einbauDatum(e) {
 function tauschInfo(e) {
   const d = einbauDatum(e); if (!d) return null;
   const fmon = d.jahr * 12 + d.mon - 1 + 120; const now = new Date(); const jetzt = now.getFullYear() * 12 + now.getMonth();
-  const txt = ('0' + (fmon % 12 + 1)).slice(-2) + '/' + Math.floor(fmon / 12);
+  const txt = zwei(fmon % 12 + 1) + '/' + Math.floor(fmon / 12);
   return { text: txt, status: fmon <= jetzt ? 'ueber' : (fmon - jetzt <= 12 ? 'bald' : '') };
 }
 function tauschZelle(r) { const t = tauschInfo(r.einbau); return '<td class="tausch ' + (t ? t.status : '') + '" title="' + (t ? (t.status === 'ueber' ? 'Austausch fällig (10 Jahre)' : t.status === 'bald' ? 'Austausch innerhalb von 12 Monaten fällig' : '') : '') + '">' + (t ? (t.status === 'ueber' ? ICONS.warnung : t.status === 'bald' ? ICONS.uhr : '') + t.text : '') + '</td>'; }
@@ -151,10 +160,11 @@ const PROFIL = CFG('PROFIL') ? '|' + CFG('PROFIL') : '';
 const LS_KEY = 'mxflow-daten-sicherung' + PROFIL;
 const HANDLE_KEY = 'handle' + PROFIL;
 const DATEINAME = CFG('DATEINAME') || 'mxcheck-daten.json';
+const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungsnamen
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.6.0';
+const VERSION = '1.6.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -177,15 +187,15 @@ function esNormalisieren(e) {
   e = e && typeof e === 'object' ? e : {};
   e.version = 1; e.benutzer = Array.isArray(e.benutzer) ? e.benutzer.filter(function (b) { return b && b.id; }) : [];
   e.ordner = e.ordner && typeof e.ordner === 'object' ? e.ordner : {}; e.gast = e.gast && typeof e.gast === 'object' ? e.gast : {};
-  if (!e.gast.design) { let d = null; try { d = localStorage.getItem(DESIGN_KEY); } catch (x) { /* egal */ } if (d) e.gast.design = d; }
+  if (!e.gast.design) { const d = lsLesen(DESIGN_KEY); if (d) e.gast.design = d; }
   if (e.aktuell && !e.benutzer.some(function (b) { return b.id === e.aktuell; })) e.aktuell = '';
   return e;
 }
-let ES = (function () { let t = null; try { t = JSON.parse(localStorage.getItem(ES_KEY) || 'null'); } catch (e) { /* egal */ } return esNormalisieren(t); })();
+let ES = (function () { let t = null; try { t = JSON.parse(lsLesen(ES_KEY) || 'null'); } catch (e) { /* egal */ } return esNormalisieren(t); })();
 let esTimer = null;
 function esSpeichern() {
   ES.geaendert = Date.now();
-  try { localStorage.setItem(ES_KEY, JSON.stringify(ES)); } catch (e) { /* egal */ }
+  lsSchreiben(ES_KEY, JSON.stringify(ES));
   clearTimeout(esTimer); esTimer = setTimeout(esInOrdner, 300);
 }
 async function esInOrdner() {
@@ -198,7 +208,7 @@ async function esAusOrdner() {
   let f = null;
   try { const fh = await (await unterordner('daten')).getFileHandle(ES_DATEI); f = esNormalisieren(JSON.parse(await (await fh.getFile()).text())); } catch (e) { f = null; }
   if (f) {
-    const lokal = ES; const erg = esNormalisieren(JSON.parse(JSON.stringify(f)));
+    const lokal = ES; const erg = esNormalisieren(kopie(f));
     lokal.benutzer.forEach(function (b) { const i = erg.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) erg.benutzer.push(b); else if ((b.geaendert || 0) > (erg.benutzer[i].geaendert || 0)) erg.benutzer[i] = b; });
     // 1.6.0: Anordnung der Bereiche nicht verlieren, wenn der gültige Stand noch keine kennt
     const vonAlt = function (ziel, quelle) { if (ziel && quelle && !ziel.bereiche && quelle.bereiche) ziel.bereiche = quelle.bereiche; };
@@ -210,7 +220,7 @@ async function esAusOrdner() {
     if (lokal.spaeter && !erg.aktuell) erg.spaeter = true;
     ES = esNormalisieren(erg);
   }
-  try { localStorage.setItem(ES_KEY, JSON.stringify(ES)); } catch (e) { /* egal */ }
+  lsSchreiben(ES_KEY, JSON.stringify(ES));
   await esInOrdner(); designAnwenden(); kopfBenutzer();
 }
 function benutzer() { return ES.benutzer.find(function (b) { return b.id === ES.aktuell; }) || null; }
@@ -260,7 +270,7 @@ function kopfAnpassen() {
   KOPF_STUFEN.forEach(function (s) { if (hd.scrollWidth > hd.clientWidth + 1) hd.classList.add(s); });
 }
 window.addEventListener('resize', function () { kopfAnpassen(); });
-function designSetzen(w) { bEinstSetzen('design', w); try { localStorage.setItem(DESIGN_KEY, w); } catch (e) { /* egal */ } designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
+function designSetzen(w) { bEinstSetzen('design', w); lsSchreiben(DESIGN_KEY, w); designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
 designAnwenden();
 if (dunkelAbfrage) { const f = function () { if (designWahl() === 'auto') designAnwenden(); }; if (dunkelAbfrage.addEventListener) dunkelAbfrage.addEventListener('change', f); else if (dunkelAbfrage.addListener) dunkelAbfrage.addListener(f); }
 // anderer Tab hat Einstellungen geändert (z. B. Darstellung oder Benutzer gewechselt)
@@ -301,14 +311,14 @@ async function browserKopieSchreiben(json) {
   catch (e) {
     // seltener Notfall: auch IndexedDB scheitert → wie bisher localStorage versuchen
     console.warn('Kopie im Browser (IndexedDB) nicht gespeichert', e);
-    try { localStorage.setItem(LS_KEY, json); return true; } catch (x) { return false; }
+    return lsSchreiben(LS_KEY, json);
   }
-  try { if (localStorage.getItem(LS_KEY) != null) localStorage.removeItem(LS_KEY); } catch (e) { /* egal */ } // alter Platz wird frei
+  if (lsLesen(LS_KEY) != null) lsLoeschen(LS_KEY); // alter Platz wird frei
   return true;
 }
 // Gespeicherter Stand im Browser: IndexedDB, sonst (bis 1.4.2) localStorage – bei beiden der neuere
 async function browserKopieLesen() {
-  let a = null, b = null; try { a = await kvGet(IDB_DATEN); } catch (e) { a = null; } try { b = localStorage.getItem(LS_KEY); } catch (e) { b = null; }
+  let a = null; try { a = await kvGet(IDB_DATEN); } catch (e) { a = null; } const b = lsLesen(LS_KEY);
   if (!a || !b) return a || b || null;
   const zeit = function (t) { try { return (JSON.parse(t).meta || {}).gespeichert || ''; } catch (e) { return ''; } };
   return zeit(b) > zeit(a) ? b : a;
@@ -399,295 +409,12 @@ async function kvKeys() { const db = await idb(); return new Promise(function (r
 const fsOk = typeof window.showOpenFilePicker === 'function';
 const JSON_TYP = [{ description: 'MX Check Daten', accept: { 'application/json': ['.json'] } }];
 
-// ---------- Daten vereinheitlichen + Umstellungen älterer Datendateien ----------
-// Läuft bei jedem Laden und bei jedem Import (auch für alte Sicherungen/Exporte). Alle Schritte sind harmlos, wenn die
-// Daten schon aktuell sind – deshalb bleiben sie dauerhaft drin. Übersicht (Version, in der die Umstellung kam):
-//   MX FLOW 1       Aufträge mit mehreren Anlagen („positionen“) → je Zentrale ein Auftrag
-//   MX FLOW 2.x     Technischer Platz als Objekt → Text „6-…“; PLZ im Ort → eigenes Feld; Ansprechpartner → Liste „kontakte“
-//   1.0.4           doppelte Mitarbeiter zusammenführen (mitarbeiterEntdoppeln)
-//   1.1.0           Export-Erinnerung: Zählbeginn setzen, wenn noch nie exportiert
-//   1.3.0           Rolle HZ/UZ/EZ/Sonstige + Nummer (rolleNormalisieren); Grenzwertlinien mit Loop/„GW“ (gwZeilenNachziehen)
-//   1.4.0           Mitarbeiter: Vor-/Nachname getrennt (maNamenNormalisieren); Papierkorb: Löschdatum + Aufräumen nach 30 Tagen
-function normalisieren(d) {
-  KOLLEKTIONEN.forEach(function (k) { d[k] = d[k] || []; });
-  d.meta = d.meta || {};
-  // 1.1.0: Datum des letzten Exports steht in der Datendatei (übersteht Updates). Fehlt es, zählt die Erinnerung ab jetzt.
-  if (!d.meta.letzterExport && !d.meta.exportZaehlungAb) d.meta.exportZaehlungAb = new Date().toISOString();
-  d.kunden.forEach(function (k) {
-    // MX FLOW 2.x: PLZ aus dem Ort lösen, Ansprechpartner als Liste
-    if (!k.plz && k.ort) { const m = String(k.ort).trim().match(/^(\d{4,5})\s+(.+)$/); if (m) { k.plz = m[1]; k.ort = m[2]; } }
-    if (!Array.isArray(k.kontakte)) { k.kontakte = (k.ansprechpartner || k.telefon) ? [{ id: 'k1', name: k.ansprechpartner || '', funktion: '', telefon: k.telefon || '', email: '' }] : []; }
-  });
-  d.anlagen.forEach(function (a) {
-    a.melder = a.melder || []; a.gwAnzahl = a.gwAnzahl || {}; a.pruefjahre = a.pruefjahre || {};
-    // MX FLOW 2.x: Technischer Platz als Text; 1.3.0: Rolle und GW-Zeilen
-    if (a.tp && typeof a.tp === 'object') { const t = a.tp; a.tp = t.nr ? ('6-' + t.nr + (t.bereich && t.bereich !== '--' ? t.bereich : '') + (t.suffix || '') + (t.extra || '')) : ''; }
-    a.tp = a.tp || '';
-    rolleNormalisieren(a);
-    gwZeilenNachziehen(a);
-    // 1.6.0: FMZ 6000 nach Gruppe/Melder wie die FMZ 5000 (bis 1.5.1 in Loop-Reihenfolge des Reports). Eingefrorene Stände bleiben, wie sie sind.
-    if (a.report && a.report.typ === '6000') a.melder = MXReport.nachGruppe(a.melder);
-  });
-  const neu = [];
-  d.auftraege.forEach(function (a) {
-    if (Array.isArray(a.positionen)) { // Version 1: ein Auftrag mit mehreren Anlagen -> je Anlage ein Auftrag
-      const pos = a.positionen; delete a.positionen;
-      if (pos.length) {
-        pos.forEach(function (p, i) {
-          const zs = (a.zeiten || []).filter(function (z) { return z.positionId === p.id; });
-          const mas = []; zs.forEach(function (z) { if (mas.indexOf(z.mitarbeiterId) < 0) mas.push(z.mitarbeiterId); });
-          neu.push({ id: i === 0 ? a.id : uid(), kundeId: a.kundeId, zentraleId: p.anlageId, pruefungId: '', auftragsnummer: p.auftragsnummer || '', art: /Wartung/.test(a.art || '') ? 'Wartung' : (/Inspektion/.test(a.art || '') ? 'Inspektion' : 'Sonstiges'), richtzeit: p.vorgabe || '', beginn: a.beginn || '', ende: a.ende || '', status: a.status || 'geplant', notiz: a.notiz || '', mitarbeiter: mas, zeiten: zs.map(function (z) { return { id: z.id, datum: z.datum, mitarbeiterId: z.mitarbeiterId, von: z.von, bis: z.bis, pauseMin: z.pauseMin || 0, std: z.std, notiz: z.notiz || '' }; }), geaendert: Date.now(), geloescht: a.geloescht });
-        });
-        return;
-      }
-    }
-    a.mitarbeiter = a.mitarbeiter || []; a.zeiten = a.zeiten || [];
-    neu.push(a);
-  });
-  d.auftraege = neu;
-  d.meta.version = 2;
-  mitarbeiterEntdoppeln(d); // 1.0.4
-  d.mitarbeiter.forEach(maNamenNormalisieren); // 1.4.0
-  papierkorbAufraeumen(d); // 1.4.0
-  // 1.5.0: schon abgeschlossene Prüfungen mit ihrem jetzigen Stand einfrieren (vorher legt dateiLaden die Update-Sicherung an)
-  d.pruefungen.forEach(function (p) { if (p.status === 'abgeschlossen' && !p.stand && !p.geloescht && !p.entfernt) { p.stand = standErzeugen(d, p); p.stand.migriert = true; } });
-  return d;
-}
-// ---------- Prüfstand einfrieren (1.5.0) ----------
-// Beim Abschließen („Prüfung abschließen“, nur von Hand) bekommt die Prüfung ihren eigenen Stand: je Zentrale die
-// Melderliste, die Prüfliste des Jahres (Haken, n.m.-Gründe, Bemerkungen, Kopf der Quartale) und die Kopfdaten der
-// Zentrale. Ansicht und Export der Prüfung nutzen danach nur noch diesen Stand – ein neuer Report oder geänderte Melder
-// verändern alte Prüfungen nicht mehr. Abgeschlossen = schreibgeschützt. „Wieder öffnen“: Standard = eingefrorener
-// Melderstand bleibt, nur Haken/Kopf korrigieren (Änderungen gehen in den Stand UND in die Prüfliste der Zentrale);
-// wahlweise aktuellen Aufbau übernehmen (Stand wird verworfen, die Haken stehen ohnehin je Melder in der Zentrale).
-// Aufbau: p.stand = { am, migriert?, wiederGeoeffnet?, zentralen: [{ id, kopf: {…}, melder: […], pj: {…} }] }
-// Ältere Versionen kennen `stand` nicht und lassen das Feld unverändert stehen.
-const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'];
-function kopie(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
-function standErzeugen(d, p) {
-  const jahr = String(p.jahr);
-  const zs = (d.anlagen || []).filter(function (z) { return z.kundeId === p.kundeId && !z.geloescht; });
-  return { am: new Date().toISOString(), zentralen: zs.map(function (z) {
-    const kopf = {}; STAND_KOPF.forEach(function (f) { if (z[f] !== undefined) kopf[f] = kopie(z[f]); });
-    // Kopf auch in der Prüfliste der Zentrale vorbelegen (wie bisher beim Öffnen), damit spätere Quartale ihn im Export zeigen
-    z.pruefjahre = z.pruefjahre || {}; let lj = z.pruefjahre[jahr];
-    if (!lj && (z.melder || []).length) lj = z.pruefjahre[jahr] = { quartale: {}, haken: {}, bem: {} };
-    if (lj) { lj.quartale = lj.quartale || {}; lj.haken = lj.haken || {}; lj.bem = lj.bem || {}; kopfVorbelegen(d, p, z, lj); }
-    const pj = kopie(lj || {}); if (!lj) kopfVorbelegen(d, p, z, pj);
-    return { id: z.id, kopf: kopf, melder: kopie(z.melder || []), pj: pj };
-  }) };
-}
-// Kopf der Prüfliste (Quartalsspalte) aus Prüfung und Auftrag vorbelegen, nur leere Felder (bis 1.4.3 beim Öffnen der
-// Prüfliste; 1.5.0 auch beim Einfrieren, damit ein abgeschlossener Stand den Kopf mitbringt)
-function kopfVorbelegen(d, p, z, pj) {
-  const q = p.quartal; pj.quartale = pj.quartale || {}; const k = pj.quartale[q] = pj.quartale[q] || {}; const jahr = String(p.jahr);
-  const a = (d.auftraege || []).find(function (x) { return !x.geloescht && x.pruefungId === p.id && x.zentraleId === z.id && (x.art === 'Inspektion' || x.art === 'Wartung'); });
-  if (!k.jahr) k.jahr = jahr;
-  if (!k.quartal) k.quartal = String(q);
-  const beg = p.beginn || (a && a.beginn), end = p.ende || (a && a.ende);
-  if (!k.zeitraum && beg) k.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
-  if (!k.arbeitsauftrag && a && a.auftragsnummer) k.arbeitsauftrag = a.auftragsnummer;
-  if (!k.geprueft && a) { const n = (d.mitarbeiter || []).filter(function (m) { return !m.geloescht && ((a.zeiten || []).some(function (zz) { return zz.mitarbeiterId === m.id; }) || (a.mitarbeiter || []).indexOf(m.id) >= 0); }).map(function (m) { return m.nachname || String(m.name || '').split(' ').slice(-1)[0]; }); if (n.length) k.geprueft = n.join(', '); }
-}
-function eingefroren(p) { return !!(p && p.stand && p.status === 'abgeschlossen'); }
-function standEintrag(p, zid) { return p && p.stand && Array.isArray(p.stand.zentralen) ? p.stand.zentralen.find(function (e) { return e.id === zid; }) || null : null; }
-// Zentrale so, wie sie im Stand der Prüfung steht (Melder + Prüfliste des Jahres zeigen direkt in den Stand)
-function standZentrale(p, e) {
-  const live = finde('anlagen', e.id) || {};
-  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], pruefjahre: {}, geloescht: false, standVon: p.id });
-  const pj = e.pj = e.pj || {}; pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {};
-  z.gwAnzahl = z.gwAnzahl || {}; z.pruefjahre[String(p.jahr)] = pj;
-  return z;
-}
-function zSortierung(a, b) { return (rollenRang(a) - rollenRang(b)) || tpNorm(a.tp).localeCompare(tpNorm(b.tp)); }
-// Zentralen einer Prüfung: mit eigenem Stand die eingefrorenen, sonst die heutigen des Kunden
-function pruefungZentralen(p) { return p && p.stand && Array.isArray(p.stand.zentralen) ? p.stand.zentralen.map(function (e) { return standZentrale(p, e); }).sort(zSortierung) : zentralenVon(p.kundeId); }
-// Prüfung mit eigenem Stand, zu der das Quartal dieser Zentrale gehört (dort ist das Quartal in der Prüfliste der Zentrale gesperrt)
-function standPruefungFuer(z, jahr, q) { return alle('pruefungen').find(function (p) { return p.kundeId === z.kundeId && String(p.jahr) === String(jahr) && +p.quartal === +q && standEintrag(p, z.id); }) || null; }
-// Unterschied Stand ↔ heutiger Aufbau (für „Wieder öffnen“ → aktuellen Aufbau übernehmen)
-function standVergleich(p) {
-  const heute = zentralenVon(p.kundeId); const erg = { dazu: 0, weg: 0, zDazu: [], zWeg: [], zeilen: [] };
-  heute.forEach(function (z) {
-    const e = standEintrag(p, z.id); if (!e) { erg.zDazu.push(z); erg.dazu += z.melder.length; return; }
-    const alt = {}; e.melder.forEach(function (r) { alt[r.id] = true; }); const neu = {}; z.melder.forEach(function (r) { neu[r.id] = true; });
-    const d = z.melder.filter(function (r) { return !alt[r.id]; }).length, w = e.melder.filter(function (r) { return !neu[r.id]; }).length;
-    erg.dazu += d; erg.weg += w; if (d || w) erg.zeilen.push({ z: z, dazu: d, weg: w });
-  });
-  p.stand.zentralen.forEach(function (e) { if (!heute.some(function (z) { return z.id === e.id; })) { erg.zWeg.push(standZentrale(p, e)); erg.weg += e.melder.length; } });
-  return erg;
-}
-
-// ---------- Prüflisten-Haken einzeln abgleichen (1.5.0) ----------
-// Bisher gewann beim Import die ganze Zentrale des neueren Stands – haben zwei Kollegen in derselben Prüfliste gehakt,
-// gingen die Haken des einen verloren. Jetzt wird jeder Eintrag einzeln abgeglichen (wie die Zeiten seit 1.0.3):
-// Haken/n.m. je Melder und Quartal, Bemerkung je Melder, jedes Kopffeld je Quartal. Jede Änderung bekommt einen
-// Zeitstempel in pj.stempel ('h|melderId|q', 'b|melderId', 'k|q|feld'); gelöschte Haken behalten ihren Stempel.
-// Bei unterschiedlichen Einträgen gilt der neuere. Ohne Stempel (ältere Versionen) bleibt ein gesetzter Haken vor einem
-// leeren, und sind beide gesetzt, gilt der Stand der zuletzt geänderten Zentrale. Stammdaten und Melderliste der
-// Zentrale kommen weiter vom neueren Stand.
-function stempeln(pj, key, t) { pj.stempel = pj.stempel || {}; pj.stempel[key] = t || Date.now(); }
-function leerWert(v) { return v == null || v === '' || v === false; }
-function pjZusammen(a, b, bNeuer, abw, ctx) {
-  if (!a || !b) return kopie(a || b);
-  const n = bNeuer ? b : a;
-  const erg = kopie(n); erg.quartale = {}; erg.haken = {}; erg.bem = {}; erg.nmGrund = {}; erg.stempel = {};
-  const sa = a.stempel || {}, sb = b.stempel || {};
-  const wahl = function (key, va, vb) {
-    const ta = sa[key] || 0, tb = sb[key] || 0; const t = Math.max(ta, tb); if (t) erg.stempel[key] = t;
-    const la = leerWert(va), lb = leerWert(vb);
-    if (va === vb || (la && lb)) return { s: tb > ta ? 'b' : 'a', konflikt: false };
-    let s; if (ta !== tb) s = ta > tb ? 'a' : 'b'; else if (la !== lb) s = la ? 'b' : 'a'; else s = bNeuer ? 'b' : 'a';
-    return { s: s, konflikt: (!la && !lb) || (la && !!ta) || (lb && !!tb) };
-  };
-  const schluessel = function (feld, praefix, tiefe) {
-    const k = {};
-    [a, b].forEach(function (x) { const o = x[feld] || {}; Object.keys(o).forEach(function (r) { if (tiefe) Object.keys(o[r] || {}).forEach(function (q) { k[r + '|' + q] = 1; }); else k[r] = 1; }); });
-    Object.keys(sa).concat(Object.keys(sb)).forEach(function (s) { if (s.indexOf(praefix) === 0) k[s.slice(praefix.length)] = 1; });
-    return Object.keys(k);
-  };
-  // Haken / n.m. je Melder und Quartal (leere Melder-Einträge bleiben stehen, damit unveränderte Zentralen gleich bleiben)
-  [a, b].forEach(function (x) { Object.keys(x.haken || {}).forEach(function (r) { erg.haken[r] = erg.haken[r] || {}; }); });
-  schluessel('haken', 'h|', true).forEach(function (k) {
-    const i = k.lastIndexOf('|'); const r = k.slice(0, i), q = k.slice(i + 1);
-    const va = ((a.haken || {})[r] || {})[q], vb = ((b.haken || {})[r] || {})[q];
-    const w = wahl('h|' + k, va, vb); const x = w.s === 'a' ? a : b, y = w.s === 'a' ? b : a; const v = w.s === 'a' ? va : vb;
-    if (!leerWert(v)) {
-      (erg.haken[r] = erg.haken[r] || {})[q] = v;
-      const g = (x.nmGrund || {})[r + '_' + q] || (va === vb ? (y.nmGrund || {})[r + '_' + q] : '');
-      if (v === 'nm' && g) erg.nmGrund[r + '_' + q] = g;
-    }
-    if (w.konflikt && abw) abw.push(Object.assign({ melderId: r, quartal: +q, hier: leerWert(va) ? '' : va, import: leerWert(vb) ? '' : vb, gilt: leerWert(v) ? '' : v }, ctx));
-  });
-  // Bemerkung je Melder
-  schluessel('bem', 'b|', false).forEach(function (r) {
-    const va = (a.bem || {})[r], vb = (b.bem || {})[r]; const w = wahl('b|' + r, va, vb); const v = w.s === 'a' ? va : vb;
-    if (!leerWert(v)) erg.bem[r] = v;
-  });
-  // Kopf der Quartale (Jahr, Quartal, Zeitraum, Arbeitsauftrag, Geprüft durch …) je Feld
-  const kk = {};
-  [a, b].forEach(function (x) { Object.keys(x.quartale || {}).forEach(function (q) { Object.keys(x.quartale[q] || {}).forEach(function (f) { kk[q + '|' + f] = 1; }); }); });
-  Object.keys(sa).concat(Object.keys(sb)).forEach(function (s) { if (s.indexOf('k|') === 0) kk[s.slice(2)] = 1; });
-  Object.keys(kk).forEach(function (k) {
-    const i = k.indexOf('|'); const q = k.slice(0, i), f = k.slice(i + 1);
-    const va = ((a.quartale || {})[q] || {})[f], vb = ((b.quartale || {})[q] || {})[f]; const w = wahl('k|' + k, va, vb); const v = w.s === 'a' ? va : vb;
-    erg.quartale[q] = erg.quartale[q] || {}; if (v != null) erg.quartale[q][f] = v;
-  });
-  if (!Object.keys(erg.nmGrund).length && !a.nmGrund && !b.nmGrund) delete erg.nmGrund;
-  if (!Object.keys(erg.stempel).length) delete erg.stempel;
-  return erg;
-}
-function anlageZusammen(lok, fr, abw) {
-  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
-  if (neuer.entfernt || neuer.zusammengefuehrtMit) return neuer;
-  const erg = Object.assign({}, neuer); erg.pruefjahre = {};
-  const pa = lok.pruefjahre || {}, pb = fr.pruefjahre || {};
-  Object.keys(pa).concat(Object.keys(pb)).forEach(function (j) {
-    if (erg.pruefjahre[j]) return;
-    erg.pruefjahre[j] = pjZusammen(pa[j], pb[j], neuer === fr, abw, { zentraleId: lok.id, kundeId: neuer.kundeId, jahr: j });
-  });
-  erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
-  return erg;
-}
-// 1.4.0: Vor- und Nachname getrennt, dazu ein Kürzel. `name` (Vor- + Nachname) wird weiter mitgeschrieben, damit ältere
-// Versionen und der Abgleich ihn kennen. Passt `name` nicht mehr zu Vor-/Nachname (z. B. in einer älteren Version
-// geändert), wird neu am letzten Leerzeichen getrennt; ein einzelnes Wort gilt als Nachname.
-function maNameAus(m) { return [m.vorname, m.nachname].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' '); }
-function maNamenNormalisieren(m) {
-  const n = String(m.name || '').trim().replace(/\s+/g, ' ');
-  if ((m.vorname != null || m.nachname != null) && maNameAus(m) === n) return false;
-  const i = n.lastIndexOf(' '); m.vorname = i > 0 ? n.slice(0, i) : ''; m.nachname = i > 0 ? n.slice(i + 1) : n; if (m.kuerzel == null) m.kuerzel = '';
-  return true;
-}
-// Kürzel: eingetragen oder Initialen (Sascha Muster → SM), nur zur Anzeige
-function maInitialen(m) { return ((String(m.vorname || '').trim()[0] || '') + (String(m.nachname || '').trim()[0] || '')).toUpperCase(); }
-function maKuerzel(m) { return m ? (String(m.kuerzel || '').trim() || maInitialen(m)) : ''; }
-// ---------- Papierkorb (1.4.0) ----------
-// Gelöschtes bleibt 30 Tage ab Löschdatum wiederherstellbar (`geloeschtAm`, reist mit jedem Export; ein Export setzt die
-// Frist nicht zurück). Danach wird nur der Inhalt entfernt – der Lösch-Vermerk (id, geloescht, Löschdatum, Name) bleibt,
-// sonst würde ein alter Export eines Kollegen den Eintrag beim Import zurückholen. Was eine ältere Version gelöscht hat
-// (ohne Löschdatum), bekommt beim ersten Laden das heutige Datum und ist damit ebenfalls 30 Tage wiederherstellbar.
-const PAPIERKORB_TAGE = 30;
-const PK_ARTEN = ['kunden', 'anlagen', 'pruefungen', 'auftraege'];
-// was nach 30 Tagen vom Datensatz bleibt (genug für Anzeige von Verweisen, z. B. alter Auftrag auf gelöschte Zentrale)
-const PK_REST = { kunden: ['name'], anlagen: ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel'], pruefungen: ['kundeId', 'jahr', 'quartal', 'art'], auftraege: ['kundeId', 'zentraleId', 'pruefungId', 'auftragsnummer', 'art'] };
-function pkAblauf(rec) { return rec.geloeschtAm ? new Date(new Date(rec.geloeschtAm).getTime() + PAPIERKORB_TAGE * 864e5) : null; }
-function papierkorbAufraeumen(d) {
-  const jetzt = new Date().toISOString(); let n = 0;
-  PK_ARTEN.concat(['mitarbeiter']).forEach(function (k) { (d[k] || []).forEach(function (r) {
-    if (!r.geloescht) { if (r.geloeschtAm) { delete r.geloeschtAm; delete r.geloeschtMit; } return; }
-    if (!r.geloeschtAm && !r.entfernt && !r.zusammengefuehrtMit) {
-      r.geloeschtAm = jetzt;
-      // ältere Version hat den Kunden samt allem gelöscht: beim Wiederherstellen des Kunden mit zurückholen
-      if (k !== 'kunden' && k !== 'mitarbeiter' && r.kundeId && !r.geloeschtMit && (d.kunden || []).some(function (x) { return x.id === r.kundeId && x.geloescht; })) r.geloeschtMit = r.kundeId;
-    }
-    if (k === 'mitarbeiter' || !r.geloeschtAm || pkAblauf(r) > new Date()) return;
-    // auch bei schon entfernten: ein Import kann Inhalt (z. B. Zeiten) wieder angehängt haben
-    Object.keys(r).forEach(function (f) { if (['id', 'geloescht', 'geloeschtAm', 'geloeschtMit', 'geaendert', 'zusammengefuehrtMit', 'entfernt'].concat(PK_REST[k]).indexOf(f) < 0) delete r[f]; });
-    if (!r.entfernt) { r.entfernt = true; n++; }
-  }); });
-  return n;
-}
-// 1.3.0: Grenzwertlinien in der Prüfliste mit Loop = Liniennummer und Adresse „GW“ (bisher leer). Nur leere Felder werden gefüllt.
-function gwZeilenNachziehen(z) {
-  if (!z.report || !Array.isArray(z.report.grenzwertLinien)) return;
-  const linie = {}; z.report.grenzwertLinien.forEach(function (g) { if (linie[g.gruppe] == null) linie[g.gruppe] = g.linie; });
-  z.melder.forEach(function (r) {
-    if (r.art !== 'grenzwert' || (r.loop !== '' && r.loop != null) || (r.adresse !== '' && r.adresse != null)) return;
-    const l = linie[String(r.gruppe)]; if (l == null) return; r.loop = /^\d+$/.test(String(l)) ? Number(l) : l; r.adresse = 'GW';
-  });
-}
-// Doppelte Mitarbeiter zusammenführen (1.0.4): Jede neu angelegte Datendatei bekommt die Kollegen aus mitarbeiter.js mit
-// eigenen IDs. Beim Import einer Datei eines anderen PCs kamen so alle Kollegen doppelt. Gleicher Name = gleiche Person:
-// behalten wird immer die kleinste ID (auf jedem PC gleich), die anderen werden als `zusammengefuehrtMit` markiert und
-// alle Verweise (Aufträge, Zeiten, Prüfungen, Planung) umgeschrieben.
-function maSchluessel(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-function mitarbeiterEntdoppeln(d) {
-  const map = {}; const gruppen = {};
-  // 1.5.1: Von Hand zusammengeführte Namen (z. B. ein Tippfehler) bleiben ein Verweis auf den richtigen Mitarbeiter.
-  // Bringt ein Import denselben Namen mit einer anderen ID (Datendatei eines Kollegen), landet er automatisch dort.
-  const alias = {};
-  d.mitarbeiter.forEach(function (m) { if (m.zusammengefuehrtMit && m.zusammenVonHand) { const k = maSchluessel(m.name); if (k) alias[k] = m.zusammengefuehrtMit; } });
-  const aliasZiel = function (id) { const ids = {}; d.mitarbeiter.forEach(function (x) { if (x.zusammengefuehrtMit) ids[x.id] = x.zusammengefuehrtMit; }); let n = 0; while (ids[id] && n++ < 20) id = ids[id]; return id; };
-  d.mitarbeiter.forEach(function (m) {
-    if (m.zusammengefuehrtMit || m.geloescht) return; const k = maSchluessel(m.name); if (!k || !alias[k]) return;
-    const z = aliasZiel(alias[k]); if (z === m.id) return;
-    m.geloescht = true; m.zusammengefuehrtMit = z; m.zusammenVonHand = true; m.geaendert = Date.now();
-  });
-  d.mitarbeiter.forEach(function (m) {
-    if (m.zusammengefuehrtMit) { map[m.id] = m.zusammengefuehrtMit; return; }
-    if (m.geloescht) return; const k = maSchluessel(m.name); if (!k) return;
-    (gruppen[k] = gruppen[k] || []).push(m);
-  });
-  Object.keys(gruppen).forEach(function (k) {
-    const g = gruppen[k]; if (g.length < 2) return;
-    g.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
-    const keep = g[0];
-    g.slice(1).forEach(function (m) { map[m.id] = keep.id; m.geloescht = true; m.zusammengefuehrtMit = keep.id; m.geaendert = Date.now(); });
-  });
-  if (!Object.keys(map).length) return 0;
-  const ziel = function (id) { let n = 0; while (map[id] && map[id] !== id && n++ < 20) id = map[id]; return id; };
-  const liste = function (arr) { return (arr || []).map(ziel).filter(function (x, i, a) { return a.indexOf(x) === i; }); };
-  let n = 0;
-  d.auftraege.forEach(function (a) {
-    const vorher = JSON.stringify([a.mitarbeiter, a.zeiten.map(function (z) { return z.mitarbeiterId; })]);
-    a.mitarbeiter = liste(a.mitarbeiter);
-    a.zeiten.forEach(function (z) { z.mitarbeiterId = ziel(z.mitarbeiterId); });
-    // gleicher Tag + gleiche Person jetzt doppelt? Der neuere Eintrag bleibt.
-    const proTag = {};
-    a.zeiten.forEach(function (z, i) { const k = z.datum + '|' + z.mitarbeiterId; const alt = proTag[k]; if (alt == null || (z.geaendert || 0) >= (a.zeiten[alt].geaendert || 0)) proTag[k] = i; });
-    const rest = a.zeiten.filter(function (z, i) { return proTag[z.datum + '|' + z.mitarbeiterId] === i; });
-    if (rest.length !== a.zeiten.length) { a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeiten.forEach(function (z) { if (rest.indexOf(z) < 0) a.zeitenGeloescht[z.id] = Date.now(); }); a.zeiten = rest; }
-    if (JSON.stringify([a.mitarbeiter, a.zeiten.map(function (z) { return z.mitarbeiterId; })]) !== vorher) n++;
-  });
-  (d.pruefungen || []).forEach(function (p) { if (p.mitarbeiter) p.mitarbeiter = liste(p.mitarbeiter); });
-  (d.planung || []).forEach(function (p) { if (p.mitarbeiterId) p.mitarbeiterId = ziel(p.mitarbeiterId); });
-  return n;
-}
+// ---------- Programmordner und Datendatei ----------
 // Programmordner: einmal pro PC wählen, darin Unterordner "daten" und "feedback"
 const ORDNER_KEY = 'ordner' + PROFIL;
 const ORDNER_GLOBAL = 'ordner_zuletzt' + (CFG('TEST') ? '_test' : '');
 let ordnerHandle = null;
-function zeitstempel() { const d = new Date(); return iso(d) + '_' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2); }
+function zeitstempel() { const d = new Date(); return iso(d) + '_' + zwei(d.getHours()) + zwei(d.getMinutes()); }
 async function unterordner(name) { return ordnerHandle.getDirectoryHandle(name, { create: true }); }
 async function dateiSchreiben(dirHd, name, text) { const fh = await dirHd.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); return fh; }
 async function dateiLaden(handle) {
@@ -712,6 +439,8 @@ async function dateiLaden(handle) {
   if (sort && (sort.verschoben || sort.entfernt)) setTimeout(function () { toast('Sicherungen neu geordnet: ' + sort.verschoben + ' Dateien in Unterordner einsortiert, ' + sort.entfernt + ' ältere entfernt (Einstellungen → Sicherungen).', 'ok'); }, 3200);
   nachDemStart(vorherV); exportBandZeigen(); taeglicheSicherung(false);
 }
+// Zugriff auf einen Ordner oder eine Datei prüfen, sonst danach fragen
+async function zugriffErlaubt(hd, mode) { return (await hd.queryPermission({ mode: mode })) === 'granted' || (await hd.requestPermission({ mode: mode })) === 'granted'; }
 async function istProgrammordner(dir) {
   try { await dir.getFileHandle(STARTDATEI); return true; } catch (e) { return false; }
 }
@@ -720,8 +449,8 @@ async function datendateiImOrdner(dd) {
   try { return await dd.getFileHandle(DATEINAME); } catch (e) { return null; }
 }
 async function ordnerVorhanden(dir) { try { for await (const k of dir.keys()) { break; } return true; } catch (e) { return e.name !== 'NotFoundError'; } }
-async function ordnerOeffnen(dir, quelle) {
-  if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
+async function ordnerOeffnen(dir) {
+  if (!(await zugriffErlaubt(dir, 'readwrite'))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
   if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
   ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir);
   // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
@@ -732,7 +461,6 @@ async function ordnerOeffnen(dir, quelle) {
   if (fh) return dateiLaden(fh);
   // Noch keine Datendatei im Ordner: vorhandene Daten anbieten
   const optionen = [];
-  if (quelle && quelle.text) optionen.push({ t: quelle.titel, text: quelle.text });
   // alle bekannten Datendateien und Ordner auf diesem PC (auch aus anderen Programmordnern/Versionen)
   const keys = await kvKeys().catch(function () { return []; });
   const gesehen = [];
@@ -756,7 +484,7 @@ async function ordnerOeffnen(dir, quelle) {
     const v = (document.querySelector('input[name="dUeb"]:checked') || {}).value;
     if (v === 'leer' || v == null) return neuAnlegen('');
     const o = optionen[+v]; let text = o.text || '';
-    if (o.hd) { if ((await o.hd.queryPermission({ mode: 'read' })) !== 'granted' && (await o.hd.requestPermission({ mode: 'read' })) !== 'granted') return toast('Kein Zugriff auf die alte Datei. Bitte erneut versuchen.', 'fehler'); text = await (await o.hd.getFile()).text(); }
+    if (o.hd) { if (!(await zugriffErlaubt(o.hd, 'read'))) return toast('Kein Zugriff auf die alte Datei. Bitte erneut versuchen.', 'fehler'); text = await (await o.hd.getFile()).text(); }
     if (o.ordner) {
       if ((await o.ordner.requestPermission({ mode: 'read' })) !== 'granted') return toast('Kein Zugriff auf den alten Ordner.', 'fehler');
       const od = await o.ordner.getDirectoryHandle('daten'); let f = null;
@@ -766,11 +494,11 @@ async function ordnerOeffnen(dir, quelle) {
     await neuAnlegen(text); toast('Daten übernommen. Das Original wurde nicht verändert.', 'ok');
   });
 }
-async function ordnerWaehlen(quelle) {
+async function ordnerWaehlen() {
   const alt = await kvGet(ORDNER_GLOBAL).catch(function () { return null; });
   const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
   if (alt && !(await alt.isSameEntry(dir).catch(function () { return false; }))) await kvSet(ORDNER_GLOBAL + '_vorher', alt);
-  return ordnerOeffnen(dir, quelle);
+  return ordnerOeffnen(dir);
 }
 // 1.4.1: Startfenster – sofort sichtbar nach „Starten“, sperrt weitere Klicks (sonst lief der Start bei Doppelklick zweimal)
 let startLaeuft = false;
@@ -873,7 +601,7 @@ function exportStufe() { const st = (EXPORT_HINWEIS[einst('exportHinweis')] || E
 function exportBandZeigen() {
   let band = document.getElementById('exportBand');
   const stufe = D && modus ? exportStufe() : 0;
-  let weg = null; try { weg = localStorage.getItem(EXP_WEG_KEY); } catch (e) { /* egal */ }
+  const weg = lsLesen(EXP_WEG_KEY);
   if (!stufe || (stufe === 1 && weg === heute())) { if (band) band.remove(); return; }
   if (!band) band = bandAnlegen('exportBand');
   band.className = 'stufe' + stufe;
@@ -883,7 +611,7 @@ function exportBandZeigen() {
     '<button type="button" class="btn klein primaer" id="exportBandJetzt">Jetzt exportieren</button>' +
     (stufe === 1 ? '<button type="button" class="btn klein dezent" id="exportBandZu" title="Heute nicht mehr anzeigen">Heute ausblenden</button>' : '');
   band.querySelector('#exportBandJetzt').onclick = function () { Promise.resolve(AKT.datenExport()).catch(function (e) { toast('Fehler: ' + e.message, 'fehler'); }); };
-  const zu = band.querySelector('#exportBandZu'); if (zu) zu.onclick = function () { try { localStorage.setItem(EXP_WEG_KEY, heute()); } catch (e) { /* egal */ } band.remove(); };
+  const zu = band.querySelector('#exportBandZu'); if (zu) zu.onclick = function () { lsSchreiben(EXP_WEG_KEY, heute()); band.remove(); };
 }
 // ---------- Sicherungen (1.1.0; ab 1.4.1 in Unterordnern, aufgeräumt, geprüft) ----------
 // daten/sicherungen/<art>/<datei>. Der Dateiname bleibt wie bisher (<datendatei>_<grund>_<zeit>.json bzw.
@@ -907,7 +635,7 @@ function sichArtVonName(n) {
 }
 function sichZeit(n) { const m = String(n).match(/_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})?\.\w+$/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime() : 0; }
 // mit Sekunden, damit zwei Sicherungen in derselben Minute sich nicht überschreiben
-function sichZeitstempel() { return zeitstempel() + ('0' + new Date().getSeconds()).slice(-2); }
+function sichZeitstempel() { return zeitstempel() + zwei(new Date().getSeconds()); }
 let sicherungGeprueft = 0;
 const SICH_STATUS = { fehler: null, lsZuGross: false, lsGemeldet: false };
 // Nur für den automatischen Test: simulierte Störung beim Schreiben ('fehler', 'abschneiden', 'einmal-abschneiden')
@@ -943,12 +671,24 @@ function sichFehler(e) {
 async function sicherungAnlegen(txt, grund) {
   if (!ordnerHandle || !txt || !txt.trim()) return null;
   const art = sichArtVonName('x_' + grund + '_2000-01-01_0000.json') || 'manuell';
-  const n = DATEINAME.replace(/\.json$/i, '') + '_' + grund + '_' + sichZeitstempel() + '.json';
+  const n = DATEISTAMM + '_' + grund + '_' + sichZeitstempel() + '.json';
   try {
     const dir = await sichOrdner(art); await sichSchreiben(dir, n, txt); SICH_STATUS.fehler = null;
     await sichAufraeumen(art);
     return art + '/' + n;
   } catch (e) { sichFehler(e); return null; }
+}
+// Jetzigen Stand sichern, bevor viel auf einmal geändert wird (Mitarbeiter zusammenführen, Sicherung wiederherstellen): im
+// Programmordner, ohne ihn als Download. Rückgabe: Dateiname oder null (Sicherung misslungen → nichts ändern)
+async function standSichern(grund) {
+  await jetztSpeichern();
+  const vorher = JSON.stringify(D);
+  if (ordnerHandle) {
+    const n = await sicherungAnlegen(vorher, grund);
+    if (!n) toast('Abgebrochen: Der jetzige Stand konnte nicht gesichert werden. Nichts wurde verändert.', 'fehler');
+    return n;
+  }
+  const n = DATEISTAMM + '_' + grund + '_' + sichZeitstempel() + '.json'; download(new Blob([vorher], { type: 'application/json' }), n); return n;
 }
 // Aufräumen: je Art nur die neuesten N behalten (0 = alle)
 async function sichAufraeumen(art, dir) {
@@ -992,14 +732,13 @@ async function sicherungenAlle() {
   // Unbekannte („Sonstige“) ans Ende, sonst neueste zuerst
   return l.sort(function (a, b) { return (a.art === 'sonstige') - (b.art === 'sonstige') || b.zeit - a.zeit || b.name.localeCompare(a.name); });
 }
-async function sicherungenListe() { return (await sicherungenAlle()).map(function (x) { return x.pfad; }); }
 async function taeglicheSicherung(erzwingen) {
   if (!D || !ordnerHandle || modus !== 'datei' || dateiWegSeit) return null;
   if (!erzwingen && (!einst('sicherungAn') || Date.now() - sicherungGeprueft < 3600000)) return null;
   sicherungGeprueft = Date.now();
   try {
     const dir = await sichOrdner('taeglich'); const marke = '_taeglich_' + heute() + '_';
-    let heuteDa = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(marke) >= 0 && e.name.indexOf(DATEINAME.replace(/\.json$/i, '')) === 0) heuteDa = e.name; }
+    let heuteDa = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(marke) >= 0 && e.name.indexOf(DATEISTAMM) === 0) heuteDa = e.name; }
     let neu = null;
     if (!heuteDa && einst('sicherungAn')) neu = await sicherungAnlegen(JSON.stringify(D), 'taeglich');
     else await sichAufraeumen('taeglich', dir);
@@ -1017,9 +756,10 @@ const SICH2_KEY = 'sicherung2' + PROFIL;
 const SICH2_LS = 'mxcheck-sicherung2' + PROFIL;
 let sich2Handle = null, sich2Geladen = false;
 async function sich2Laden() { if (!sich2Geladen) { sich2Geladen = true; sich2Handle = fsOk ? await kvGet(SICH2_KEY).catch(function () { return null; }) : null; } return sich2Handle; }
-function sich2Info() { try { return JSON.parse(localStorage.getItem(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
+function sich2Info() { try { return JSON.parse(lsLesen(SICH2_LS) || '{}') || {}; } catch (e) { return {}; } }
 function sich2HeuteKopiert() { const z = sich2Info().zuletzt; return !!z && iso(new Date(z)) === heute(); }
-function sich2InfoSetzen(o) { try { localStorage.setItem(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); } catch (e) { /* egal */ } }
+function sich2InfoSetzen(o) { lsSchreiben(SICH2_LS, JSON.stringify(Object.assign(sich2Info(), o))); }
+function sich2KeinZugriff() { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); }
 async function sich2Zugriff(fragen) {
   await sich2Laden(); if (!sich2Handle) return false;
   try {
@@ -1060,12 +800,12 @@ async function sich2KennungPruefen() {
 }
 // Datei in den zweiten Ort kopieren (geprüft), danach dort die täglichen dieser Datendatei aufräumen
 async function sich2Kopieren(name, inhalt) {
-  if (!(await sich2Zugriff(false))) { if (sich2Handle) sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
+  if (!(await sich2Zugriff(false))) { if (sich2Handle) sich2KeinZugriff(); return false; }
   if (!(await sich2Erreichbar())) { sich2NichtDa(); return false; }
   try { if (!(await sich2KennungPruefen())) return false; } catch (e) { sich2NichtDa(); return false; }
   try {
     await sichSchreiben(sich2Handle, name, inhalt);
-    const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_'; const l = [];
+    const praefix = DATEISTAMM + '_taeglich_'; const l = [];
     for await (const e of sich2Handle.values()) { if (e.kind === 'file' && e.name.indexOf(praefix) === 0 && sichArtVonName(e.name) === 'taeglich') l.push(e.name); }
     l.sort(function (a, b) { return sichZeit(b) - sichZeit(a); });
     for (const n of l.slice(sichAnzahl('taeglich'))) { try { await sich2Handle.removeEntry(n); } catch (e) { console.warn(e); } }
@@ -1083,66 +823,10 @@ async function sich2Nachziehen() {
   if (!ordnerHandle || !(await sich2Laden())) return false;
   const zugriff = await sich2Zugriff(false);
   if (!zugriff && sich2HeuteKopiert()) return true; // heutige Kopie ist schon dort
-  if (!zugriff) { sich2InfoSetzen({ fehler: 'Kein Zugriff auf den Ordner – bitte unter Einstellungen → Sicherungen erneut erlauben.', fehlerZeit: Date.now() }); return false; }
-  const dir = await sichOrdner('taeglich'); const praefix = DATEINAME.replace(/\.json$/i, '') + '_taeglich_';
+  if (!zugriff) { sich2KeinZugriff(); return false; }
+  const dir = await sichOrdner('taeglich'); const praefix = DATEISTAMM + '_taeglich_';
   let neueste = null; for await (const e of dir.values()) { if (e.kind === 'file' && e.name.indexOf(praefix) === 0 && (!neueste || sichZeit(e.name) > sichZeit(neueste.name))) neueste = e; }
   if (!neueste) return false;
   try { await sich2Handle.getFileHandle(neueste.name); return true; } catch (e) { /* fehlt noch */ }
   return sich2Kopieren(neueste.name, await (await neueste.getFile()).text());
 }
-// Zeiten eines Auftrags einzeln abgleichen (1.0.3): tragen zwei Kollegen auf verschiedenen PCs Zeiten in denselben Auftrag ein,
-// bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
-function auftragZusammen(lok, fr) {
-  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
-  const erg = Object.assign({}, neuer);
-  const tomb = Object.assign({}, lok.zeitenGeloescht || {});
-  Object.keys(fr.zeitenGeloescht || {}).forEach(function (k) { const v = fr.zeitenGeloescht[k]; if (!tomb[k] || v > tomb[k]) tomb[k] = v; });
-  const byId = {};
-  [lok, fr].forEach(function (a) { (a.zeiten || []).forEach(function (z) {
-    const g = z.geaendert || a.geaendert || 0; const alt = byId[z.id];
-    if (!alt || g > alt.g || (g === alt.g && a === neuer)) byId[z.id] = { z: z, g: g };
-  }); });
-  let liste = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (x) { return !(tomb[x.z.id] && tomb[x.z.id] >= x.g); });
-  // gleicher Tag + gleicher Mitarbeiter doppelt (auf zwei PCs getrennt erfasst): der neuere Eintrag gilt
-  const proTag = {};
-  liste.forEach(function (x) { const k = x.z.datum + '|' + x.z.mitarbeiterId; const alt = proTag[k]; if (!alt || x.g > alt.g || (x.g === alt.g && x.z.id > alt.z.id)) proTag[k] = x; });
-  liste = liste.filter(function (x) { const ok = proTag[x.z.datum + '|' + x.z.mitarbeiterId] === x; if (!ok) tomb[x.z.id] = Math.max(tomb[x.z.id] || 0, x.g); return ok; });
-  const reihenfolge = (lok.zeiten || []).map(function (z) { return z.id; });
-  liste.sort(function (x, y) { const a = reihenfolge.indexOf(x.z.id), b = reihenfolge.indexOf(y.z.id); if (a >= 0 && b >= 0) return a - b; if (a >= 0) return -1; if (b >= 0) return 1; return (x.z.datum || '').localeCompare(y.z.datum || ''); });
-  erg.zeiten = liste.map(function (x) { return x.z; });
-  erg.mitarbeiter = (lok.mitarbeiter || []).concat(fr.mitarbeiter || []).filter(function (m, i, arr) { return arr.indexOf(m) === i; });
-  if (Object.keys(tomb).length) erg.zeitenGeloescht = tomb; else delete erg.zeitenGeloescht;
-  if (lok.zuordnungNein || fr.zuordnungNein) erg.zuordnungNein = true; // 1.2.0: „So lassen“ gilt auf allen Rechnern
-  erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
-  return erg;
-}
-// 1.5.1: Mitarbeiter beim Import: ein Zusammenführen-Verweis bleibt immer erhalten (auch wenn der andere Rechner den
-// Eintrag später noch geändert hat), „Ist nicht dieselbe Person“ gilt von beiden Seiten.
-function maRecZusammen(lok, fr) {
-  // Rang: von Hand zusammengeführt > automatisch zusammengeführt (gleicher Name) > normal; bei gleichem Rang der neuere
-  const rang = function (m) { return m.zusammengefuehrtMit ? (m.zusammenVonHand ? 2 : 1) : 0; };
-  const rl = rang(lok), rf = rang(fr);
-  const erg = Object.assign({}, rl > rf ? lok : rf > rl ? fr : (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok);
-  const ng = (lok.nichtGleich || []).concat(fr.nichtGleich || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
-  if (ng.length) erg.nichtGleich = ng; else delete erg.nichtGleich;
-  erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
-  return erg;
-}
-function zusammenfuehren(fremd) {
-  fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
-  KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
-    const i = D[k].findIndex(function (x) { return x.id === r.id; });
-    if (i < 0) { D[k].push(r); stat.neu++; }
-    else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
-  }); });
-  const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
-  mitarbeiterEntdoppeln(D);
-  const weg = vorM - D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
-  if (weg) { stat.aktualisiert++; stat.maZusammen = weg; }
-  return stat;
-}
-function zeitSetzen(a, i, e) { e.geaendert = Date.now(); if (i >= 0) a.zeiten[i] = e; else a.zeiten.push(e); }
-function zeitEntfernen(a, i) { const z = a.zeiten[i]; if (!z) return; a.zeitenGeloescht = a.zeitenGeloescht || {}; a.zeitenGeloescht[z.id] = Date.now(); a.zeiten.splice(i, 1); }

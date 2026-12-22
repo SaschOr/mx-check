@@ -17,8 +17,6 @@ nav a:hover{color:#fff}
 nav a.aktiv{color:#fff;border-bottom-color:var(--rot)}
 #status{font-size:12px;color:#ccc;white-space:nowrap}
 #status a{color:#fff}
-.punkt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-.punkt.gruen{background:#22c55e}.punkt.gelb{background:#eab308}.punkt.rot{background:var(--rot)}
 main{padding:18px 24px 60px;max-width:1600px;margin:0 auto}
 h2{margin:6px 0 14px;font-size:22px}
 h2 small{font-weight:400;color:var(--text3);font-size:14px}
@@ -35,7 +33,6 @@ small{font-size:12px}
 button{font-family:inherit;font-size:inherit}
 input,select{font:inherit;padding:5px 7px;border:1px solid var(--rand);border-radius:6px;background:#fff;color:var(--text)}
 input:focus,select:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
-.tp{display:flex;gap:6px;align-items:center}
 .btn{display:inline-block;font:inherit;padding:7px 13px;border:1px solid var(--rand);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:#f1f1f1}
 .btn.primaer{background:var(--rot);border-color:var(--rot);color:#fff}
@@ -106,7 +103,6 @@ table.planung{border-collapse:collapse;background:#fff;width:100%;font-size:13px
 .planung td:hover{background:#fafafa;outline:2px solid #fca5a5}
 .planung .wstart{border-left:3px solid #888}
 .planung .heute{background:#fff7d6}
-.planung.kompakt td{height:30px}
 .pe{border-radius:4px;padding:1px 5px;margin:1px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
 .pe.inline{display:inline-block}
 .k-auftrag{background:#dbeafe;color:#1e3a8a}.k-tuev{background:#fee2e2;color:#991b1b}.k-urlaub{background:#dcfce7;color:#166534}
@@ -167,7 +163,6 @@ details summary{cursor:pointer}
 dialog{width:480px}
 dialog h4{margin:14px 0 6px}
 dialog .feld input,dialog .feld select{width:100%}
-.fortschritt{display:flex;align-items:center;gap:12px;margin:6px 0}
 .liste.pruef tr.gruppeok td{background:#ececee;color:var(--text3)}
 .stundengitter th,.stundengitter td{white-space:nowrap}
 .stundengitter tr.summe td{font-weight:600;background:#f6f6f7}
@@ -392,7 +387,6 @@ html.dunkel body fieldset.nurlesen[disabled] input,html.dunkel body fieldset.nur
 html.dunkel body .haken.fix{background:#2b2e34;border-color:#3d424a}
 html.dunkel body .haken.fix.an{background:#22302a;border-color:#3a5a45}
 html.dunkel body .haken.fix.nm{background:#352c22;border-color:#5a4630}
-.statusfeld{display:inline-block;padding:6px 0}
 .dezentwahl{color:var(--text2);margin-top:10px}
 .tabwrap.abwwrap{max-height:320px;margin:8px 0}
 html.dunkel .dezentwahl{color:#b0b5bd}

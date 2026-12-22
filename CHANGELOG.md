@@ -2,6 +2,15 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.6.1 – Vorabversion 1, 22.12.2026
+
+Aufräum-Version: In der Bedienung ändert sich nichts. Daten, Einstellungen und Exporte bleiben wie in 1.6.0.
+
+**Geändert:**
+
+- Das Programm ist innen aufgeräumt: Nicht mehr benutzte Teile sind entfernt, doppelte zusammengefasst.
+- Zwei zu groß gewordene Programmdateien sind aufgeteilt. Neu im Ordner "app/js" sind daten.js und einstellungen.js. Ein Update legt sie von selbst an.
+
 ## Version 1.6.0 – Design – 22.12.2026
 
 **Neu:**
