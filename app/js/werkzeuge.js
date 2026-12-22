@@ -468,7 +468,7 @@ function dlgFeedback(dlg) {
 function dlgFokus(dlg) {
   const f = dlg.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([hidden]),textarea') ||
     (dlg.querySelector('.btn.loeschen') && dlg.querySelector('button[value="abbr"]')) || dlg.querySelector('.btn.primaer') || dlg.querySelector('button[value]');
-  if (f) f.focus();
+  if (f) f.focus({ preventScroll: true }); dlg.scrollTop = 0; // 1.6.2: hohe Fenster beginnen oben, auch wenn der Hauptknopf unten den Fokus hat
 }
 // Vorschlag für eine neue Zentrale: erste fehlt → HZ1, sonst nächste freie UZ-Nummer
 function rolleVorschlag(kid) {

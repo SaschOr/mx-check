@@ -251,8 +251,10 @@ VIEWS.kunde = function (id) {
           '</div><h4>Ansprechpartner</h4>' + ((k.kontakte || []).length ? '<table class="liste eingabe"><thead><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>E-Mail</th><th></th></tr></thead><tbody>' + k.kontakte.map(function (c, i) {
             return '<tr>' + ['name', 'funktion', 'telefon', 'email'].map(function (f) { return '<td><input data-kontakt="' + id + ':' + i + ':' + f + '" value="' + h(c[f] || '') + '"' + (f === 'funktion' ? ' placeholder="z. B. Haustechnik"' : '') + '></td>'; }).join('') + '<td><button class="x" data-a="kontaktWeg" data-id="' + id + '" data-i="' + i + '" title="entfernen">×</button></td></tr>'; }).join('') + '</tbody></table>' : '<p class="leer">Noch kein Ansprechpartner.</p>') +
           '<div class="leiste"><button class="btn klein" data-a="kontaktNeu" data-id="' + id + '">+ Ansprechpartner</button></div>' +
-          (alle('kunden').length > 1 ? '<h4>Doppelt angelegt?</h4><div class="leiste"><button class="btn" data-a="kundeZusammen" data-id="' + id + '">Mit anderem Kunden zusammenführen …</button><span class="hinweis">Zentralen, Prüfungen, Aufträge und Zeiten gehen auf den anderen Kunden über.</span></div>' : '') +
-          '<div class="gefahr"><button class="btn loeschen" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></div>';
+          // 1.6.2: selten Gebrauchtes eingeklappt; mögliche Doppelte meldet das Hauptmenü selbst
+          '<details class="verwalten"><summary>Kunde verwalten</summary>' +
+          (alle('kunden').length > 1 ? '<div class="leiste"><button class="btn" data-a="kundeZusammen" data-id="' + id + '">Mit anderem Kunden zusammenführen …</button><span class="hinweis">Falls der Kunde doppelt angelegt ist: Zentralen, Prüfungen, Aufträge und Zeiten gehen auf den anderen Kunden über.</span></div>' : '') +
+          '<div class="gefahr"><button class="btn loeschen" data-a="kundeLoeschen" data-id="' + id + '">Kunde löschen</button></div></details></div>';
       } }
     ]);
 };

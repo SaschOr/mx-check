@@ -30,7 +30,7 @@ Ablauf
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
    Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
    meldet das Hauptmenü selbst: "Zusammenführen ..." oder "Sind verschiedene Kunden". Von Hand geht
-   es auf dem Kundenblatt unter "Kundendaten". Zentralen, Prüfungen, Aufträge und Zeiten gehen auf
+   es auf dem Kundenblatt unter "Kundendaten", "Kunde verwalten". Zentralen, Prüfungen, Aufträge und Zeiten gehen auf
    den Kunden über, der bleibt; vorher gibt es eine Sicherung. Bei gleicher Auftragsnummer oder
    gleichem Kürzel, aber verschiedenem Technischen Platz fragt das Fenster, ob es dieselbe Zentrale ist.
 2. Kundenblatt (Bereiche lassen sich mit Klick auf die Überschrift einklappen und mit den Pfeilen

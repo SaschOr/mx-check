@@ -559,6 +559,22 @@ function zentralenNachfragen(wl, zl, wahl) {
   return paare.filter(function (p) { if (!frei(p)) return false; p.antwort = wahl[p.k] || ''; if (p.antwort !== 'nein') belegt[p.weg.id] = belegt[p.ziel.id] = true; return true; });
 }
 
+// Derselbe Mitarbeiter am selben Tag auf beiden Seiten mit überschneidenden Zeiten in verschiedenen Aufträgen, je Mitarbeiter und Tag
+// eine Frage. Was sich schon innerhalb eines Kunden überschnitten hat, bleibt unberührt, auch wenn ein Eintrag dabei durch den desselben
+// Auftrags ersetzt wird. gilt(z) = Zeiteintrag zählt mit
+function zeitenUeberschneidungen(weg, ziel, gilt, ersetzt) {
+  const min = function (t) { const p = String(t).split(':'); return +p[0] * 60 + +p[1]; }, spanne = function (z) { const v = min(z.von), b = min(z.bis); return [v, b <= v ? b + 1440 : b]; };
+  const kreuzt = function (x, y) { if (!x || !y || !x.von || !x.bis || !y.von || !y.bis) return false; const a = spanne(x), b = spanne(y); return a[0] < b[1] && b[0] < a[1]; };
+  const liste = function (kid) { const l = []; vonKunde('auftraege', kid).forEach(function (a) { a.zeiten.forEach(function (z) { if (z.von && z.bis && gilt(z)) l.push({ a: a, z: z }); }); }); return l; };
+  const tage = {}, zl = liste(ziel.id);
+  liste(weg.id).forEach(function (w) { zl.forEach(function (x) {
+    if (w.z.mitarbeiterId !== x.z.mitarbeiterId || w.z.datum !== x.z.datum) return; if (!kreuzt(w.z, x.z) || kreuzt(ersetzt[w.z.id], x.z) || kreuzt(ersetzt[x.z.id], w.z)) return;
+    const k = 'ueber:' + w.z.mitarbeiterId + ':' + w.z.datum, u = tage[k] = tage[k] || { k: k, ma: w.z.mitarbeiterId, datum: w.z.datum, ziel: [], weg: [] };
+    if (u.weg.indexOf(w) < 0) u.weg.push(w); if (u.ziel.indexOf(x) < 0) u.ziel.push(x);
+  }); });
+  return Object.keys(tage).map(function (k) { return tage[k]; }).sort(function (a, b) { return a.datum.localeCompare(b.datum) || maName(a.ma).localeCompare(maName(b.ma), 'de'); });
+}
+
 // Was passiert beim Zusammenführen? Grundlage für das Fenster und die Ausführung. wahl = bisherige Antworten
 function kundenPlan(weg, ziel, wahl) {
   wahl = wahl || {}; const plan = { zentralen: [], pruefungen: [], auftraege: [] }; const zMap = {}, pMap = {};
@@ -596,7 +612,17 @@ function kundenPlan(weg, ziel, wahl) {
       (gl ? e.doppelt : e.konflikte).push({ weg: zw, ziel: zz });
     });
   });
-  // Fragen in fester Reihenfolge: { k: Schlüssel, titel, klein, ziel, weg } – Antwort 'ziel' oder 'weg'
+  // Welche Zeiteinträge fallen nach den bisherigen Antworten weg? (gleiche zählen einmal, bei offener Frage zählt vorerst der bleibende)
+  const raus = {}, strittig = {}, ersetzt = {}; // ersetzt: gültiger Eintrag → der andere desselben Tages und Auftrags
+  plan.auftraege.forEach(function (e) {
+    e.doppelt.forEach(function (k) { raus[k.weg.id] = true; ersetzt[k.ziel.id] = k.weg; });
+    e.konflikte.forEach(function (k) { const w = wahl['zeit:' + k.weg.id]; if (!w) strittig[k.ziel.id] = strittig[k.weg.id] = true; const g = w === 'weg' ? k.weg : k.ziel, v = w === 'weg' ? k.ziel : k.weg; raus[v.id] = true; ersetzt[g.id] = v; });
+  });
+  plan.ueberschneidungen = zeitenUeberschneidungen(weg, ziel, function (z) { return !raus[z.id] && !strittig[z.id]; }, ersetzt);
+  plan.ueberschneidungen.forEach(function (u) { const w = wahl[u.k]; if (w === 'ziel' || w === 'weg') u[w === 'ziel' ? 'weg' : 'ziel'].forEach(function (x) { raus[x.z.id] = true; }); });
+  const bleibt = function (z) { return !raus[z.id]; }, neu = function (l) { return l.filter(function (e) { return !e.ziel; }).length; }, auZiel = vonKunde('auftraege', ziel.id);
+  plan.danach = { zentralen: zentralenVon(ziel.id).length + neu(plan.zentralen), pruefungen: vonKunde('pruefungen', ziel.id).length + neu(plan.pruefungen), auftraege: auZiel.length + neu(plan.auftraege), std: auZiel.concat(vonKunde('auftraege', weg.id)).reduce(function (s, a) { return s + stdSumme(a.zeiten.filter(bleibt)); }, 0) };
+  // Fragen in fester Reihenfolge: { k: Schlüssel, titel, klein, ziel, weg, beide } – Antwort 'ziel' oder 'weg', mit beide auch 'beide'
   plan.fragen = [];
   const aufbauText = function (z) { return mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + (z.reportName ? ', Report ' + z.reportName + (z.reportDatum ? ' (' + de(z.reportDatum) + ')' : '') : ', ohne Report'); };
   plan.zentralen.forEach(function (e) {
@@ -607,12 +633,21 @@ function kundenPlan(weg, ziel, wahl) {
   });
   plan.pruefungen.forEach(function (e) { if (e.frageArt) plan.fragen.push({ k: 'art:' + e.weg.id, titel: 'Prüfung Q' + e.ziel.quartal + '/' + e.ziel.jahr, klein: 'je Quartal gibt es eine Prüfung', ziel: e.ziel.art, weg: e.weg.art }); });
   plan.auftraege.forEach(function (e) { e.konflikte.forEach(function (k) { plan.fragen.push({ k: 'zeit:' + k.weg.id, titel: de(k.weg.datum) + ' · ' + maName(k.weg.mitarbeiterId), klein: 'Zeiten im Auftrag ' + auftragNr(e.ziel), ziel: zeitKurz(k.ziel), weg: zeitKurz(k.weg) }); }); });
-  plan.offen = function (w) { return plan.gleich.concat(plan.fragen).some(function (f) { return !w[f.k]; }); }; // fehlt noch eine Antwort?
+  plan.ueberschneidungen.forEach(function (u) {
+    const text = function (l) { return l.map(function (x) { const z = x.a.zentraleId && finde('anlagen', x.a.zentraleId); return (z ? zKuerzel(z) + ' ' : '') + auftragNr(x.a) + ': ' + zeitKurz(x.z); }).join('; '); };
+    plan.fragen.push({ k: u.k, titel: de(u.datum) + ' · ' + maName(u.ma), klein: 'Zeiten überschneiden sich', ziel: text(u.ziel), weg: text(u.weg), beide: 'Beide behalten, zusammen ' + stdKurz(stdSumme(u.ziel.concat(u.weg).map(function (x) { return x.z; }))) });
+  });
+  plan.auftraege.forEach(function (e) {
+    const a = e.ziel && Number(e.ziel.richtzeit) || 0, b = Number(e.weg.richtzeit) || 0; if (!a || !b || a === b) return;
+    const i = stdSumme(e.ziel.zeiten.concat(e.weg.zeiten).filter(bleibt)), text = function (r) { return stdKurz(r) + ' (Belastung ' + Math.round(i / r * 100) + ' %)'; };
+    plan.fragen.push({ k: 'richtzeit:' + e.weg.id, titel: 'Richtzeit ' + auftragNr(e.ziel), klein: 'verbraucht zusammen ' + stdKurz(i), ziel: text(a), weg: text(b) });
+  });
+  plan.offen = function (w) { return plan.gleich.concat(plan.fragen).filter(function (f) { return !w[f.k]; }).length; }; // so viele Antworten fehlen noch
   return plan;
 }
 // Status des gemeinsamen Auftrags: abgeschlossen nur, wenn beide es sind
 function statusZusammen(z, w) { return z.status === 'abgeschlossen' && w.status !== 'abgeschlossen' ? w.status : z.status; }
-// wahl: { Frage-Schlüssel: 'ziel' | 'weg' }, bei „dieselbe Zentrale?“ auch 'nein'
+// wahl: { Frage-Schlüssel: 'ziel' | 'weg' }, bei „dieselbe Zentrale?“ auch 'nein', bei Überschneidungen auch 'beide'
 function kundenZusammenAusfuehren(weg, ziel, wahl) {
   const plan = kundenPlan(weg, ziel, wahl), t = Date.now(), am = new Date().toISOString();
   const verweis = function (alt, neu) { alt.geloescht = true; delete alt.geloeschtAm; delete alt.geloeschtMit; alt.zusammengefuehrtMit = neu.id; alt.zusammenVonHand = true; alt.zusammenAm = am; alt.geaendert = t; neu.geaendert = t; };
@@ -634,7 +669,9 @@ function kundenZusammenAusfuehren(weg, ziel, wahl) {
     verweis(w, z); if (Object.keys(umW).length) w.melderZuordnung = umW; if (Object.keys(umZ).length) w.melderZuordnungZiel = umZ;
     w.melder = []; w.pruefjahre = {}; w.gwAnzahl = {}; delete w.report; delete w.gwListe; // Inhalt steht jetzt in der anderen Zentrale
   });
-  // 2. Aufträge mit gleicher Nummer
+  // 2. Überschneidende Zeiten: die nicht gewählte Seite entfällt (mit Vermerk, damit ein Import sie nicht zurückbringt)
+  plan.ueberschneidungen.forEach(function (u) { const w = wahl[u.k]; if (w !== 'ziel' && w !== 'weg') return; u[w === 'ziel' ? 'weg' : 'ziel'].forEach(function (x) { const i = x.a.zeiten.indexOf(x.z); if (i >= 0) { zeitEntfernen(x.a, i); x.a.geaendert = t; } }); });
+  // 3. Aufträge mit gleicher Nummer
   plan.auftraege.forEach(function (e) {
     const w = e.weg, z = e.ziel; if (!z) return; const raus = {};
     // Der gültige Eintrag bekommt den neuen Zeitstempel: sonst könnte ein Import alter Daten beide Einträge des Tages als ersetzt ansehen
@@ -643,15 +680,16 @@ function kundenZusammenAusfuehren(weg, ziel, wahl) {
     z.zeitenGeloescht = Object.assign({}, w.zeitenGeloescht, z.zeitenGeloescht);
     w.zeiten.forEach(function (x) { if (raus[x.id]) z.zeitenGeloescht[x.id] = t; else zeitSetzen(z, -1, x); }); if (!Object.keys(z.zeitenGeloescht).length) delete z.zeitenGeloescht;
     (w.mitarbeiter || []).forEach(function (m) { maDazu(z, m); });
+    if (wahl['richtzeit:' + w.id] === 'weg') z.richtzeit = w.richtzeit;
     felderErgaenzen(z, w, ['beschreibung', 'richtzeit', 'beginn', 'ende', 'zentraleId', 'pruefungId']); z.notiz = textZusammen(z.notiz, w.notiz, ' · ');
     z.status = statusZusammen(z, w);
     verweis(w, z); w.zeiten = []; w.mitarbeiter = [];
   });
-  // 3. Kunde, dann alle Bezüge umhängen (auch im Papierkorb und in eingefrorenen Ständen)
+  // 4. Kunde, dann alle Bezüge umhängen (auch im Papierkorb und in eingefrorenen Ständen)
   felderErgaenzen(ziel, weg, ['strasse', 'plz', 'ort']); ziel.notiz = textZusammen(ziel.notiz, weg.notiz, ' · '); ziel.hinweise = textZusammen(ziel.hinweise, weg.hinweise, '\n'); kontakteErgaenzen(ziel, weg);
   if (ziel.nichtGleich) { ziel.nichtGleich = ziel.nichtGleich.filter(function (x) { return x !== weg.id; }); if (!ziel.nichtGleich.length) delete ziel.nichtGleich; }
   verweis(weg, ziel); verweiseAnwenden(D, verweiseSammeln(D), null, t);
-  // 4. Prüfungen im selben Quartal
+  // 5. Prüfungen im selben Quartal
   plan.pruefungen.forEach(function (e) {
     const w = e.weg, z = e.ziel; if (!z) return;
     if (e.frageArt && wahl['art:' + w.id] === 'weg') z.art = w.art;
@@ -742,7 +780,6 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
     const achtung = pv.filter(function (e) { return e.wiederOffen; }).map(function (e) { return 'Q' + e.ziel.quartal + '/' + e.ziel.jahr + ' ist nur bei einem der beiden abgeschlossen. Die gemeinsame Prüfung ist danach wieder offen und nutzt den heutigen Aufbau der Zentralen.'; });
     const klein = []; // Angaben, bei denen einfach die des bleibenden Kunden gelten
     zv.forEach(function (e) { ['name', 'zentrale', 'installationsort'].forEach(function (f) { const a = normText(e.ziel[f]), b = normText(e.weg[f]); if (a && b && a !== b) klein.push('Zentrale ' + zKuerzel(e.ziel) + ': Es bleibt ' + { name: 'die Bezeichnung', zentrale: 'der Typ', installationsort: 'der Installationsort' }[f] + ' „' + e.ziel[f] + '“ (beim doppelten „' + e.weg[f] + '“).'); }); });
-    av.forEach(function (e) { const a = Number(e.ziel.richtzeit) || 0, b = Number(e.weg.richtzeit) || 0; if (a && b && a !== b) klein.push('Auftrag ' + auftragNr(e.ziel) + ': Es bleibt die Richtzeit ' + stdKurz(a) + ' (beim doppelten ' + stdKurz(b) + ').'); });
     // abgeschlossene Aufträge, die durch das Vereinen wieder offen sind
     const auf = {}; av.forEach(function (e) { const st = statusZusammen(e.ziel, e.weg); if (st !== 'abgeschlossen' && (e.ziel.status === 'abgeschlossen' || e.weg.status === 'abgeschlossen')) (auf[st] = auf[st] || []).push(auftragNr(e.ziel)); });
     Object.keys(auf).forEach(function (st) { achtung.push((auf[st].length === 1 ? 'Auftrag ' : 'Aufträge ') + auf[st].join(', ') + (auf[st].length === 1 ? ' ist' : ' sind') + ' nur bei einem der beiden abgeschlossen und danach wieder „' + st + '“.'); });
@@ -758,22 +795,24 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
       '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Es bleibt <b>' + h(zNam) + '</b> mit Name und Adresse' + (kundeOrt(ziel) ? ' (' + h([ziel.strasse, kundeOrt(ziel)].filter(Boolean).join(', ')) + ')' : '') + '. „' + h(wName) + '“ verschwindet aus dem Hauptmenü. Vorher wird eine Sicherung angelegt (Art „Vor Zusammenführen“). Bringt ein Import später noch alte Daten des doppelten Kunden, landen sie automatisch hier.' +
       listeHtml(klein.length > 3 ? achtung : achtung.concat(klein)) + (klein.length > 3 ? '<details><summary>' + klein.length + ' weitere Unterschiede, es gilt jeweils die Angabe des bleibenden Kunden</summary>' + listeHtml(klein) + '</details>' : '') + '</div>' +
       (plan.gleich.length ? '<h4>Ist das dieselbe Zentrale?</h4><p class="hinweis">Der Technische Platz ist verschieden, anderes ist gleich. Vielleicht ist er bei einem der beiden vertippt. Bei „Ja“ werden Zentrale, Aufträge, Zeiten und Haken vereint, bei „Nein“ bleibt beides getrennt.</p>' + plan.gleich.map(function (p, i) {
-        const r = function (v, t, klein) { return '<label class="chk"><input type="radio" name="kzG' + i + '" value="' + v + '" required' + (p.antwort === v ? ' checked' : '') + '><span>' + t + (klein ? '<br><small class="hinweis">' + h(klein) + '</small>' : '') + '</span></label>'; };
+        const r = function (v, t, klein) { return '<label class="chk"><input type="radio" name="kzG' + i + '" value="' + v + '" data-frage="' + h(p.k) + '" required' + (p.antwort === v ? ' checked' : '') + '><span>' + t + (klein ? '<br><small class="hinweis">' + h(klein) + '</small>' : '') + '</span></label>'; };
         const wer = function (z) { return zKurztitel(z) + ', ' + mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + ', ' + mehrzahl(alle('auftraege').filter(function (a) { return a.zentraleId === z.id; }).length, 'Auftrag', 'Aufträge'); };
         const ja = function (v, seite) { const z = p[v]; return z.tp || (!p.ziel.tp && !p.weg.tp && v === 'ziel') ? r(v, z.tp ? 'Ja, richtig ist <b>' + h(z.tp) + '</b>' : 'Ja, dieselbe', seite + ': ' + wer(z)) : ''; };
         return '<fieldset class="kzgleich"><legend>' + h(zKurztitel(p.ziel)) + '</legend><small class="hinweis">Grund: ' + h(p.grund) + '</small>' + ja('ziel', 'Bleibt') + ja('weg', 'Doppelt') + r('nein', 'Nein, zwei verschiedene Zentralen', p.ziel.tp && p.weg.tp ? '' : 'Bleibt: ' + wer(p.ziel) + ' / Doppelt: ' + wer(p.weg)) + '</fieldset>';
       }).join('') : '') +
       (plan.fragen.length ? '<h4>Beide haben Verschiedenes – was gilt?</h4><p class="hinweis">Haken, Bemerkungen und Zeiten, die nur einer der beiden hat, bleiben erhalten.' + (plan.zentralen.some(function (e) { return e.frageAufbau; }) ? ' Beim Aufbau gilt die gewählte Melderliste: Zeilen, die nur auf der anderen Seite stehen, fallen samt Haken aus der Prüfliste. Von Hand angelegte Zeilen bleiben.' : '') + '</p><div class="tabwrap"><table class="liste mzkonf kzkonf"><thead><tr><th></th><th>Bleibt: ' + h(zNam) + '</th><th>Doppelt: ' + h(wName) + '</th></tr></thead><tbody>' + plan.fragen.map(function (f, i) {
-        const r = function (v) { return '<td><label class="chk"><input type="radio" name="kzF' + i + '" value="' + v + '" required' + (wahl[f.k] === v ? ' checked' : '') + '> ' + h(f[v]) + '</label></td>'; };
-        return '<tr><td>' + h(f.titel) + '<br><small>' + h(f.klein) + '</small></td>' + r('ziel') + r('weg') + '</tr>';
+        const r = function (v) { return '<td' + (v === 'beide' ? ' colspan="2"' : '') + '><label class="chk"><input type="radio" name="kzF' + i + '" value="' + v + '" data-frage="' + h(f.k) + '" required' + (wahl[f.k] === v ? ' checked' : '') + '> ' + h(f[v]) + '</label></td>'; };
+        return '<tr><td>' + h(f.titel) + '<br><small>' + h(f.klein) + '</small></td>' + r('ziel') + r('weg') + '</tr>' + (f.beide ? '<tr class="kzbeide"><td></td>' + r('beide') + '</tr>' : '');
       }).join('') + '</tbody></table></div>' : '');
   } else inhalt = '<p class="hinweis">Übernommen werden: ' + h(mehrzahl(u.zentralen, 'Zentrale', 'Zentralen') + ', ' + mehrzahl(u.pruefungen, 'Prüfung', 'Prüfungen') + ', ' + mehrzahl(u.auftraege, 'Auftrag', 'Aufträge') + ' mit ' + stdKurz(u.std)) + '.</p>';
+  const offen = plan ? plan.offen(wahl) : 0, dn = plan && plan.danach;
+  const danach = plan ? '<p class="kzdanach" aria-live="polite"><b>Danach:</b> ' + h([mehrzahl(dn.zentralen, 'Zentrale', 'Zentralen'), mehrzahl(dn.pruefungen, 'Prüfung', 'Prüfungen'), mehrzahl(dn.auftraege, 'Auftrag', 'Aufträge'), stdKurz(dn.std)].join(', ')) + (offen ? ' <span class="hinweis">(vorläufig, ' + mehrzahl(offen, 'Frage', 'Fragen') + ' offen)</span>' : '') + '</p>' : '';
   const antworten = function (dlg) { const w = {}; [['kzG', plan.gleich], ['kzF', plan.fragen]].forEach(function (x) { x[1].forEach(function (f, i) { const r = dlg.querySelector('input[name="' + x[0] + i + '"]:checked'); w[f.k] = r ? r.value : ''; }); }); return w; };
   dialog('<h3>Kunden zusammenführen</h3><p>Doppelter Kunde: <b>' + h(weg.name) + '</b> <small class="hinweis">(' + h(kundeKurz(weg, mehrfach(weg))) + ')</small></p>' +
     feld('Zusammenführen mit (dieser Kunde bleibt)', '<select id="kzZiel"><option value="">– bitte wählen –</option>' + (vorschlag.length ? '<optgroup label="Vielleicht derselbe">' + vorschlag.map(opt).join('') + '</optgroup>' : '') +
       '<optgroup label="Alle Kunden">' + andere.filter(function (k) { return vorschlag.indexOf(k) < 0; }).map(opt).join('') + '</optgroup></select>') +
     (ziel ? '<div class="leiste"><button type="button" class="btn klein" id="kzTausch">⇄ Andersherum (den doppelten behalten)</button></div>' : '') + inhalt +
-    '<div class="leiste"><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button></div>', async function (dlg) {
+    '<div class="kzfuss">' + danach + '<div class="leiste"><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button></div></div>', async function (dlg) {
     if (!ziel) return;
     const w = antworten(dlg);
     const gesichert = await standSichern('vor-zusammenfuehren'); if (!gesichert) return;
@@ -784,10 +823,11 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
     toast('„' + wName + '“ mit „' + zNam + '“ zusammengeführt. Sicherung: ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'Downloads (' + gesichert + ')') + '.', 'ok');
   });
   const neu = function (a, b, w) { const d = $('#dialog'); d.onclose = null; d.close(); kundeZusammenDialog(a, b, w); };
-  // Antwort auf „dieselbe Zentrale?“ ändert Umfang und weitere Fragen: Fenster neu aufbauen, übrige Antworten, Stelle und Fokus bleiben
-  if (plan) $$('#dialog .kzgleich input').forEach(function (r) { r.addEventListener('change', function () {
-    const d = $('#dialog'), k = plan.gleich[+r.name.slice(3)].k, y = r.getBoundingClientRect().top; neu(weg.id, ziel.id, Object.assign({}, wahl, antworten(d)));
-    const i = kundenPlan(weg, ziel, Object.assign({}, wahl, { [k]: r.value })).gleich.findIndex(function (p) { return p.k === k; }), n = $('#dialog input[name="kzG' + i + '"][value="' + r.value + '"]'); if (n) { n.focus({ preventScroll: true }); d.scrollTop += n.getBoundingClientRect().top - y; }
+  // Jede Antwort kann Umfang, Summen und weitere Fragen ändern: Fenster neu aufbauen, übrige Antworten, Stelle und Fokus bleiben
+  if (plan) $$('#dialog input[data-frage]').forEach(function (r) { r.addEventListener('change', function () {
+    const d = $('#dialog'), y = r.getBoundingClientRect().top, auf = !!d.querySelector('details[open]'); neu(weg.id, ziel.id, Object.assign({}, wahl, antworten(d)));
+    if (auf && d.querySelector('details')) d.querySelector('details').open = true;
+    const n = $$('#dialog input[data-frage]').find(function (x) { return x.dataset.frage === r.dataset.frage && x.value === r.value; }); if (n) { n.focus({ preventScroll: true }); d.scrollTop += n.getBoundingClientRect().top - y; }
   }); });
   $('#kzZiel').addEventListener('change', function () { neu(weg.id, this.value); });
   const tausch = $('#kzTausch'); if (tausch) tausch.addEventListener('click', function () { neu(ziel.id, weg.id); });
