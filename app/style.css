@@ -89,6 +89,7 @@ tr.art-relais td{background:#effaf1}
 .liste.pruef td{padding:2px 6px;font-size:13px}
 .liste.pruef td.ort{min-width:220px}
 .liste.pruef td input{width:100%;min-width:160px;padding:2px 5px;font-size:13px}
+.liste.pruef .nmtext{display:block;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text3);padding:1px 5px 0}
 .liste.pruef .q{text-align:center;width:42px}
 .liste.pruef th.q.akt{background:#9b0009}
 .liste.pruef td.q.akt{background:#fdecee}
@@ -220,9 +221,9 @@ table.stdblatt th.sub{font-weight:500;font-size:12px;background:#f7f7f7}
 table.stdblatt .t0{border-left:2px solid #b9b9b9}
 table.stdblatt .fix{position:sticky;background:#fff;z-index:2}
 table.stdblatt thead .fix{background:#ececec;z-index:3;text-align:left}
-table.stdblatt .f1{left:0;min-width:62px}
-table.stdblatt .f2{left:62px;min-width:150px;max-width:190px;white-space:normal}
-table.stdblatt .f3{left:212px;min-width:64px;border-right:2px solid #999}
+table.stdblatt .f1{left:0;min-width:92px}
+table.stdblatt .f2{left:var(--f2,92px);min-width:150px;max-width:190px;white-space:normal}
+table.stdblatt .f3{left:var(--f3,242px);min-width:64px;border-right:2px solid #999}
 table.stdblatt .f2 small{color:var(--text3)}
 table.stdblatt td:not(.fix):not(.std){background:#fff4d6}
 table.stdblatt input.sv{width:46px;border:1px solid transparent;background:transparent;padding:3px 2px;text-align:center;font-size:13px;border-radius:3px}
@@ -234,6 +235,8 @@ table.stdblatt tr.summe td{background:#e5e5e5;font-weight:700}
 table.stdblatt tr.trenner td{background:#fafafa;color:var(--text3)}
 .fehlerfeld{background:#fee2e2!important;border-color:#ef4444!important}
 .unvollst{background:#fef9c3!important;border-color:#eab308!important}
+table.stdblatt input.unvollst:focus{background:#fff!important;border-color:#60a5fa!important}
+.mareit{display:inline-flex;align-items:center}
 .btn.mini{padding:1px 8px;font-size:12px;line-height:18px;margin-left:4px;min-height:0}
 table.stdblatt tr.summe td:not(.fix){background:#e5e5e5}
 table.stdblatt tr.trenner td:not(.fix){background:#fafafa}
@@ -551,9 +554,10 @@ input.fbversion{width:76px}
 /* Hilfe (1.8.0) */
 #hilfeKnopf{background:transparent;color:#fff;border-color:#8a8a8a}
 #hilfeKnopf:hover{background:rgba(255,255,255,.12)}
-#hilfeDialog{width:1080px;max-width:calc(95vw / var(--zoom,1));height:780px;max-height:calc(94vh / var(--zoom,1));padding:0;overflow:hidden;color:var(--text)}
+#hilfeDialog{width:1360px;max-width:calc(92vw / var(--zoom,1));height:calc(90vh / var(--zoom,1));max-height:calc(94vh / var(--zoom,1));padding:0;overflow:hidden;color:var(--text)}
 #hilfeDialog[open]{display:flex;flex-direction:column}
 .hkopf{display:flex;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--rand)}
+.hkopf [hidden]{display:none}
 .hkopf h3{margin:0;font-size:22px}
 .hkopf input{width:300px;min-width:120px;margin-left:auto}
 .hmitte{flex:1;display:flex;min-height:0}
@@ -563,6 +567,8 @@ input.fbversion{width:76px}
 .hlinks button:hover{background:#e5e7eb}
 .hlinks button.an{background:#2d2d2d;color:#fff;font-weight:600}
 .hrechts{flex:1;min-width:0;overflow:auto;padding:16px 28px 28px;outline:none;line-height:1.5}
+.hrechts>*{max-width:820px}
+.hrechts>.hbild{max-width:1000px}
 .hrechts h2{margin:0 0 8px}
 .hrechts h4{margin:16px 0 4px;font-size:14px}
 .hrechts p{margin:4px 0 8px}
@@ -571,6 +577,9 @@ input.fbversion{width:76px}
 .hrechts .hinweisbox{margin:12px 0}
 .hrechts .hsatz{font-size:16px;color:var(--text2)}
 .hbild{margin:16px 0 0}
+.hmehr{margin:16px 0 0;border:1px solid var(--rand);border-radius:8px;padding:8px 14px}
+.hmehr summary{font-weight:600}
+.hpfad code{font-family:Consolas,"Courier New",monospace;font-size:13px}
 .hbild img{display:block;width:100%;border:1px solid var(--rand);border-radius:8px}
 .hbild figcaption{font-size:12px;color:var(--text3);margin-top:4px}
 .hfuss{display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center;padding:10px 20px;border-top:1px solid var(--rand);font-size:13px}
@@ -589,6 +598,33 @@ input.fbversion{width:76px}
 #uebungBand{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;padding:7px 16px;background:#dbeafe;border-bottom:1px solid #93c5fd;border-left:6px solid #2563eb;color:#1e3a8a}
 #uebungBand [data-a="hilfe"]{margin-left:auto}
 .uebmarke{background:#2563eb;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;margin-left:8px;vertical-align:middle}
+/* Aufgabenleiste im Übungsordner: rechter Rand, unter 1300 px eine Zeile unten */
+#uebLeiste{position:fixed;z-index:9;right:0;top:0;bottom:0;width:300px;display:flex;flex-direction:column;background:#eff6ff;color:var(--text);border-left:1px solid #93c5fd;line-height:1.45}
+.uebkopf{display:flex;gap:8px 12px;align-items:center;padding:10px 14px;background:#dbeafe;color:#1e3a8a}
+.uebkopf .btn{margin-left:auto}
+.uebinhalt{flex:1;overflow:auto;padding:12px 14px}
+.uebinhalt h4{margin:14px 0 4px;font-size:16px}
+.uebinhalt p{margin:4px 0 8px}
+.uebinhalt .ziel{color:var(--text2)}
+.uebinhalt .leiste{margin:12px 0}
+.uebpunkte{display:flex;gap:8px}
+.uebpunkte .anr{border:0;padding:0;font:600 13px/1 inherit;font-family:inherit;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
+.uebpunkte .anr.fertig{background:#166534;color:#fff}
+.uebpunkte .anr.jetzt{box-shadow:0 0 0 2px #2563eb}
+.uebfuss{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid #93c5fd}
+@media screen{
+html.uebrechts body{padding-right:300px}
+html.uebrechts.uebzu body{padding-right:44px}
+html.uebrechts.uebzu #uebLeiste{width:44px;background:#dbeafe}
+html.uebrechts.uebzu .uebkopf{flex-direction:column;padding:8px 6px}
+html.uebrechts.uebzu .uebkopf .btn{margin:0;writing-mode:vertical-rl;padding:12px 4px;min-height:0;height:auto}
+html.uebrechts:not(.uebzu) dialog:not(#hilfeDialog):not(#fbDialog){inset-inline-end:300px}
+html.uebunten #uebLeiste{left:0;top:auto;width:auto;max-height:50vh;border-left:0;border-top:2px solid #2563eb}
+html.uebunten .uebkopf{padding:6px 16px}
+html.uebunten body{padding-bottom:48px}
+html.uebunten:not(.uebzu) body{padding-bottom:50vh}
+html.uebunten #toastStapel{bottom:60px}
+}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -722,4 +758,10 @@ html.dunkel .frage:hover{background:#132133;color:#547be8}
 html.dunkel #tipp{background:#1c1c1c}
 html.dunkel #uebungBand{background:#1a2a40;border-bottom:1px solid #275991;color:#7f99e3}
 html.dunkel .hlinks button.an,html.dunkel .anr{background:#4b515a;color:#ffffff}
+html.dunkel #uebLeiste{background:#1b222c;border-color:#275991}
+html.dunkel .uebkopf,html.dunkel.uebrechts.uebzu #uebLeiste{background:#1a2a40;color:#9db4ee}
+html.dunkel .uebfuss{border-color:#275991}
+html.dunkel .uebpunkte .anr{background:#1c1c1c;color:#e5e7eb}
+html.dunkel .uebpunkte .anr.fertig{background:#166534;color:#ffffff}
+html.dunkel table.stdblatt input.unvollst:focus{background:#1c1c1c!important}
 }

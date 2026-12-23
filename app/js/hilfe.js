@@ -15,16 +15,18 @@ const hilfeThema = function (id) { return HILFE.find(function (t) { return t.id 
 function hilfeText(s) { return h(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<b>$1</b>'); }
 function hilfeTeil(t) {
   const li = function (l) { return l.map(function (x) { return '<li>' + hilfeText(x) + '</li>'; }).join(''); };
-  return (t.s ? '<ol>' + li(t.s) + '</ol>' : '') + (t.liste ? '<ul>' + li(t.liste) + '</ul>' : '');
+  return (t.s ? '<ol>' + li(t.s) + '</ol>' : '') + (t.liste ? '<ul>' + li(t.liste) + '</ul>' : '') +
+    (t.pfade || []).map(function (p) { return '<p class="hpfad"><b>' + h(p[0]) + ':</b> <code>' + h(p[1]).replace(/\\/g, '\\<wbr>') + '</code></p>'; }).join('') + (t.nach ? '<p>' + hilfeText(t.nach) + '</p>' : '');
 }
-function hilfeInhalt(t) {
+function hilfeInhalt(t, mehrAuf) {
   return (t.satz ? '<p class="hsatz">' + hilfeText(t.satz) + '</p>' : '') + (t.id === 'uebung' ? uebungHilfeHtml() : '') +
     (t.s ? hilfeTeil({ s: t.s }) : '') + (t.absaetze || []).map(function (a) { return '<p>' + hilfeText(a) + '</p>'; }).join('') + (t.liste ? hilfeTeil({ liste: t.liste }) : '') +
     (t.teile || []).map(function (x) { return '<h4>' + h(x.titel) + '</h4>' + (x.satz ? '<p>' + hilfeText(x.satz) + '</p>' : '') + hilfeTeil(x); }).join('') +
-    (t.fragen || []).map(function (q) { return '<h4>' + h(q[0]) + '</h4><p>' + hilfeText(q[1]) + '</p>'; }).join('') +
+    (t.fragen || []).map(function (q) { return '<h4>' + h(q[0]) + '</h4><p>' + hilfeText(q[1]) + '</p>' + hilfeTeil({ liste: q[2], nach: q[3] }); }).join('') +
     (t.aufgaben || []).map(function (a, i) { return '<div class="aufgabe"><b class="anr">' + (i + 1) + '</b><div><h4>' + h(a[0]) + '</h4><p>' + hilfeText(a[1]) + '</p><p class="ziel">Geschafft, wenn: ' + hilfeText(a[2]) + '</p></div></div>'; }).join('') +
     (t.warn ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + hilfeText(t.warn) + '</div>' : '') + (t.gut ? '<div class="hinweisbox">' + hilfeText(t.gut) + '</div>' : '') +
-    (t.bild ? '<figure class="hbild" data-bild="' + t.bild + '" hidden><img alt="' + h(t.bildText || t.titel) + '"><figcaption>' + h(t.bildText || '') + '</figcaption></figure>' : '');
+    (t.bild ? '<figure class="hbild" data-bild="' + t.bild + '" hidden><img alt="' + h(t.bildText || t.titel) + '"><figcaption>' + h(t.bildText || '') + '</figcaption></figure>' : '') +
+    (t.mehr ? '<details class="hmehr"' + (mehrAuf ? ' open' : '') + '><summary>Gut zu wissen</summary>' + t.mehr.map(function (a) { return '<p>' + hilfeText(a) + '</p>'; }).join('') + '</details>' : '');
 }
 // Die Bilder werden erst beim ersten Öffnen geladen, damit der Start schnell bleibt. Sie stehen als Text in einer Datei, sonst
 // ließe sich kein Bild der Seite für das Feedback machen (der Browser sperrt fremde Bilddateien bei file://).
@@ -56,24 +58,29 @@ function hilfeFenster() {
   d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('a[href^="#/"]')) d.close(); });
   return d;
 }
+// Gesucht wird auch in „Gut zu wissen“. Steht der Treffer nur dort, ist dieser Teil gleich aufgeklappt.
+function hilfeTrifft(t, f, mitMehr) { return filterPasst([JSON.stringify([t.titel, t.satz, t.absaetze, t.s, t.teile, t.liste, t.fragen, t.aufgaben, t.gut, t.warn, mitMehr ? t.mehr : '']).replace(/\*\*|__/g, '').replace(/\\\\/g, '\\')], f); }
+function hilfeSuchtext() { return hilfeFenster().querySelector('#hilfeSuche').value.trim().toLowerCase(); }
 function hilfeListe() {
-  const d = hilfeFenster(), f = d.querySelector('#hilfeSuche').value.trim().toLowerCase();
-  const l = HILFE.filter(function (t) { return !f || filterPasst([JSON.stringify([t.titel, t.satz, t.absaetze, t.s, t.teile, t.liste, t.fragen, t.aufgaben, t.gut, t.warn]).replace(/\*\*|__/g, '')], f); }), gruppen = [];
+  const d = hilfeFenster(), f = hilfeSuchtext();
+  const l = HILFE.filter(function (t) { return !f || hilfeTrifft(t, f, true); }), gruppen = [];
   l.forEach(function (t) { if (gruppen.indexOf(t.gruppe) < 0) gruppen.push(t.gruppe); });
   d.querySelector('.hlinks').innerHTML = l.length ? gruppen.map(function (g) { return '<h4>' + h(g) + '</h4>' + l.filter(function (t) { return t.gruppe === g; }).map(function (t) { return '<button type="button" data-a="hilfeThema" data-id="' + t.id + '">' + h(t.titel) + '</button>'; }).join(''); }).join('') :
     '<p class="hinweis">Dazu steht hier noch nichts. Schick die Frage gern über „Feedback“, Art „Frage“.</p>';
   if (l.length && !l.some(function (t) { return t.id === hilfeWahl; })) return hilfeZeigen(l[0].id, true);
+  const m = f && d.querySelector('.hmehr'), t = hilfeThema(hilfeWahl); if (m && t && !hilfeTrifft(t, f)) m.open = true;
   hilfeMarkieren();
 }
 function hilfeMarkieren() {
   $$('.hlinks button', hilfeFenster()).forEach(function (b) { const an = b.dataset.id === hilfeWahl; b.classList.toggle('an', an); if (an) { b.setAttribute('aria-current', 'true'); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
 }
 function hilfeZeigen(id, fokusLassen) {
-  const t = hilfeThema(id) || HILFE[0]; if (!t) return; hilfeWahl = t.id; const r = hilfeFenster().querySelector('.hrechts');
-  r.innerHTML = '<h2>' + h(t.titel) + '</h2>' + hilfeInhalt(t); r.scrollTop = 0; hilfeBildZeigen(r); hilfeMarkieren(); if (!fokusLassen) r.focus({ preventScroll: true });
+  const t = hilfeThema(id) || HILFE[0]; if (!t) return; hilfeWahl = t.id; const f = hilfeSuchtext(), r = hilfeFenster().querySelector('.hrechts');
+  r.innerHTML = '<h2>' + h(t.titel) + '</h2>' + hilfeInhalt(t, !!f && !hilfeTrifft(t, f)); r.scrollTop = 0; hilfeBildZeigen(r); hilfeMarkieren(); if (!fokusLassen) r.focus({ preventScroll: true });
 }
 function hilfeOeffnen(id) {
   const d = hilfeFenster(); d.querySelector('#hilfeSuche').value = ''; hilfeWahl = hilfeThema(id) ? id : hilfeZurSeite();
+  d.querySelector('[data-a="feedback"]').hidden = !D; // im Startfenster gibt es noch keine Daten
   if (!d.open) d.showModal(); hilfeListe(); hilfeZeigen(hilfeWahl);
 }
 AKT.hilfe = function (b) { tippZu(); hilfeOeffnen(b && b.dataset.id); };
@@ -92,7 +99,7 @@ AKT.frage = function (b) {
   const da = document.getElementById('tipp'); if (da && da.dataset.id === b.dataset.id) return tippZu(); tippZu();
   const t = hilfeThema(b.dataset.id), el = document.createElement('div'); if (!t.tipp || !el.showPopover) return hilfeOeffnen(t.id); // ältere Browser: gleich die Hilfe
   el.id = 'tipp'; el.dataset.id = t.id; el.setAttribute('popover', 'manual'); el.setAttribute('role', 'note');
-  el.innerHTML = '<p>' + hilfeText(t.tipp) + '</p><button type="button" class="btn klein" data-a="hilfe" data-id="' + t.id + '">Mehr dazu in der Hilfe</button>';
+  el.innerHTML = '<p>' + hilfeText(t.tipp + (t.id === 'start' && CFG('UEBUNG') ? ' Der Ordner heißt „MX Check Uebung“.' : '')) + '</p><button type="button" class="btn klein" data-a="hilfe" data-id="' + t.id + '">Mehr dazu in der Hilfe</button>';
   (b.closest('dialog') || document.body).appendChild(el); el.showPopover();
   const r = b.getBoundingClientRect(), z = +getComputedStyle(document.documentElement).getPropertyValue('--zoom') || 1, w = window.innerWidth / z, u = window.innerHeight / z;
   el.style.left = Math.max(8, Math.min(r.left / z - 16, w - el.offsetWidth - 8)) + 'px';

@@ -13,11 +13,13 @@ Hier steht nur das Nötigste zum Loslegen. Alles Weitere:
 
 Start
 -----
-1. Den Ordner entpacken, zum Beispiel auf den USB-Stick oder unter Dokumente.
+1. Den Ordner entpacken, am besten fest auf den PC, zum Beispiel nach D:\Meine Tools\MX Check.
+   Jeder andere Ordner geht auch. Wer an mehreren PCs arbeitet, kann ihn auf einen USB-Stick legen.
+   Nicht im Ordner Downloads lassen, dort wird schnell mal aufgeräumt. Hier liegen auch deine Daten.
 2. "MX Check starten.html" mit Chrome oder Edge öffnen. Firefox geht nicht.
 3. Einmal "Programmordner wählen ..." anklicken und den Ordner auswählen, in dem
    "MX Check starten.html" liegt. Fragt der Browser nach dem Zugriff: erlauben.
-4. Namen wählen oder eintippen (freiwillig) und den Hinweis zur Datensicherung bestätigen.
+4. Namen wählen oder eintippen (optional) und den Hinweis zur Datensicherung bestätigen.
 Danach reicht beim Start ein Klick auf "Starten". Internet ist nicht nötig.
 Wurde der Ordner umbenannt oder verschoben, beim Start einfach neu wählen.
 
@@ -32,16 +34,17 @@ Projektreport als PDF speichern
 -------------------------------
 Den Report direkt in der Software der Zentrale als PDF speichern, nicht über einen PDF-Drucker wie
 PDFCreator. Sonst sind die Melderdaten nur Bilder und nicht lesbar.
-FMZ 6000 (LogicManager): "Datei", "Berichte". Bei "Soll der Report alle Schaltpläne enthalten?"
-   reicht "Nein" für MX Check und geht viel schneller, mit "Ja" funktioniert es auch. Dann
-   Disketten-Symbol, "Acrobat (PDF) file", "Speichern". Nicht das Drucker-Symbol nehmen.
+FMZ 6000 (LogicManager): "Datei", "Berichte". Report mit oder ohne Schaltpläne? Beides funktioniert,
+   ohne geht es schneller. Dann Disketten-Symbol, "Acrobat (PDF) file", "Speichern". Nicht das
+   Drucker-Symbol nehmen.
 FMZ 5000 (MxSysCon): "Extras", "Projekt Report", im Vorschaufenster das Disketten-Symbol.
-   Wichtig: Dateityp von "Crystal Reports (*.rpt)" auf "PDF (*.pdf)" umstellen, dann "Speichern".
+   Wichtig: Bei "Dateityp" PDF (*.pdf) auswählen, dann "Speichern".
 
 Daten austauschen
 -----------------
 Oben auf "Daten", "Daten exportieren", Datei weitergeben. Der Kollege klickt auf "Daten importieren ...".
-Importieren führt beide Stände zusammen: Bei Unterschieden gilt der neuere Eintrag.
+Importieren führt beide Stände zusammen: Einträge von beiden bleiben erhalten. Habt ihr denselben
+Eintrag geändert, gilt der neuere.
 Wiederherstellen (Einstellungen, Sicherungen) springt dagegen auf einen früheren Stand zurück.
 Liegt der Programmordner an einem gemeinsamen Ort, zum Beispiel auf einem Netzlaufwerk, können mehrere
 Kollegen gleichzeitig damit arbeiten. Eure Änderungen werden zusammengeführt. Alle brauchen dafür
@@ -50,7 +53,8 @@ mindestens Version 1.8.0.
 Update
 ------
 Im gelben Band "Herunterladen" und danach "Update einspielen ..." klicken und die Zip-Datei wählen,
-nicht entpacken. Von Hand: Zahnrad oben rechts, "Version & Update".
+nicht entpacken. Ist kein Band zu sehen: Zahnrad oben rechts, "Version & Update", "Jetzt prüfen".
+Keine ältere Version einspielen, sie kennt neuere Funktionen nicht.
 Daten, Feedback, mitarbeiter.js und die Startdatei bleiben, das alte Programm wird vorher gesichert.
 Danach alle offenen Fenster einmal neu laden (F5).
 

@@ -186,7 +186,7 @@ function planBesDialog(p, e, tag) {
     '<div class="leiste besschnell" role="group" aria-label="Schnellauswahl">' + Object.keys(BES_SCHNELL).map(function (k) { return '<button type="button" class="btn klein" data-a="planBesWas" data-v="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
     feld('Tag', '<input type="date" id="plTag" required min="2000-01-01" max="2099-12-31" value="' + w.datum + '">') +
     feld('Bis einschließlich (für mehrere Tage)', '<input type="date" id="plBis" min="' + w.datum + '" max="2099-12-31" value="' + (w.bis || w.datum) + '">') +
-    feld('Bemerkung (freiwillig)', '<input id="plText" maxlength="120" value="' + h(w.text || '') + '">') +
+    feld('Bemerkung (optional)', '<input id="plText" maxlength="120" value="' + h(w.text || '') + '">') +
     '<div class="leiste"><button class="btn primaer" value="ok">Speichern</button><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button></div>' +
     (e ? '<div class="gefahr"><button class="btn loeschen" value="weg" formnovalidate>Löschen</button></div>' : ''), Object.assign(function (dlg, wert) {
     if (wert === 'weg') { planLoeschVermerk(e); e.geaendert = Date.now(); speichern(); return neuZeichnen(); }

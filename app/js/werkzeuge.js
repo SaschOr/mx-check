@@ -47,7 +47,7 @@ function versionsKarte() {
   return '<div class="karte"><h3>Version &amp; Update</h3><p>Hier läuft <b>' + h(VERSION_TEXT) + '</b>' + (istVorab(VERSION) ? ' <span class="tag vorab">Vorabversion</span>' : '') + '.</p>' +
     '<h4>Update-Kanal <small class="hinweis">gilt für diesen Programmordner</small></h4>' +
     Object.keys(UPDATE_KANAELE).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="updateKanal" value="' + k + '" data-einst="updateKanal"' + (k === kanal ? ' checked' : '') + '> <b>' + UPDATE_KANAELE[k].t + '</b> – ' + UPDATE_KANAELE[k].x + '</label>'; }).join('') +
-    (kanal === 'vorab' ? '<div class="hinweisbox"><b>Hinweis zu Vorabversionen:</b> Sie sind noch nicht freigegeben und können Fehler enthalten. Vor dem Einspielen am besten die Daten exportieren. Zurück auf „Stabil“ wirkt erst ab der nächsten freigegebenen Version, die neuer ist als die eingespielte – ein Zurückspielen auf eine ältere Version gibt es nicht.</div>' : '') +
+    (kanal === 'vorab' ? '<div class="hinweisbox"><b>Hinweis zu Vorabversionen:</b> Sie sind noch nicht freigegeben und können Fehler enthalten. Vor dem Einspielen am besten die Daten exportieren. Zurück auf „Stabil“ wirkt erst ab der nächsten freigegebenen Version, die neuer ist als die eingespielte – ein Zurückspielen auf eine ältere Version wird nicht empfohlen.</div>' : '') +
     updateKarteHtml() +
     '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen/programm“ gesichert (die letzten 5 bleiben).</p>' +
     (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Dafür zuerst unter „<a href="#/einstellungen/ordner">Programmordner</a>“ den Programmordner wählen.</div>') + '</div>' +
@@ -397,7 +397,7 @@ function feedbackKarte() {
   const stand = function (f) {
     const s = fbStand(f); if (!dev) return '<span class="tag fb-' + s + '">' + ICONS[FB_SYMBOL[s]] + h(fbStandText(f)) + '</span>';
     return '<select data-fbstand="' + f.id + '" aria-label="Stand">' + Object.keys(FB_STAENDE).map(function (k) { return '<option value="' + k + '"' + (k === s ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
-      (s === 'geplant' || s === 'erledigt' ? ' <input class="fbversion" data-b="feedback:' + f.id + ':standVersion" value="' + h(f.standVersion || '') + '" placeholder="Version" aria-label="Version" title="Version, zum Beispiel 1.9.0 (freiwillig)">' : '');
+      (s === 'geplant' || s === 'erledigt' ? ' <input class="fbversion" data-b="feedback:' + f.id + ':standVersion" value="' + h(f.standVersion || '') + '" placeholder="Version" aria-label="Version" title="Version, zum Beispiel 1.9.0 (optional)">' : '');
   };
   return '<div class="karte" id="fbKarte"><h3>' + (dev ? 'Feedback von allen' : 'Mein Feedback') + ' <small>(' + liste.length + ')</small></h3>' +
     (dev ? '<div class="leiste">' + knopf('', 'Alle', liste.length) + Object.keys(FB_STAENDE).map(function (k) { return knopf(k, FB_STAENDE[k], zahl[k] || 0); }).join('') + '<span class="hinweis">Entwicklermodus, abschalten unter <a href="#/einstellungen/benutzer">Einstellungen</a>.</span></div>' : '') +
@@ -487,7 +487,7 @@ AKT.feedbackDownload = function () { download(new Blob(['\ufeff' + feedbackText(
 function lesenFenster(name, text, prozent) {
   let el = $('#lesenFenster');
   if (text == null) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'lesenFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>Projektreport wird gelesen …</h3><p class="hinweis"></p><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'lesenFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>Projektreport wird gelesen …</h3><p class="hinweis"></p><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; ($('#dialog[open]') || document.body).appendChild(el); }
   $('.hinweis', el).textContent = name || ''; $('.updtext', el).textContent = text; $('.balken i', el).style.width = (prozent || 0) + '%';
 }
 async function pdfSeiten(file) {
@@ -506,12 +506,14 @@ function nurSchaltplanAmEnde(pages) {
   const erste = Math.min.apply(null, k); if (erste <= 1 || k.length !== pages.length - erste + 1) return false; // nur ein zusammenhängender Block bis zur letzten Seite
   const vorher = pages[erste - 2] || []; return vorher.some(function (l) { return /^Schaltplan\b/.test(String(l.text || '').trim()); });
 }
+// Der genaue Klickweg steht in der Hilfe, darum bekommt die Meldung dort, wo sie erscheint, einen Knopf „Anleitung öffnen“
+function reportFehler(text) { const e = new Error(text); e.hilfe = 'report'; return e; }
 async function reportLesen(file) {
   let res, gedruckt = false;
   try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); gedruckt = MXReport.istGedruckt(pages); if (pages.defekt) { if (nurSchaltplanAmEnde(pages)) res.hinweis = pages.defekt + ' beschädigte Schaltplan-Seite(n) am Ende des PDFs übersprungen – Melderdaten vollständig.'; else res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); } }
   finally { lesenFenster(); }
-  if (!res.loopMelder.length && gedruckt) throw new Error('Dieser Report wurde offenbar über einen PDF-Drucker wie PDFCreator erzeugt. Dabei werden die Melderdaten zu Bildern, MX Check kann sie nicht lesen. Bitte den Report direkt in der Software der Zentrale als PDF speichern und diese Datei einlesen. FMZ 6000: Datei → Berichte → Disketten-Symbol → „Acrobat (PDF) file“, nicht das Drucker-Symbol.');
-  if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
+  if (!res.loopMelder.length && gedruckt) throw reportFehler('Dieser Report wurde offenbar über einen PDF-Drucker erzeugt. MX Check kann ihn nicht lesen. Bitte den Report direkt in der Software der Zentrale als PDF speichern.');
+  if (!res.loopMelder.length && !res.grenzwertLinien.length) throw reportFehler('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
   return res;
 }
 function zeilenId(r) {
@@ -564,14 +566,28 @@ function fbDialogEl() { let d = $('#fbDialog'); if (!d) { d = document.createEle
 const DLG_FB = '<button type="button" class="btn klein dezent dlgfb" data-a="feedback" title="Fehler melden oder Verbesserung vorschlagen (mit Bild dieses Fensters)">Feedback</button>';
 function dialog(html, onOk, el) {
   const dlg = el || $('#dialog'); dlg.innerHTML = '<form method="dialog">' + html + '</form>'; if (!el) dlgFeedback(dlg);
-  dlg.oncancel = null; dlg.onsubmit = null;
-  dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && onOk.werte && onOk.werte.indexOf(w) >= 0)) Promise.resolve(onOk(dlg, w)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
+  dlg.oncancel = null; dlg.onsubmit = onOk && onOk.pruefen ? function (e) { dlgPruefen(dlg, e, onOk); } : null; dlg.ergebnis = null;
+  dlg.onclose = function () { const w = dlg.returnValue; if (w === 'ok' || (onOk && onOk.werte && onOk.werte.indexOf(w) >= 0)) Promise.resolve(onOk(dlg, w, dlg.ergebnis)).catch(function (e) { console.error(e); toast(e.message, 'fehler'); }); };
   dlg.returnValue = ''; dlg.showModal();
   dlgFokus(dlg);
+}
+// onOk.pruefen (1.8.0) läuft vor dem Schließen. Scheitert es, bleibt das Fenster mit allen Eingaben offen und zeigt den Grund.
+async function dlgPruefen(dlg, e, onOk) {
+  if (!e.submitter || e.submitter.value !== 'ok') return;
+  e.preventDefault(); if (dlg.dataset.prueft) return;
+  const form = dlg.firstChild, noch = function () { return dlg.open && dlg.firstChild === form; }, alt = $('.dlgfehler', dlg); if (alt) alt.remove();
+  dlg.dataset.prueft = '1';
+  try { const x = await onOk.pruefen(dlg); if (noch()) { dlg.ergebnis = x; dlg.close('ok'); } } catch (err) {
+    console.error(err); if (!noch()) return;
+    const box = document.createElement('div'); box.className = 'hinweisbox dringend dlgfehler'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<b>' + h(onOk.fehlertitel || 'Das hat nicht geklappt') + '</b><p>' + h(err.message) + '</p>' + (err.hilfe ? '<button type="button" class="btn klein" data-a="hilfe" data-id="' + err.hilfe + '">Anleitung öffnen</button>' : '');
+    const l = $$('.leiste', dlg).pop(); l.parentNode.insertBefore(box, l); l.scrollIntoView({ block: 'nearest' });
+  } finally { delete dlg.dataset.prueft; }
 }
 // übliche Knopfzeile eines Fensters: Hauptaktion + Abbrechen
 function dlgLeiste(text) { return '<div class="leiste"><button class="btn primaer" value="ok">' + text + '</button><button class="btn dezent" value="abbr">Abbrechen</button></div>'; }
 function dlgFeedback(dlg) {
+  if (!D) return; // im Startfenster gibt es noch keine Daten, in denen Feedback liegen könnte
   let l = $$('.leiste', dlg).pop();
   if (!l || !l.querySelector('button[value]')) { l = document.createElement('div'); l.className = 'dlgfuss'; dlg.firstChild.appendChild(l); }
   l.insertAdjacentHTML('beforeend', DLG_FB);
@@ -636,8 +652,8 @@ function prueflistenDaten(z, jahr) {
   const pj = pruefjahr(z, jahr); const quartale = {};
   [1, 2, 3, 4].forEach(function (q) { const g = geprueftFuer(D, z, pj, jahr, q); quartale[q] = Object.assign({}, pj.quartale[q] || {}, { geprueft: g.text, geprueftKurz: g.kurz }); });
   const zeilen = z.melder.map(function (r) {
-    const hk = pj.haken[r.id] || {}; const nmText = [1, 2, 3, 4].filter(function (n) { return hk[n] === 'nm'; }).map(function (n) { const g = (pj.nmGrund || {})[r.id + '_' + n]; return n + 'Q nicht prüfbar' + (g ? ': ' + g : ''); }).join('; ');
-    const bem = [pj.bem[r.id] || r.bemerkung || '', nmText].filter(Boolean).join(' · ');
+    const hk = pj.haken[r.id] || {};
+    const bem = [pj.bem[r.id] || r.bemerkung || '', nmText(pj, r.id)].filter(Boolean).join(' · ');
     return Object.assign({}, r, { q: hk, bemerkung: bem });
   });
   return { info: { objekt: z.objekt || kundeName(z.kundeId), tp: tpTeile(z.tp), tpText: z.tp, installationsort: z.installationsort, zentrale: z.zentrale }, quartale: quartale, zeilen: zeilen };
@@ -677,7 +693,7 @@ async function stundenPruefungBlob(p) {
 }
 
 // ---------- Benutzer: Wer arbeitet an diesem PC? (1.4.0) ----------
-// Freiwillig und ohne Passwort: der Name dient nur dazu, Exporte zuzuordnen (im Dateinamen steht das Kürzel).
+// Optional und ohne Passwort: der Name dient nur dazu, Exporte zuzuordnen (im Dateinamen steht das Kürzel).
 // Bewusst KEIN „zuletzt geändert von“ an den Daten.
 const NAME_ZWECK = 'Damit Exporte eindeutig zugeordnet werden können und der Datenaustausch sauber läuft.';
 const DISCLAIMER = 'MX Check speichert alle Daten nur lokal. Trotz täglicher Sicherung gibt es keine Garantie gegen Datenverlust. Bitte exportiere deine Daten regelmäßig und bewahre sie an einem sicheren Ort auf.';
@@ -773,7 +789,7 @@ function ersterStartDialog(danach) {
   onOk.werte = ['spaeter'];
   dialog('<h3>Willkommen bei MX Check</h3>' +
     (b ? '<p>Angemeldet als <b>' + h(benutzerName(b)) + '</b>.</p>' :
-      '<h4>Wer arbeitet an diesem PC?</h4><p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur dein Kürzel. Die Angabe ist freiwillig und lässt sich jederzeit oben rechts ändern.</p>' + namensWahlHtml(true, false)) +
+      '<h4>Wer arbeitet an diesem PC?</h4><p class="hinweis">' + NAME_ZWECK + ' Im Dateinamen eines Exports steht nur dein Kürzel. Die Angabe ist optional und lässt sich jederzeit oben rechts ändern.</p>' + namensWahlHtml(true, false)) +
     '<h4>Wichtiger Hinweis zu deinen Daten</h4><div class="hinweisbox">' + DISCLAIMER + '</div>' +
     '<label class="chk blockchk verstanden"><input type="checkbox" id="esVerstanden"> <b>Verstanden</b></label>' +
     '<div class="leiste"><button class="btn primaer" value="ok">Weiter</button>' + (b ? '' : '<button class="btn dezent" value="spaeter">Name später angeben</button>') + '</div>', onOk);

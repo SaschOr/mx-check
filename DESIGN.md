@@ -18,7 +18,7 @@ Gilt ab 1.6.0 für alle Seiten und Fenster.
 
 Streifen links auf der Kundenkarte (Stand im laufenden Quartal, immer auch als Wort): grau nichts angelegt, blau angelegt, gelb begonnen, grün abgeschlossen.
 
-Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte, blaues Band und blaue Marke „ÜBUNG“ im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
+Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte, blaues Band, blaue Marke „ÜBUNG“ und blaue Aufgabenleiste im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
 
 ## Knöpfe
 

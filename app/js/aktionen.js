@@ -18,11 +18,15 @@ AKT.stdVortag = function (b) {
   });
   toast(tag ? 'Zeiten vom ' + planTagText(tag) + ' übernommen' : 'Keine früheren Zeiten gefunden', tag ? 'ok' : 'fehler');
 };
+// Der Report wird gelesen, bevor das Fenster zugeht: Klappt es nicht, bleiben alle Eingaben stehen (1.8.0)
+function mitReport(onOk) {
+  onOk.pruefen = function () { const f = $('#dPdf').files[0]; return f ? reportLesen(f) : null; };
+  onOk.fehlertitel = 'Report nicht eingelesen'; return onOk;
+}
 AKT.kundeNeuDialog = function () {
-  dialog('<h3>Neuen Kunden anlegen</h3>' + zentraleFormular(true) + dlgLeiste('Anlegen'), async function () {
+  dialog('<h3>Neuen Kunden anlegen</h3>' + zentraleFormular(true) + dlgLeiste('Anlegen'), mitReport(async function (dlg, wert, res) {
     const file = $('#dPdf').files[0]; const tp = $('#dTP').value, zn = $('#dName').value.trim();
     const kn = $('#dKName').value.trim(), ks = $('#dKStr').value.trim(), ko = $('#dKOrt').value.trim(), kp = $('#dKPlz').value.trim();
-    const res = file ? await reportLesen(file) : null;
     const name = kn || (res && res.projekt.kunde) || 'Neuer Kunde';
     const dop = alle('kunden').find(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); });
     if (dop && !confirm('Es gibt bereits einen Kunden „' + dop.name + '“. Trotzdem einen weiteren anlegen?')) { location.hash = '#/kunde/' + dop.id; return; }
@@ -30,14 +34,14 @@ AKT.kundeNeuDialog = function () {
     D.kunden.push(k); speichern();
     if (tp || file || zn) await zentraleAnlegen(k.id, tp, zn, file, res, dialogRolle());
     location.hash = '#/kunde/' + k.id;
-  });
+  }));
 };
 AKT.zentraleNeuDialog = function (b) {
   const kid = b.dataset.id;
-  dialog('<h3>Brandmeldezentrale hinzufügen</h3>' + zentraleFormular(false, kid) + dlgLeiste('Hinzufügen'), async function () {
-    const z = await zentraleAnlegen(kid, $('#dTP').value, $('#dName').value.trim(), $('#dPdf').files[0], null, dialogRolle());
+  dialog('<h3>Brandmeldezentrale hinzufügen</h3>' + zentraleFormular(false, kid) + dlgLeiste('Hinzufügen'), mitReport(async function (dlg, wert, res) {
+    const z = await zentraleAnlegen(kid, $('#dTP').value, $('#dName').value.trim(), $('#dPdf').files[0], res, dialogRolle());
     if (z) location.hash = '#/zentrale/' + z.id + '/bearbeiten';
-  });
+  }));
 };
 // ---------- Löschen mit Rückfrage und Papierkorb (1.4.0) ----------
 // Kunde und Zentrale nur nach Eintippen des Namens; die Rückfrage zeigt, was alles mit verschwindet.
@@ -77,7 +81,7 @@ AKT.bulkSetzen = function (b) {
   const z = finde('anlagen', b.dataset.id); const f = (ui.filter['m' + z.id] || '').toLowerCase();
   const e = $('#bulkEinbau').value.trim(), eb = $('#bulkEbene').value.trim(); let n = 0;
   z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r, true), f)) return; if (e) r.einbau = e; if (eb) r.ebene = eb; n++; });
-  touch(z); neuZeichnen(); toast(n + ' Zeilen aktualisiert', 'ok');
+  touch(z); entwurfLeeren(); neuZeichnen(); toast(n + ' Zeilen aktualisiert', 'ok');
 };
 AKT.jahrWechsel = function (b) { ui.jahr[b.dataset.id] = (ui.jahr[b.dataset.id] || aktJahr()) + Number(b.dataset.v); neuZeichnen(); };
 AKT.pruefungNeu = function (b) {
@@ -215,7 +219,7 @@ AKT.auftragNeu = function (b) {
   const lauf = b.dataset.pruefung || (laufendePruefung(kid) || {}).id || '';
   dialog('<h3>Neuer ' + h(b.dataset.art) + 'auftrag</h3>' + auftragFelder() +
     feld('Zentrale', sel('', (zs.length === 1 && b.dataset.art !== 'Sonstiges') ? zs[0].id : '', zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –', 'id="dAZ"')) +
-    feld('Gehört zu Prüfung', pruefungAuswahl(kid, lauf, '', 'id="dAP"')) +
+    feld('Gehört zur Prüfung', pruefungAuswahl(kid, lauf, '', 'id="dAP"')) +
     richtzeitFeld() +
     dlgLeiste('Anlegen'), function () {
     const a = neuerAuftrag(kid, b.dataset.art, Object.assign(auftragFelderLesen(), { zentraleId: $('#dAZ').value, pruefungId: $('#dAP').value === '__mehr' ? '' : $('#dAP').value }));
@@ -293,8 +297,8 @@ AKT.alleHaken = function (b) {
   zeilen.forEach(function (r) { hakenSetzen(ziel, r.id, q, an ? true : null, '', t); });
   plFertig(ziel); neuZeichnen();
 };
-AKT.exportPLxlsx = async function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); };
-AKT.exportPLpdf = function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.pdf'); };
+AKT.exportPLxlsx = async function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.xlsx'); uebExportMerken(z.kundeId, 'einzeln'); };
+AKT.exportPLpdf = function (b) { const z = plZiel(b.dataset.id, b.dataset.j).z; const d = prueflistenDaten(z, b.dataset.j); download(MXExport.prueflistePdf(d.info, d.quartale, d.zeilen), prueflistenName(z, b.dataset.j) + '.pdf'); uebExportMerken(z.kundeId, 'einzeln'); };
 function exportHinweis(r) { return r.ohneMelder.length ? ' ' + r.ohneMelder.join(', ') + ' ohne Melder übersprungen.' : ''; }
 AKT.exportOrdner = async function (b) {
   const p = finde('pruefungen', b.dataset.id);
@@ -310,13 +314,13 @@ AKT.exportOrdner = async function (b) {
     const vorhanden = ziele.filter(function (x) { return x.da; });
     if (vorhanden.length && !confirm(vorhanden.length + ' Datei(en) gibt es dort schon, z. B. „' + vorhanden[0].f.pfad.concat(vorhanden[0].f.name).join('\\') + '“.\n\nMit dem aktuellen Stand überschreiben?')) return;
     for (const x of ziele) { const fh = await x.d.getFileHandle(x.f.name, { create: true }); const w = await fh.createWritable(); await w.write(x.f.blob); await w.close(); }
-    toast(r.files.length + ' Dateien gespeichert unter „' + (dir.name ? dir.name + '\\' : '') + r.files[0].pfad.slice(0, 2).join('\\') + '“.' + exportHinweis(r), 'ok');
+    toast(r.files.length + ' Dateien gespeichert unter „' + (dir.name ? dir.name + '\\' : '') + r.files[0].pfad.slice(0, 2).join('\\') + '“.' + exportHinweis(r), 'ok'); uebExportMerken(p.kundeId, 'ordner');
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Export fehlgeschlagen: ' + e.message, 'fehler'); } }
 };
 AKT.exportZip = async function (b) {
   const r = await pruefungDateien(finde('pruefungen', b.dataset.id)); if (!r.files.length) return toast('Keine Zentrale mit Meldern – nichts zu exportieren.', 'fehler');
   const zip = new JSZip(); r.files.forEach(function (x) { zip.file(x.pfad.concat(x.name).join('/'), x.blob); });
-  download(await zip.generateAsync({ type: 'blob' }), r.basis + '.zip'); if (r.ohneMelder.length) toast(exportHinweis(r).trim());
+  download(await zip.generateAsync({ type: 'blob' }), r.basis + '.zip'); uebExportMerken(finde('pruefungen', b.dataset.id).kundeId, 'zip'); if (r.ohneMelder.length) toast(exportHinweis(r).trim());
 };
 AKT.exportStundenPruefung = async function (b) { const x = await stundenPruefungBlob(finde('pruefungen', b.dataset.id)); if (!x) return toast('Diese Prüfung hat noch keine Aufträge.', 'fehler'); download(x.blob, x.name); };
 AKT.exportStunden = async function (b) { const a = finde('auftraege', b.dataset.id); download(await MXExport.stundenXlsx(stundenDaten([a])), dateiname('Stundenberechnung_' + (a.auftragsnummer || kundeName(a.kundeId))) + '.xlsx'); };
@@ -804,9 +808,10 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
 }
 
 // ---------- Ereignisse ----------
+const OHNE_DATEN = ['frage', 'hilfe', 'hilfeThema', 'hilfeZu']; // geht schon im Startfenster, bevor Daten geladen sind
 document.addEventListener('click', function (e) {
   const go = e.target.closest('[data-go]'); if (go && !e.target.closest('input,button,select,a')) { location.hash = go.dataset.go; return; }
-  const b = e.target.closest('[data-a]'); if (!b || !D) return;
+  const b = e.target.closest('[data-a]'); if (!b || (!D && OHNE_DATEN.indexOf(b.dataset.a) < 0)) return;
   const f = AKT[b.dataset.a]; if (f) { e.preventDefault(); Promise.resolve(f(b, e)).catch(function (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }); }
 });
 document.addEventListener('toggle', function (e) { if (!e.target.matches) return; if (e.target.matches('details[data-gw]')) ui.gwOffen = e.target.open; if (e.target.matches('details[data-klappe]')) { const k = e.target.dataset.klappe; if (e.target.open !== berOffen(k, e.target.dataset.std === '1')) berOffenSetzen(k, e.target.open); plMessen(); } if (e.target.matches('details[data-augrp]')) { const t = e.target; if (t.open === (t.dataset.std === '1')) delete ui.auOffen[t.dataset.augrp]; else ui.auOffen[t.dataset.augrp] = t.open; } }, true);
@@ -870,7 +875,9 @@ document.addEventListener('change', async function (e) {
     if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { if (val) pj.bem[p[2]] = val; else delete pj.bem[p[2]]; stempeln(pj, 'b|' + p[2], t); }); plFertig(ziel); return; }
     if (el.dataset.import != null) {
       const file = el.files[0]; el.value = ''; if (!file) return; const z = finde('anlagen', el.dataset.import);
-      const res = await reportLesen(file);
+      let res; try { res = await reportLesen(file); } catch (err) {
+        console.error(err); return toast(err.message, 'fehler', { aktionen: err.hilfe ? [{ t: 'Anleitung öffnen', f: function () { hilfeOeffnen(err.hilfe); } }] : [] });
+      }
       if (z.melder.length && !confirm('Die Zentrale hat bereits ' + z.melder.length + ' Zeilen. Mit dem neuen Report abgleichen?\n\nEinbau, Ebene und Bemerkungen bleiben für gleiche Melder erhalten.')) return;
       reportAnwenden(z, res, file); return neuZeichnen();
     }
