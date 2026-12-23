@@ -506,7 +506,7 @@ async function reportLesen(file) {
   let res, gedruckt = false;
   try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); gedruckt = MXReport.istGedruckt(pages); if (pages.defekt) { if (nurSchaltplanAmEnde(pages)) res.hinweis = pages.defekt + ' beschädigte Schaltplan-Seite(n) am Ende des PDFs übersprungen – Melderdaten vollständig.'; else res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); } }
   finally { lesenFenster(); }
-  if (!res.loopMelder.length && gedruckt) throw new Error('Dieser Report wurde offenbar über einen PDF-Drucker wie PDFCreator erzeugt. Dabei werden die Melderdaten zu Bildern, MX Check kann sie nicht lesen. Bitte den Report direkt in der Software der Zentrale als PDF speichern und diese Datei einlesen.');
+  if (!res.loopMelder.length && gedruckt) throw new Error('Dieser Report wurde offenbar über einen PDF-Drucker wie PDFCreator erzeugt. Dabei werden die Melderdaten zu Bildern, MX Check kann sie nicht lesen. Bitte den Report direkt in der Software der Zentrale als PDF speichern und diese Datei einlesen. FMZ 6000: Datei → Berichte → Disketten-Symbol → „Acrobat (PDF) file“, nicht das Drucker-Symbol.');
   if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
   return res;
 }

@@ -32,6 +32,9 @@ Ablauf
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
    Den Report dafür direkt in der Software der Zentrale als PDF speichern, nicht über einen
    PDF-Drucker wie PDFCreator: Sonst sind die Melderdaten nur Bilder und nicht lesbar.
+   FMZ 6000 (LogicManager): "Datei", "Berichte". Bei "Soll der Report alle Schaltpläne enthalten?"
+   reicht "Nein" für MX Check und geht viel schneller, mit "Ja" funktioniert es auch. Dann
+   Disketten-Symbol, "Acrobat (PDF) file", "Speichern". Nicht das Drucker-Symbol nehmen.
    Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
    Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
