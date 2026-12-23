@@ -13,6 +13,7 @@ const TESTS = [
   ['sich', 'Sicherungen und Update einspielen', 'sich_test.js'],
   ['update', 'Update: nur Geändertes, gleichzeitig, vorbereitete Sicherung', 'update_test.js'],
   ['design', 'Bedienung: Bereiche, Tastatur, Sortieren, Breiten', 'design_test.js'],
+  ['gemeinsam', 'Gemeinsam arbeiten, Suche, meine Kunden, Feedback', 'gemeinsam_test.js'],
   ['ausfall', 'Datensicherheit bei Ausfällen', 'ausfall_test.js'],
 ];
 const wahl = process.argv.slice(2), ergebnis = [];
