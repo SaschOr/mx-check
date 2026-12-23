@@ -210,13 +210,13 @@ VIEWS.menu = function () {
     '<button class="btn primaer" data-a="kundeNeuDialog">+ Neuen Kunden anlegen</button></div>' +
     (anzahl ? '<div class="leiste kundenwahl">' + wahl('alle', 'Alle Kunden') + wahl('meine', 'Nur meine Kunden') +
       (nur && f ? '<span class="hinweis">Die Suche findet immer alle Kunden.</span>' : nur && !meine ? '<span class="hinweis">' + h(benutzerName(benutzer())) + ' steht nicht in der Mitarbeiterliste, darum werden alle Kunden gezeigt.</span>' : nur && weg ? '<span class="hinweis">' + mehrzahl(weg, 'Kunde', 'Kunden') + ' ausgeblendet. Die Suche findet immer alle.</span>' : '') + '</div>' : '') +
-    (f ? '' : kundenAehnlichHtml()) +
+    (f ? '' : hilfeHinweisHtml() + kundenAehnlichHtml()) +
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
       // Stand im laufenden Quartal; „Zuletzt“ nur, wenn es dort keine Prüfung gibt
       const pr = pruefungenVon(k.id), q = quartalNr(heute()), qs = quartalStand(pr, q), letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; });
-      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b>' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
+      return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b title="' + h(k.name) + '">' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
         '<small>' + mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
         '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
         (of ? '<small><span class="rot">' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</span></small>' : '') + '</a>';
@@ -476,7 +476,7 @@ VIEWS.zentrale = function (id, modusZ) {
     feld('Objekt', inp(B + 'objekt', z.objekt)) + feld('Installationsort', inp(B + 'installationsort', z.installationsort), 'breit') + feld('Notiz', inp(B + 'notiz', z.notiz), 'breit') +
     '</div></div>' +
     '<h3>Aufbau <small>(' + z.melder.length + ' Zeilen)</small></h3>' +
-    '<div class="leiste"><label class="btn' + (z.melder.length ? '' : ' primaer') + '">Aufbau aus Projektreport (PDF) übernehmen …<input type="file" accept=".pdf" hidden data-import="' + id + '"></label>' +
+    '<div class="leiste"><label class="btn' + (z.melder.length ? '' : ' primaer') + '">Aufbau aus Projektreport (PDF) übernehmen …<input type="file" accept=".pdf" hidden data-import="' + id + '"></label>' + frage('report') +
     '<button class="btn" data-a="zeileNeu" data-id="' + id + '">+ Zeile</button>' + suche + '</div>' +
     (z.melder.length ? tauschHinweis(z.melder) : '') +
     (zeilen.length ? '<div class="leiste klein bulk">Für ' + (f ? 'alle ' + zeilen.length + ' gefundenen' : 'alle ' + zeilen.length) + ' Zeilen setzen: <b>Einbau</b> <input id="bulkEinbau" placeholder="MM/JJJJ" style="width:80px"> Ebene <input id="bulkEbene" style="width:80px"> <button class="btn" data-a="bulkSetzen" data-id="' + id + '">Übernehmen</button> <span class="hinweis">Tipp: erst oben suchen (z. B. eine Gruppe), dann nur diese setzen.</span></div>' : '') +
@@ -567,7 +567,7 @@ VIEWS.pruefung = function (id) {
           '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>';
       } }
     ]) +
-    (zu ? '' : '<section class="bereich"><div class="berkopf"><h3>Abschließen</h3></div><div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button><span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken und Kopf der Prüflisten ein.</span></div></section>') +
+    (zu ? '' : '<section class="bereich"><div class="berkopf"><h3>Abschließen</h3></div><div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button>' + frage('abschliessen') + '<span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken und Kopf der Prüflisten ein.</span></div></section>') +
     '<div class="gefahr"><button class="btn loeschen" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button></div>';
 };
 
@@ -645,7 +645,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
 function plMessen() {
   const l = $('#main .plleiste'), w = $('#main .tabwrap.seite'); if (!l || !w) return;
   w.classList.remove('schmal'); const eng = w.scrollWidth > w.clientWidth + 1;
-  document.documentElement.style.setProperty('--plkopf', ((document.querySelector('header') || {}).offsetHeight || 52) + l.offsetHeight - 1 + 'px');
+  document.documentElement.style.setProperty('--plkopf', ((document.querySelector('header') || {}).offsetHeight || 52) + ((document.getElementById('offenBand') || {}).offsetHeight || 0) + l.offsetHeight - 1 + 'px');
   w.classList.toggle('schmal', eng);
 }
 window.addEventListener('resize', function () { if (D) plMessen(); });
@@ -873,7 +873,7 @@ VIEWS.auftraege = function () {
 VIEWS.daten = function () {
   return '<h2>Daten & Abgleich <small>' + VERSION_TEXT + ' · Datendatei, Programmordner, Sicherungen und Update: <a href="#/einstellungen/ordner">Einstellungen</a></small></h2>' +
     '<div class="karte"><h3>Abgleich zwischen PCs</h3><p><b>Exportieren</b> erzeugt eine Kopie aller Daten (Dateiname mit Datum und Uhrzeit, Ort frei wählbar). <b>Importieren</b> führt eine solche Kopie mit den Daten hier zusammen: Neue Einträge kommen dazu, bei gleichen Einträgen gewinnt der zuletzt geänderte.</p><p class="hinweis">' + exportText() + (D.meta.letzterExport ? ' (' + new Date(D.meta.letzterExport).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ')' : '') + '</p>' +
-    '<div class="leiste"><button class="btn primaer" data-a="datenExport">Daten exportieren</button><label class="btn">Daten importieren …<input type="file" accept=".json" hidden data-datenimport></label></div></div>' +
+    '<div class="leiste"><button class="btn primaer" data-a="datenExport">Daten exportieren</button><label class="btn">Daten importieren …<input type="file" accept=".json" hidden data-datenimport></label>' + frage('import') + '</div></div>' +
     feedbackKarte() +
     '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
 };

@@ -117,8 +117,10 @@ async function offenBlick() {
   offenBandZeigen();
   if (OFFEN.andere.length && !dirty) nachkontrolle(); // Änderungen der anderen auch ohne eigenes Speichern holen
 }
-function offenStarten() { if (!OFFEN.uhr) OFFEN.uhr = setInterval(offenBlick, OFFEN_ZEIT.blick); return offenBlick(); }
+async function umschau() { if (await verbindungPruefen()) await offenBlick(); }
+function offenStarten() { if (!OFFEN.uhr) OFFEN.uhr = setInterval(umschau, OFFEN_ZEIT.blick); return umschau(); }
 // Wer hat die Daten gerade noch offen? „Bernd Muster“, „Bernd Muster und Carla Probe“, ohne Namen „Jemand an einem anderen PC“
+const OFFEN_TEXT = 'Eure Änderungen werden zusammengeführt. Ändert ihr denselben Eintrag, gilt der neuere.';
 function offenWer() {
   const b = benutzer(), ich = b ? benutzerName(b) : '';
   const l = OFFEN.andere.map(function (a) { return a.name; }).filter(function (n, i, x) { return n && n !== ich && x.indexOf(n) === i; });
@@ -128,13 +130,50 @@ function offenWer() {
 function offenBandZeigen() {
   let band = document.getElementById('offenBand'); const wer = offenWer(), wen = OFFEN.andere.map(function (a) { return a.datei; }).join('|');
   if (!wer) OFFEN.weg = '';
+  const text = wer + (/ und /.test(wer) ? ' haben' : ' hat') + ' diese Daten gerade auch geöffnet';
   // ausgeblendet bleibt es, bis noch jemand dazukommt
-  if (!wer || (OFFEN.weg && OFFEN.andere.every(function (a) { return OFFEN.weg.indexOf(a.datei) >= 0; }))) { if (band) band.remove(); return; }
+  const zu = !!wer && !!OFFEN.weg && OFFEN.andere.every(function (a) { return OFFEN.weg.indexOf(a.datei) >= 0; });
+  offenZeichen(zu ? text : '');
+  if (!wer || zu) { if (band) { band.remove(); bandMessen(); } return; }
   if (!band) { band = bandAnlegen('offenBand'); band.className = 'noprint'; band.setAttribute('role', 'status'); }
-  const text = wer + (/ und /.test(wer) ? ' haben' : ' hat') + ' diese Daten gerade auch geöffnet'; if (band.dataset.text === text) { band.dataset.wen = wen; return; }
+  if (band.dataset.text === text) { band.dataset.wen = wen; return; }
   band.dataset.text = text; band.dataset.wen = wen;
-  band.innerHTML = '<b>' + ICONS.warnung + ' ' + h(text) + '</b><span>Eure Änderungen werden zusammengeführt. Bitte nicht dieselbe Prüfliste gleichzeitig bearbeiten.</span><button type="button" class="btn klein" id="offenBandZu">Ausblenden</button>';
-  band.querySelector('#offenBandZu').onclick = function () { OFFEN.weg = band.dataset.wen; band.remove(); };
+  band.innerHTML = '<b>' + ICONS.warnung + ' ' + h(text) + '</b><span>' + OFFEN_TEXT + '</span><button type="button" class="btn klein" id="offenBandZu">Ausblenden</button>';
+  band.querySelector('span').title = OFFEN_TEXT;
+  band.querySelector('#offenBandZu').onclick = function () { OFFEN.weg = band.dataset.wen; offenBandZeigen(); const z = document.getElementById('offenZeichen'); if (z) z.focus(); };
+  bandMessen();
+}
+// 1.8.0: Das Band bleibt beim Scrollen unter dem Kopf stehen; Leiste und Tabellenkopf der Prüfliste rücken um seine Höhe nach unten
+function bandMessen() {
+  const b = document.getElementById('offenBand'); document.documentElement.style.setProperty('--band', (b ? b.offsetHeight : 0) + 'px'); if (D) plMessen();
+}
+window.addEventListener('resize', function () { bandMessen(); });
+// Ausgeblendet: kleines gelbes Symbol neben dem Namen, ein Klick zeigt das Band wieder
+function offenZeichen(text) {
+  let z = document.getElementById('offenZeichen'); const bk = document.getElementById('benutzerKnopf');
+  if (!text || !bk) { if (z) { z.remove(); kopfAnpassen(); } return; }
+  if (!z) { z = document.createElement('button'); z.type = 'button'; z.id = 'offenZeichen'; z.className = 'kopficon'; z.innerHTML = ICONS.warnung; z.onclick = function () { OFFEN.weg = ''; offenBandZeigen(); }; bk.parentNode.insertBefore(z, bk.nextSibling); kopfAnpassen(); }
+  z.title = text + '. ' + OFFEN_TEXT; z.setAttribute('aria-label', text);
+}
+
+// ---------- Verbindung zur Datendatei (1.8.0) ----------
+// Beim Speichern meldet sich ein fehlendes Laufwerk von selbst. Wer nur liest, merkte bisher nichts und sah alte Daten. Darum bei jedem
+// Blick kurz nachsehen: Nach zwei Fehlversuchen steht es im Kopf, sobald die Datei wieder da ist, verschwindet es.
+const VERB = { fehler: 0, weg: false, laeuft: false, frist: 10000 };
+function verbindungSetzen(weg) { if (VERB.weg === weg) return; VERB.weg = weg; if (D) statusAnzeigen(); }
+// true = Datei erreichbar (oder nichts zu prüfen)
+async function verbindungPruefen() {
+  if (!D || modus !== 'datei' || !fileHandle) { VERB.fehler = 0; verbindungSetzen(false); return true; }
+  if (saving || dateiWegSeit) return true; // darum kümmert sich das Speichern
+  if (VERB.laeuft) return false; VERB.laeuft = true; const hd = fileHandle;
+  try {
+    if (SICH_TEST.dateiStoerung) throw new Error('simuliert: Datei nicht gefunden');
+    await mitFrist(hd.getFile(), VERB.frist, 'Zeitüberschreitung beim Lesen');
+    const war = VERB.weg; VERB.fehler = 0; verbindungSetzen(false); if (war && !dirty) nachkontrolle(); return true;
+  } catch (e) {
+    if (hd === fileHandle && ++VERB.fehler >= 2) { verbindungSetzen(true); OFFEN.andere = []; offenBandZeigen(); }
+    return false;
+  } finally { VERB.laeuft = false; }
 }
 window.addEventListener('pagehide', function () { clearInterval(OFFEN.uhr); OFFEN.uhr = null; offenAbmelden(); });
 window.addEventListener('pageshow', function (e) { if (e.persisted && D) offenStarten(); });

@@ -6,6 +6,11 @@ name: Release erstellen
 # Changelog-Abschnitt als Beschreibung. CHANGELOG.md wird dabei aus
 # Changelog.txt neu erzeugt.
 #
+# Ab 1.8.0 liegen an jedem Release auch die Anleitung und der Spickzettel als PDF
+# (gebaut aus app/js/hilfetexte.js). Der Übungsordner mit erfundenen Daten bekommt
+# einen eigenen, festen Download (Tag "uebung", bei Vorabversionen "uebung-vorab"),
+# nie das Versions-Release: Die Update-Prüfung im Programm nimmt dort das erste Zip.
+#
 # Vorabversion / Freigabe (ab 18.12.2026):
 # Eine neue Version erscheint zuerst als VORABVERSION (GitHub "Pre-release").
 # Die Update-Prüfung im Programm fragt /releases/latest ab und sieht
@@ -133,6 +138,38 @@ jobs:
           (cd paket && zip -r -q "../$ZIP" "$NAME")
           unzip -l "$ZIP"
 
+      - uses: actions/setup-node@v5
+        if: steps.gibt.outputs.schon == 'nein'
+        with:
+          node-version: 22
+
+      - name: Anleitung, Spickzettel und Übungsordner bauen
+        # Schlägt hier etwas fehl, entsteht kein Release (sonst führten die Links in der Hilfe ins Leere)
+        if: steps.gibt.outputs.schon == 'nein'
+        env:
+          MXCHECK_BROWSER: chrome
+        run: |
+          (cd tests && npm ci)
+          node anleitung/bauen.js pdf fertig
+          node uebung/bauen.js fertig
+          ls -l fertig
+
+      - name: Übungsordner hochladen
+        # Immer als Vorabversion markiert, damit er nie als "neueste Version" gilt
+        if: steps.gibt.outputs.schon == 'nein'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"; TAG=uebung; TITEL="MX Check – Übungsordner"
+          if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then TAG=uebung-vorab; TITEL="$TITEL (Vorabversion)"; fi
+          printf 'MX Check %s mit frei erfundenen Kunden zum Üben, dazu fünf kleine Aufgaben.\n\n1. Zip-Datei herunterladen und entpacken.\n2. „MX Check starten.html“ mit Chrome oder Edge öffnen.\n3. Genau diesen Ordner als Programmordner wählen.\n\nDas normale MX Check bleibt davon unberührt.\n' "$V" > uebung.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" fertig/MX-Check_Uebungsordner.zip --clobber
+            gh release edit "$TAG" --title "$TITEL" --notes-file uebung.md --prerelease --latest=false
+          else
+            gh release create "$TAG" fertig/MX-Check_Uebungsordner.zip --target "$(git rev-parse HEAD)" --title "$TITEL" --notes-file uebung.md --prerelease --latest=false
+          fi
+
       - name: Release anlegen
         if: steps.gibt.outputs.schon == 'nein'
         env:
@@ -143,13 +180,13 @@ jobs:
           # ab 1.5.0: Name der Version im Titel, z. B. "MX Check 1.5.0 – Prüfstand"
           N=$(python3 .github/scripts/changelog.py name "$V"); T="MX Check $V"; [ -n "$N" ] && T="$T – $N"
           if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then
-            gh release create "v$V" "MX-Check_v$V.zip" \
+            gh release create "v$V" "MX-Check_v$V.zip" fertig/MX-Check_Anleitung.pdf fertig/MX-Check_Spickzettel.pdf \
               --target "$(git rev-parse HEAD)" \
               --title "$T (Vorabversion)" \
               --prerelease --latest=false \
               --notes-file notes.md
           else
-            gh release create "v$V" "MX-Check_v$V.zip" \
+            gh release create "v$V" "MX-Check_v$V.zip" fertig/MX-Check_Anleitung.pdf fertig/MX-Check_Spickzettel.pdf \
               --target "$(git rev-parse HEAD)" \
               --title "$T" \
               --notes-file notes.md

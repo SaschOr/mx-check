@@ -123,7 +123,7 @@ function sicherungSeite() {
     (ordnerHandle ? '<p class="hinweis">Sicherungen liegen unter „daten/sicherungen“, getrennt nach Art: täglich (wie eingestellt), vor Update (5), Programm vor Update (5), vor Import (10), vor Wiederherstellen (5), „Jetzt sichern“ (alle). Ältere werden automatisch gelöscht. Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft.</p>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Automatische Sicherungen brauchen den <a href="#/einstellungen/ordner">Programmordner</a>. Ohne ihn lädt „Jetzt sichern“ eine Kopie in den Download-Ordner.</div>') +
     '<div class="leiste"><button class="btn primaer" data-a="jetztSichern">Jetzt sichern</button></div></div>' +
     sich2Karte() +
-    '<div class="karte"><h3>Sicherung wiederherstellen</h3><p class="hinweis">Holt einen früheren Stand der Daten zurück. Vorher zeigt MX Check einen Vergleich und sichert den jetzigen Stand. Ältere Sicherungen werden dabei automatisch auf die aktuelle Version umgestellt. Das Programm selbst bleibt unverändert (ältere Programmversionen werden nicht zurückgespielt).</p>' +
+    '<div class="karte"><h3>Sicherung wiederherstellen ' + frage('sicherung') + '</h3><p class="hinweis">Holt einen früheren Stand der Daten zurück. Vorher zeigt MX Check einen Vergleich und sichert den jetzigen Stand. Ältere Sicherungen werden dabei automatisch auf die aktuelle Version umgestellt. Das Programm selbst bleibt unverändert (ältere Programmversionen werden nicht zurückgespielt).</p>' +
     '<div id="sicherungListe">' + (ordnerHandle ? '' : '<p class="leer">Ohne Programmordner gibt es keine Liste – eine Sicherungsdatei lässt sich aber direkt öffnen.</p>') + '</div>' +
     '<div class="leiste"><button class="btn" data-a="sichAusDatei">Sicherung aus Datei öffnen …</button></div></div>';
 }
@@ -210,6 +210,7 @@ function datenKennzahlen(d) {
 async function sichWiederherstellenDialog(txt, titel) {
   let roh; try { roh = JSON.parse(txt); } catch (e) { return toast('Die Sicherung „' + titel + '“ ist beschädigt und kann nicht gelesen werden.', 'fehler'); }
   if (!roh || typeof roh !== 'object' || (!roh.kunden && !roh.meta)) return toast('„' + titel + '“ ist keine MX-Check-Datensicherung.', 'fehler');
+  if (uebungMischt(roh)) return;
   const altV = (roh.meta || {}).appVersion; const neu = normalisieren(roh); // ältere Sicherungen auf die aktuelle Version umstellen
   const s = datenKennzahlen(neu), j = datenKennzahlen(D);
   dialog('<h3>Sicherung wiederherstellen?</h3><p><b>' + h(titel) + '</b></p>' +

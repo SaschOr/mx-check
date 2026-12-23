@@ -18,7 +18,7 @@ Gilt ab 1.6.0 für alle Seiten und Fenster.
 
 Streifen links auf der Kundenkarte (Stand im laufenden Quartal, immer auch als Wort): grau nichts angelegt, blau angelegt, gelb begonnen, grün abgeschlossen.
 
-Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte.
+Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte, blaues Band und blaue Marke „ÜBUNG“ im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
 
 ## Knöpfe
 
@@ -28,6 +28,8 @@ Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Stre
 4. **Umschalter** `btn`, der gewählte zusätzlich `aktivbtn`.
 5. **Löschen** `btn loeschen`: rot umrandet, unten und abgesetzt.
 6. **Abschließen** `btn abschluss`: grün umrandet mit Haken, nur für „Prüfung abschließen …“.
+
+7. **Kurz erklärt** `frage('thema')`: kleines rundes „?“ neben einem Knopf, dessen Folgen nicht offensichtlich sind. Sparsam, höchstens eins je Bereich.
 
 `klein` und `gross` ändern nur die Größe.
 

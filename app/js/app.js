@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.8.0-vorab.1';
+const VERSION = '1.8.0-vorab.2';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -284,7 +284,7 @@ const KOPF_STUFEN = ['eng', 'enger', 'winzig'];
 function kopfAnpassen() {
   const hd = document.querySelector('header'); if (!hd) return;
   KOPF_STUFEN.forEach(function (s) { hd.classList.remove(s); });
-  KOPF_STUFEN.forEach(function (s) { if (hd.scrollWidth > hd.clientWidth + 1) hd.classList.add(s); });
+  KOPF_STUFEN.forEach(function (s) { if (hd.scrollWidth > hd.clientWidth) hd.classList.add(s); });
 }
 window.addEventListener('resize', function () { kopfAnpassen(); });
 function designSetzen(w) { bEinstSetzen('design', w); lsSchreiben(DESIGN_KEY, w); designAnwenden(); if (D && /^#\/einstellungen/.test(location.hash)) neuZeichnen(); }
@@ -393,7 +393,7 @@ function dateiNichtErreichbar(e, browserOk) {
 }
 function dateiWiederDa() {
   clearInterval(dateiWegTimer); dateiWegTimer = null;
-  dateiWegSeit = 0; if (dateiWegToast && dateiWegToast.schliessen) dateiWegToast.schliessen(); dateiWegToast = null;
+  dateiWegSeit = 0; VERB.fehler = 0; VERB.weg = false; if (dateiWegToast && dateiWegToast.schliessen) dateiWegToast.schliessen(); dateiWegToast = null;
   kvSet(IDB_UNGESP, null).catch(function () {});
   toast('Wieder verbunden – alle Änderungen gespeichert.', 'ok');
 }
@@ -443,6 +443,7 @@ const JSON_TYP = [{ description: 'MX Check Daten', accept: { 'application/json':
 // ---------- Programmordner und Datendatei ----------
 // Programmordner: einmal pro PC wählen, darin Unterordner "daten" und "feedback"
 const ORDNER_KEY = 'ordner' + PROFIL;
+const UEBUNG_KEY = 'uebung'; // + PROFIL: dieser Programmordner ist ein Übungsordner
 const ORDNER_GLOBAL = 'ordner_zuletzt' + (CFG('TEST') ? '_test' : '');
 let ordnerHandle = null;
 function zeitstempel() { const d = new Date(); return iso(d) + '_' + zwei(d.getHours()) + zwei(d.getMinutes()); }
@@ -451,6 +452,7 @@ async function dateiSchreiben(dirHd, name, text) { const fh = await dirHd.getFil
 async function dateiLaden(handle) {
   const datei = await handle.getFile(), txt = await datei.text();
   let roh = null; try { roh = txt.trim() ? JSON.parse(txt) : null; } catch (e) { throw new Error('Die Datei „' + handle.name + '“ ist keine gültige MX-Check-Datendatei.'); }
+  if (CFG('UEBUNG') && !uebungsDaten(roh)) throw new Error('„' + handle.name + '“ enthält keine Übungsdaten. Echte Daten öffnest du in deinem normalen MX Check.');
   // Datendatei aus einer anderen Programmversion: vor der Umstellung eine Sicherungskopie anlegen
   // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
   const fensterDa = !!document.getElementById('startFenster'); // 1.8.0: Ordnerwechsel im laufenden Programm: nur der normale Start schließt das Fenster selbst
@@ -487,7 +489,9 @@ async function ordnerVorhanden(dir) { try { for await (const k of dir.keys()) { 
 async function ordnerOeffnen(dir) {
   if (!(await zugriffErlaubt(dir, 'readwrite'))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
   if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
-  ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir);
+  if (!(await uebungsordnerPruefen(dir))) return toast('„' + dir.name + '“ ist nicht der Übungsordner. Bitte den Ordner wählen, aus dem du dieses MX Check gestartet hast.', 'fehler');
+  // 1.8.0: Den Übungsordner nie als Quelle für „Daten übernehmen?“ merken
+  ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); if (CFG('UEBUNG')) await kvSet(UEBUNG_KEY + PROFIL, true); else await kvSet(ORDNER_GLOBAL, dir);
   // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
   if (!sich2HeuteKopiert()) await sich2Zugriff(true);
   const dd = await unterordner('daten'); await unterordner('feedback');
@@ -497,7 +501,8 @@ async function ordnerOeffnen(dir) {
   // Noch keine Datendatei im Ordner: vorhandene Daten anbieten
   const optionen = [];
   // alle bekannten Datendateien und Ordner auf diesem PC (auch aus anderen Programmordnern/Versionen)
-  const keys = await kvKeys().catch(function () { return []; });
+  const alleKeys = await kvKeys().catch(function () { return []; }), ueb = alleKeys.filter(function (k) { return String(k).indexOf(UEBUNG_KEY) === 0; }).map(function (k) { return k.slice(UEBUNG_KEY.length); });
+  const ausUebung = function (k) { return ueb.some(function (p) { return p && String(k).slice(-p.length) === p; }); }, keys = alleKeys.filter(function (k) { return !ausUebung(k); });
   const gesehen = [];
   const schonDa = async function (hd) { for (let i = 0; i < gesehen.length; i++) { if (await gesehen[i].isSameEntry(hd).catch(function () { return false; })) return true; } gesehen.push(hd); return false; };
   const handleKeys = [HANDLE_KEY].concat(keys.filter(function (k) { return /^handle/.test(k) && k !== HANDLE_KEY; }));
@@ -506,7 +511,7 @@ async function ordnerOeffnen(dir) {
   for (const k of ordnerKeys) { const od = await kvGet(k).catch(function () { return null; }); if (od && !(await od.isSameEntry(dir).catch(function () { return false; })) && !(await schonDa(od))) optionen.push({ t: 'Daten aus Programmordner „' + od.name + '“', ordner: od }); }
   { const t = await browserKopieLesen(); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser', text: t }); }
   for (const k of keys.filter(function (k) { return /^daten/.test(k) && k !== IDB_DATEN; })) { const t = await kvGet(k).catch(function () { return null; }); if (typeof t === 'string' && t) optionen.push({ t: 'Gespeicherter Stand im Browser (andere Programmkopie)', text: t }); }
-  Object.keys(localStorage).filter(function (k) { return /^mxflow-daten-sicherung/.test(k) && k !== LS_KEY; }).forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser (andere Programmkopie)', text: t }); });
+  Object.keys(localStorage).filter(function (k) { return /^mxflow-daten-sicherung/.test(k) && k !== LS_KEY && !ausUebung(k); }).forEach(function (k) { const t = localStorage.getItem(k); if (t) optionen.push({ t: 'Gespeicherter Stand im Browser (andere Programmkopie)', text: t }); });
   startFenster(); // 1.4.1: Startfenster weg, sonst liegt es über dem Auswahlfenster
   const neuAnlegen = async function (text) { const neu = await dateiSchreiben(dd, DATEINAME, text || ''); await dateiLaden(neu); };
   if (!optionen.length) return neuAnlegen('');
@@ -526,6 +531,7 @@ async function ordnerOeffnen(dir) {
       for await (const eintrag of od.values()) { if (eintrag.kind === 'file' && /\.json$/i.test(eintrag.name) && (!f || eintrag.name === DATEINAME)) f = eintrag; }
       if (!f) return toast('Im alten Ordner wurde keine Datendatei gefunden.', 'fehler'); text = await (await f.getFile()).text();
     }
+    if (uebungsText(text)) return toast('Das sind Übungsdaten, die übernimmt MX Check hier nicht. Bitte noch einmal starten und etwas anderes wählen.', 'fehler');
     await neuAnlegen(text); toast('Daten übernommen. Das Original wurde nicht verändert.', 'ok');
   });
 }
@@ -552,7 +558,7 @@ async function startDialog() {
   let ordnerWeg = '';
   if (ordner && !(await ordnerVorhanden(ordner))) { ordnerWeg = ordner.name; ordner = null; } // umbenannt oder verschoben
   const lokal = await browserKopieLesen();
-  box.innerHTML = '<div class="startbox"><h1><span class="logo">MX</span> Check</h1><p class="hinweis">' + VERSION_TEXT + '</p>' +
+  box.innerHTML = '<div class="startbox"><h1><span class="logo">MX</span> Check' + (CFG('UEBUNG') ? ' <span class="uebmarke">ÜBUNG</span>' : '') + '</h1><p class="hinweis">' + VERSION_TEXT + '</p>' +
     (ordnerWeg ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der bisherige Programmordner „' + h(ordnerWeg) + '“ wurde nicht mehr gefunden (umbenannt oder verschoben). Bitte den Ordner einmal neu wählen – die Daten darin werden automatisch übernommen.</div>' : '') +
     (fsOk && window.showDirectoryPicker ? (ordner ? '<button class="btn gross primaer" data-s="ordner">Starten<br><small>Programmordner „' + h(ordner.name) + '“</small></button>' :
       '<p>Wähle einmalig den <b>MX-Check-Programmordner</b> (der Ordner, in dem „MX Check starten.html“ liegt). Daten und Feedback werden dann automatisch in den Unterordnern „daten“ und „feedback“ gespeichert.</p>' +
@@ -562,7 +568,7 @@ async function startDialog() {
       (letzter ? '<button class="btn gross" data-s="letzte">Zuletzt verwendete Datendatei direkt öffnen<br><small>' + h(letzter.name) + '</small></button>' : '') +
       '<button class="btn gross" data-s="oeffnen">Andere Datendatei öffnen …</button>' :
       '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Dieser Browser kann nicht direkt auf Dateien schreiben. Bitte MX Check mit <b>Microsoft Edge</b> oder <b>Google Chrome</b> öffnen.</div><details class="weitere" open><summary>Weitere Möglichkeiten</summary>') +
-    '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button></details></div>';
+    (CFG('UEBUNG') ? '' : '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button>') + '</details></div>';
   box.onclick = async function (e) {
     const b = e.target.closest('[data-s]'); if (!b || startLaeuft) return;
     startLaeuft = true; if (b.dataset.s === 'ordner' || b.dataset.s === 'letzte' || b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
@@ -581,20 +587,21 @@ function statusAnzeigen() {
   // 1.6.0: Symbol + Text; in schmalen Fenstern nur das Symbol (Text dann als Tooltip)
   const zeigen = function (art, symbol, text, rest) {
     el.innerHTML = symbol.replace('class="sym"', 'class="sym ' + art + '"') + '<span class="sttext">' + text + rest + '</span>';
-    el.title = text + (modus === 'datei' ? ' · ' + fileHandle.name : '') + ' · ' + exportText();
+    el.className = art === 'schlecht' && modus === 'datei' ? 'verbweg' : ''; el.title = text + (modus === 'datei' ? ' · ' + fileHandle.name : '') + ' · ' + exportText();
   };
   if (modus === 'datei') {
     const rest = ' · ' + h(fileHandle.name);
     if (dateiWegSeit) zeigen('schlecht', ICONS.warnung, 'Datendatei nicht erreichbar – Änderungen im Browser gehalten', rest);
+    else if (VERB.weg) zeigen('schlecht', ICONS.warnung, 'Keine Verbindung zur Datendatei', '');
     else if (dirty) zeigen('wartet', ICONS.uhr, 'speichert …', rest); else zeigen('gut', ICONS.haken, 'gespeichert', rest);
   } else if (modus === 'lokal') zeigen('schlecht', ICONS.warnung, 'nur in diesem Browser', ' · <a href="#/einstellungen/ordner">Datendatei verbinden</a>');
   if (D && modus) el.innerHTML += '<br><a href="#/daten" class="exportinfo" title="Daten exportieren (Abgleich/Sicherung)">' + exportText() + '</a>';
-  lokalBandZeigen(); kopfAnpassen();
+  lokalBandZeigen(); uebungZeigen(); kopfAnpassen();
 }
 // 1.4.3: Ohne Datendatei liegen die Daten nur im Browser → dauerhaftes Warnband mit „Datendatei anlegen“ / „Exportieren“
 function lokalBandZeigen() {
   let band = document.getElementById('lokalBand');
-  if (!(D && modus === 'lokal')) { if (band) band.remove(); return; }
+  if (!(D && modus === 'lokal') || istUebung()) { if (band) band.remove(); return; }
   if (band) return;
   band = bandAnlegen('lokalBand');
   const anlegen = window.showDirectoryPicker || fsOk;
@@ -635,7 +642,7 @@ function exportText() {
 function exportStufe() { const st = (EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche).stufen; if (!st || !D) return 0; const t = exportTage(); return t >= st[2] ? 3 : t >= st[1] ? 2 : t >= st[0] ? 1 : 0; }
 function exportBandZeigen() {
   let band = document.getElementById('exportBand');
-  const stufe = D && modus ? exportStufe() : 0;
+  const stufe = D && modus && !istUebung() ? exportStufe() : 0;
   const weg = lsLesen(EXP_WEG_KEY);
   if (!stufe || (stufe === 1 && weg === heute())) { if (band) band.remove(); return; }
   if (!band) band = bandAnlegen('exportBand');

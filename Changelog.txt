@@ -1,15 +1,28 @@
 MX Check – Changelog
 ====================
 
-Version 1.8.0 – Kollegenstart – Vorabversion 1, 23.12.2026
+Version 1.8.0 – Kollegenstart – Vorabversion 2, 23.12.2026
 ----------------------------------------------------------
 Neu:
+- Hilfe im Programm: Der Knopf "Hilfe" oben zeigt alle Abläufe Schritt für
+  Schritt, mit Bildern, Suche und häufigen Fragen. Er öffnet gleich das Thema zur
+  Seite, auf der du bist. Ein kleines "?" erklärt einzelne Knöpfe.
+- Ausführliche Anleitung und Spickzettel (1 Seite) als PDF zum Herunterladen. Die
+  Links stehen unten im Hilfe-Fenster.
+- Übungsordner: eigener Download mit erfundenen Kunden und fünf kleinen Aufgaben.
+  Ein blaues Band zeigt, dass du übst. "Auf Anfang zurücksetzen ..." stellt alles
+  wieder her. Übungsdaten und echte Daten lassen sich nicht mischen.
+- Hauptmenü: Hinweis auf Hilfe und Übungsordner. Er kommt bei jedem Start wieder,
+  bis du "Nicht mehr anzeigen" wählst.
 - Gemeinsam arbeiten: Haben zwei Kollegen dieselbe Datendatei gleichzeitig offen
   (z. B. auf einem Netzlaufwerk), führt MX Check die Änderungen beim Speichern
   zusammen. Bisher überschrieb einer den anderen. Alle brauchen dafür 1.8.0.
 - Hat jemand anders die Daten gerade auch geöffnet, steht oben ein gelber Hinweis
-  mit dem Namen. Er verschwindet von selbst, wenn der andere MX Check schließt.
-  Es wird nichts aufgezeichnet. Dieselbe Prüfliste bitte nicht zu zweit bearbeiten.
+  mit dem Namen, auch beim Scrollen. "Ausblenden" macht daraus ein kleines
+  gelbes Symbol neben deinem Namen. Schließt der andere MX Check, verschwindet
+  beides von selbst. Es wird nichts aufgezeichnet.
+- Ist das Laufwerk weg, steht oben "Keine Verbindung zur Datendatei", auch wenn
+  du gerade nur liest. Ist die Verbindung wieder da, verschwindet die Anzeige.
 - Suche oben in der Kopfzeile auf allen Seiten: Kunden, Zentralen, Technischer
   Platz und Auftragsnummer. Pfeiltasten wählen, Enter öffnet. Im Hauptmenü sucht
   das große Feld genauso.
@@ -23,9 +36,17 @@ Neu:
 Geändert:
 - Arbeiten mehrere im selben Programmordner, merkt sich jeder PC seinen eigenen
   Benutzer. Bisher galt überall der zuletzt gewählte.
+- Hauptmenü: Lange Kundennamen brauchen höchstens zwei Zeilen. Den ganzen Namen
+  siehst du, wenn du mit der Maus darauf zeigst.
+- Feedback: Bei "Seite" steht nur noch der Name der Seite.
+- Die Datei "Anleitung.txt" ist kurz und enthält nur noch das Nötigste.
 Behoben:
 - Wechsel des Programmordners im laufenden Programm: Das Fenster "MX Check
   startet ..." blieb manchmal stehen.
+- Report einlesen: Kommt der Report aus einem PDF-Drucker wie PDFCreator, sagt
+  MX Check das jetzt und nennt die Lösung. Bisher hieß es nur "keine Melder
+  gefunden". In solchen Dateien sind die Melderdaten nur Bilder und nicht lesbar.
+  Den Report direkt in der Software der Zentrale als PDF speichern.
 
 Version 1.7.2 – 22.12.2026
 --------------------------

@@ -170,7 +170,7 @@ details summary{cursor:pointer}
 .kstreif::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#9ca3af}
 .kstreif.blau::before{background:#2563eb}.kstreif.gelb::before{background:#eab308}.kstreif.gruen::before{background:#22c55e}
 .kundenkarte:hover{box-shadow:0 2px 10px rgba(0,0,0,.08)}
-.kundenkarte b{font-size:16px}
+.kundenkarte b{font-size:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .kundenkarte span{color:var(--text2)}
 .kundenkarte small,.fehlt:not(label){color:var(--text3)}
 .kundenkarte small .rot{color:var(--rottext)}
@@ -461,6 +461,9 @@ h2:focus,h2:focus-visible{outline:none}
 header.eng{gap:10px}
 header.eng #status .sttext,header.eng #status .exportinfo,header.eng #status br{display:none}
 header.eng #status .sym{width:20px;height:20px;margin:0}
+#status.verbweg{background:#fde8e8;color:#8f0a14;border-radius:6px;padding:4px 10px}
+#status.verbweg .sym.schlecht{color:#b00012}#status.verbweg br,#status.verbweg .exportinfo{display:none}
+header.eng #status.verbweg .sttext{display:inline;white-space:normal;line-height:1.2}
 header.enger{gap:6px;padding:0 10px}
 header.enger .marke .version,header.enger .benutzerknopf span{display:none}
 header.enger nav a{padding:16px 7px}
@@ -493,7 +496,7 @@ tr.gruppe2 td{background-image:linear-gradient(var(--gruppe),var(--gruppe))}
 .liste th button.sortier:hover{text-decoration:underline}
 .liste th :focus-visible{outline-color:#fff}
 /* Prüfliste: eine Leiste bleibt oben stehen, darunter der Tabellenkopf; gescrollt wird nur die Seite */
-.plleiste{position:sticky;top:52px;z-index:6;background:#fafafa;border-bottom:1px solid var(--rand);padding:8px 0;margin:8px 0 0}
+.plleiste{position:sticky;top:calc(52px + var(--band,0px));z-index:6;background:#fafafa;border-bottom:1px solid var(--rand);padding:8px 0;margin:8px 0 0}
 .plleiste .leiste{margin:0;gap:6px 8px}
 .plstand{display:flex;align-items:center;gap:10px;margin-right:8px}
 .plstand .balken{width:120px}
@@ -537,12 +540,55 @@ header.winzig .ksuche{min-width:84px}
 .kliste p{margin:4px 8px}
 .suchtreffer{padding:8px;max-width:700px}
 .kundenwahl{margin-top:8px}
-#offenBand{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;padding:7px 16px;font-size:14px;background:var(--pruefen-bg);border-bottom:1px solid var(--pruefen-rand);border-left:6px solid var(--gelb);color:var(--text)}
-#offenBand b{color:var(--pruefen-titel)}
-#offenBand .btn{margin-left:auto}
+#offenBand{position:sticky;top:52px;z-index:9;display:flex;gap:4px 12px;align-items:center;padding:5px 16px;font-size:14px;background:var(--pruefen-bg);border-bottom:1px solid var(--pruefen-rand);border-left:6px solid var(--gelb);color:var(--text)}
+#offenBand b{color:var(--pruefen-titel);white-space:nowrap}
+#offenBand span{min-width:0}
+#offenBand .btn{margin-left:auto;flex:none}
+#offenZeichen{color:#fde047}
+#offenZeichen:hover{color:#fef08a}
 .tag.fb-neu{background:#fff3c4}.tag.fb-geplant{background:#e0ecff}.tag.fb-erledigt{background:#dcfce7}.tag.fb-abgelehnt{background:#eee}
 input.fbversion{width:76px}
-
+/* Hilfe (1.8.0) */
+#hilfeKnopf{background:transparent;color:#fff;border-color:#8a8a8a}
+#hilfeKnopf:hover{background:rgba(255,255,255,.12)}
+#hilfeDialog{width:1080px;max-width:calc(95vw / var(--zoom,1));height:780px;max-height:calc(94vh / var(--zoom,1));padding:0;overflow:hidden;color:var(--text)}
+#hilfeDialog[open]{display:flex;flex-direction:column}
+.hkopf{display:flex;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--rand)}
+.hkopf h3{margin:0;font-size:22px}
+.hkopf input{width:300px;min-width:120px;margin-left:auto}
+.hmitte{flex:1;display:flex;min-height:0}
+.hlinks{width:280px;flex:none;overflow:auto;background:#f3f4f6;padding:8px 12px 16px;display:block}
+.hlinks h4{margin:12px 10px 4px;font-size:12px;color:var(--text3)}
+.hlinks button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.hlinks button:hover{background:#e5e7eb}
+.hlinks button.an{background:#2d2d2d;color:#fff;font-weight:600}
+.hrechts{flex:1;min-width:0;overflow:auto;padding:16px 28px 28px;outline:none;line-height:1.5}
+.hrechts h2{margin:0 0 8px}
+.hrechts h4{margin:16px 0 4px;font-size:14px}
+.hrechts p{margin:4px 0 8px}
+.hrechts ol,.hrechts ul{margin:8px 0;padding-left:24px}
+.hrechts li{margin:6px 0}
+.hrechts .hinweisbox{margin:12px 0}
+.hrechts .hsatz{font-size:16px;color:var(--text2)}
+.hbild{margin:16px 0 0}
+.hbild img{display:block;width:100%;border:1px solid var(--rand);border-radius:8px}
+.hbild figcaption{font-size:12px;color:var(--text3);margin-top:4px}
+.hfuss{display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center;padding:10px 20px;border-top:1px solid var(--rand);font-size:13px}
+.aufgabe{display:flex;gap:12px;margin:14px 0}
+.aufgabe h4{margin:3px 0 2px}
+.aufgabe p{margin:2px 0}
+.aufgabe .ziel{color:var(--text2);font-size:13px}
+.anr{width:28px;height:28px;border-radius:50%;background:#2d2d2d;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.frage{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #6b7280;background:#fff;color:var(--text2);font:600 12px/1 inherit;font-family:inherit;cursor:pointer;vertical-align:middle;flex:none}
+.mitfrage{display:flex;gap:8px;align-items:center}
+.mitfrage input{flex:1;min-width:0}
+.frage:hover{background:#eff6ff;color:#1d4ed8;border-color:#1d4ed8}
+#tipp{position:fixed;inset:auto;margin:0;width:360px;max-width:90vw;background:#fff;color:var(--text);border:1px solid var(--rand);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px 14px;line-height:1.45;font-size:14px;font-weight:400}
+#tipp p{margin:0 0 8px}
+/* Übungsordner (1.8.0) */
+#uebungBand{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;padding:7px 16px;background:#dbeafe;border-bottom:1px solid #93c5fd;border-left:6px solid #2563eb;color:#1e3a8a}
+#uebungBand [data-a="hilfe"]{margin-left:auto}
+.uebmarke{background:#2563eb;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;margin-left:8px;vertical-align:middle}
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -669,4 +715,11 @@ html.dunkel .tag.fb-neu{background:#4f451e}
 html.dunkel .tag.fb-geplant{background:#17263d}
 html.dunkel .tag.fb-erledigt{background:#1c3e28}
 html.dunkel .tag.fb-abgelehnt{background:#2b2b2b}
+html.dunkel .hlinks{background:#232528}
+html.dunkel .hlinks button:hover{background:#2e3034}
+html.dunkel .frage{background:#1c1c1c}
+html.dunkel .frage:hover{background:#132133;color:#547be8}
+html.dunkel #tipp{background:#1c1c1c}
+html.dunkel #uebungBand{background:#1a2a40;border-bottom:1px solid #275991;color:#7f99e3}
+html.dunkel .hlinks button.an,html.dunkel .anr{background:#4b515a;color:#ffffff}
 }

@@ -276,7 +276,7 @@ AKT.nichtMoeglich = function (b) {
   const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const rid = b.dataset.r, q = b.dataset.q;
   const r = z.melder.find(function (x) { return x.id === rid; }) || {};
   const vorschl = ['nicht zugänglich', 'Raum verschlossen', 'Hubsteiger / Leiter nötig', 'Bereich in Betrieb', 'Melder demontiert', 'auf Betreiberwunsch nicht möglich'];
-  dialog('<h3>Prüfen nicht möglich</h3><p class="hinweis">Gruppe ' + h(r.gruppe || r.stgrp || '') + ' / Melder ' + h(r.melder || '') + ' · ' + h(r.ort || '') + ' · ' + q + '. Quartal</p>' +
+  dialog('<h3>Prüfen nicht möglich ' + frage('abhaken') + '</h3><p class="hinweis">Gruppe ' + h(r.gruppe || r.stgrp || '') + ' / Melder ' + h(r.melder || '') + ' · ' + h(r.ort || '') + ' · ' + q + '. Quartal</p>' +
     feld('Begründung (optional)', '<input id="nmGrund" placeholder="z. B. nicht zugänglich">') +
     '<div class="leiste">' + vorschl.map(function (v) { return '<button type="button" class="btn klein dezent" onclick="document.getElementById(\'nmGrund\').value=this.textContent">' + h(v) + '</button>'; }).join('') + '</div>' +
     dlgLeiste('Als „nicht möglich“ markieren'), function () {
@@ -350,7 +350,7 @@ AKT.datenExport = function () {
   })());
 };
 async function datenExportAusfuehren() {
-  const kz = exportKuerzel(); const name = 'mxcheck-export_' + zeitstempel() + (kz ? '_' + kz : '') + '.json';
+  const kz = exportKuerzel(); const name = 'mxcheck-' + (istUebung() ? 'uebung-' : '') + 'export_' + zeitstempel() + (kz ? '_' + kz : '') + '.json';
   const vorher = D.meta.letzterExport; D.meta.letzterExport = new Date().toISOString();
   const blob = new Blob([JSON.stringify(D, null, 1)], { type: 'application/json' });
   if (window.showSaveFilePicker) {
@@ -877,7 +877,7 @@ document.addEventListener('change', async function (e) {
     if (el.dataset.updatezip != null) { const file = el.files[0]; el.value = ''; if (file) await updateEinspielen(file); return; }
     if (el.dataset.datenimport != null) {
       const file = el.files[0]; el.value = ''; if (!file) return;
-      const fremd = JSON.parse(await file.text());
+      const fremd = JSON.parse(await file.text()); if (uebungMischt(fremd)) return;
       // 1.3.2: vor dem Zusammenführen den bisherigen Stand sichern (daten/sicherungen, …_vor-import_…)
       const sich = await sicherungAnlegen(JSON.stringify(D), 'vor-import');
       const st = zusammenfuehren(fremd); speichern(); neuZeichnen(); toast('Import: ' + st.neu + ' neu, ' + st.aktualisiert + ' aktualisiert' + (st.maZusammen ? ', ' + st.maZusammen + ' doppelte Mitarbeiter zusammengeführt' : '') + (st.abweichungen.length ? ', ' + mehrzahl(st.abweichungen.length, 'abweichender Haken', 'abweichende Haken') + ' abgeglichen (der neuere gilt)' : '') + (sich ? '. Stand vorher gesichert: daten/sicherungen/' + sich : ''), 'ok');
