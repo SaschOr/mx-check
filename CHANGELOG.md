@@ -21,11 +21,6 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 **Behoben:**
 
 - Wechsel des Programmordners im laufenden Programm: Das Fenster "MX Check startet ..." blieb manchmal stehen.
-
-## Version 1.7.3 – Vorabversion 1, 23.12.2026
-
-**Behoben:**
-
 - Report einlesen: Wurde der Report gedruckt (z. B. über PDFCreator) statt direkt als PDF exportiert, sagt MX Check das jetzt und nennt die Lösung. Bisher hieß es nur "keine Melder gefunden". Gedruckte Reports enthalten die Melderdaten nicht mehr als Text und lassen sich deshalb nicht einlesen.
 
 ## Version 1.7.2 – 22.12.2026

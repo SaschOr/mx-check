@@ -44,7 +44,7 @@
     return pages.some(function (lines) { return lines[0] && lines[0].text.trim() === 'Loopaufbau'; });
   }
 
-  // Gedruckter statt exportierter Report (1.7.3): PDF-Drucker wie PDFCreator speichern die Seiten oft gedreht und die Werte nur als Bilder.
+  // Gedruckter statt exportierter Report (1.8.0): PDF-Drucker wie PDFCreator speichern die Seiten oft gedreht und die Werte nur als Bilder.
   // Gedreht = der Text einer Seite läuft überwiegend von unten nach oben (oder umgekehrt).
   function seiteGedreht(items) {
     let quer = 0, alle = 0;
