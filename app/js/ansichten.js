@@ -12,6 +12,7 @@ function route() {
   const name = parts[0];
   const bereich = { menu: 'menu', kunde: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu', mitarbeiter: 'einstellungen' }[name] || name;
   $$('nav a').forEach(function (a) { a.classList.toggle('aktiv', a.dataset.bereich === bereich); });
+  kopfSucheZeigen(name === 'menu' || !VIEWS[name]);
   const ek = document.getElementById('einstKnopf'); if (ek) ek.classList.toggle('aktiv', bereich === 'einstellungen');
   const v = VIEWS[name] || VIEWS.menu;
   if (location.hash !== letzteAnsicht) ui.melderSort = null; // jede Liste beginnt in der normalen Reihenfolge (Gruppe, Melder)
@@ -192,16 +193,23 @@ function quartalStand(pr, q) {
 }
 // Hauptmenü: Kunde wählen oder anlegen
 VIEWS.menu = function () {
-  const f = (ui.filter.kunden || '').toLowerCase();
+  const f = (ui.filter.kunden || '').trim().toLowerCase();
+  // 1.8.0: „Nur meine Kunden“; die Suche findet immer alle
+  const nur = !!bEinst('nurMeine') && !!benutzer(), meine = nur && meineKunden(), anzahl = alle('kunden').length;
+  const nummern = {}; if (f.length > 1) alle('auftraege').forEach(function (a) { if (a.auftragsnummer) nummern[a.kundeId] = (nummern[a.kundeId] || '') + ' ' + a.auftragsnummer; });
   const list = alle('kunden').filter(function (k) {
-    if (!f) return true;
+    if (!f) return !meine || meine[k.id];
     const tps = zentralenVon(k.id).map(function (z) { return z.tp + ' ' + z.name; }).join(' ');
-    return filterPasst([k.name, k.plz, k.ort, tps], f);
+    return filterPasst([k.name, k.plz, k.ort, tps], f) || (nummern[k.id] && filterPasst([nummern[k.id]], f));
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   const offen = alle('auftraege').filter(function (a) { return a.status !== 'abgeschlossen'; });
+  const weg = anzahl - list.length, wahl = function (v, t) { const an = (v === 'meine') === nur; return '<button class="btn klein' + (an ? ' aktivbtn' : '') + '" data-a="kundenWahl" data-v="' + v + '" aria-pressed="' + an + '">' + t + '</button>'; };
+  const treffer = f ? suchTreffer(f).filter(function (g) { return g.titel !== 'Kunden'; }) : [];
   return '<div class="menukopf"><h2>Hauptmenü</h2><p>Welcher Kunde soll bearbeitet werden?</p></div>' +
-    '<div class="leiste"><input class="suche gross" autofocus placeholder="Kunde, Ort oder Technischen Platz suchen …" data-filter="kunden" value="' + h(ui.filter.kunden || '') + '">' +
+    '<div class="leiste"><input class="suche gross" autofocus placeholder="Kunde, Ort, TP oder Auftragsnummer …" data-filter="kunden" value="' + h(ui.filter.kunden || '') + '">' +
     '<button class="btn primaer" data-a="kundeNeuDialog">+ Neuen Kunden anlegen</button></div>' +
+    (anzahl ? '<div class="leiste kundenwahl">' + wahl('alle', 'Alle Kunden') + wahl('meine', 'Nur meine Kunden') +
+      (nur && f ? '<span class="hinweis">Die Suche findet immer alle Kunden.</span>' : nur && !meine ? '<span class="hinweis">' + h(benutzerName(benutzer())) + ' steht nicht in der Mitarbeiterliste, darum werden alle Kunden gezeigt.</span>' : nur && weg ? '<span class="hinweis">' + mehrzahl(weg, 'Kunde', 'Kunden') + ' ausgeblendet. Die Suche findet immer alle.</span>' : '') + '</div>' : '') +
     (f ? '' : kundenAehnlichHtml()) +
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
@@ -212,7 +220,8 @@ VIEWS.menu = function () {
         '<small>' + mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
         '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
         (of ? '<small><span class="rot">' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</span></small>' : '') + '</a>';
-    }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>');
+    }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : meine && weg ? 'Für dich ist seit Beginn des letzten Jahres kein Kunde geplant oder gebucht.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>') +
+    (treffer.length ? '<div class="karte suchtreffer">' + suchGruppenHtml(treffer, f) + '</div>' : '');
 };
 
 // Kundenblatt

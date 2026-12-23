@@ -364,7 +364,7 @@ async function datenExportAusfuehren() {
   speichern(); exportBandZeigen(); neuZeichnen();
 }
 AKT.dateiWechseln = async function () { try { await jetztSpeichern(); const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) === 'granted') await dateiLaden(hd); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
-AKT.dateiSpeichernUnter = async function () { try { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); fileHandle = hd; modus = 'datei'; await kvSet(HANDLE_KEY, hd); await jetztSpeichern(); neuZeichnen(); toast('Gespeichert als ' + hd.name, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
+AKT.dateiSpeichernUnter = async function () { try { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); fileHandle = hd; modus = 'datei'; await kvSet(HANDLE_KEY, hd); await jetztSpeichern({ ersetzen: true }); neuZeichnen(); toast('Gespeichert als ' + hd.name, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
 
 // ---------- Papierkorb: wiederherstellen (1.4.0) ----------
 // Gibt es inzwischen einen gleichnamigen Kunden bzw. eine Zentrale mit gleichem Technischen Platz, wird gefragt:
@@ -839,7 +839,7 @@ document.addEventListener('change', async function (e) {
     if (el.dataset.filterchk === 'stdWE') { ui.stdWE = el.checked; return neuZeichnen(); }
     if (el.dataset.filterchk === 'planWE') { ui.planWE = el.checked; return neuZeichnen(); }
     if (el.dataset.plan) return planZeitraumSetzen(el);
-    if (el.dataset.filterchk === 'fbErledigte') { ui.fbErledigte = el.checked; return neuZeichnen(); }
+    if (el.dataset.fbstand) { const f = finde('feedback', el.dataset.fbstand); if (f) { fbStandSetzen(f, val); touch(f); } return neuZeichnen(); }
     if (el.dataset.filterchk) { ui.filter[el.dataset.filterchk] = el.checked; return neuZeichnen(); }
     if (el.dataset.mazu) { const a = finde('auftraege', el.dataset.mazu); if (val && maDazu(a, val)) { touch(a); const pp = a.pruefungId && finde('pruefungen', a.pruefungId); if (pp && maDazu(pp, val)) touch(pp); } return neuZeichnen(); }
     if (el.dataset.prma) { const pp = finde('pruefungen', el.dataset.prma); if (val && maDazu(pp, val)) { delete pp.teamVorschlag; touch(pp); } return neuZeichnen(); }
@@ -886,5 +886,5 @@ document.addEventListener('change', async function (e) {
   } catch (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }
 });
 
-window.MXApp = { get daten() { return D; }, zusammenfuehren: zusammenfuehren, normalisieren: normalisieren, _test: { updateEinspielen: updateEinspielen, programmSicherungVorab: programmSicherungVorab, ordnerSetzen: function (hd) { ordnerHandle = hd; }, sicherungAnlegen: sicherungAnlegen, sichStoerung: function (x) { SICH_TEST.stoerung = x; }, sich2Setzen: function (hd) { sich2Handle = hd; sich2Geladen = true; }, sich2Nachziehen: sich2Nachziehen, dateiStoerung: function (x) { SICH_TEST.dateiStoerung = x; }, idbStoerung: function (x) { SICH_TEST.idbStoerung = x; }, kvGet: kvGet, dateiLaden: dateiLaden } };
+window.MXApp = { get daten() { return D; }, zusammenfuehren: zusammenfuehren, normalisieren: normalisieren, _test: { updateEinspielen: updateEinspielen, programmSicherungVorab: programmSicherungVorab, ordnerSetzen: function (hd) { ordnerHandle = hd; }, sicherungAnlegen: sicherungAnlegen, sichStoerung: function (x) { SICH_TEST.stoerung = x; }, sich2Setzen: function (hd) { sich2Handle = hd; sich2Geladen = true; }, sich2Nachziehen: sich2Nachziehen, dateiStoerung: function (x) { SICH_TEST.dateiStoerung = x; }, idbStoerung: function (x) { SICH_TEST.idbStoerung = x; }, kvGet: kvGet, dateiLaden: dateiLaden, offenZeit: OFFEN_ZEIT, offenBlick: offenBlick } };
 document.addEventListener('DOMContentLoaded', startDialog);

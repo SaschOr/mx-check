@@ -522,6 +522,27 @@ html.dunkel body .plan2 button.z.zug{background:#1e3a66;border-color:#93c5fd}
 html.dunkel body .plan2 button.z.zugweg{background:none;border-color:#93c5fd;color:transparent}
 html.dunkel body .stdplan{background:#1e3a66;color:#bfdbfe}
 html.dunkel body table.stdblatt td.kollision input.sv,html.dunkel body table.stdblatt td.kollision select.sv{background:#5a4510;color:#fed7aa;border-color:#f59e0b}
+/* 1.8.0: Suche in der Kopfzeile, Treffer im Hauptmenü, „Nur meine Kunden“, Hinweis „gerade auch geöffnet“, Stand beim Feedback */
+.ksuche{position:relative;flex:0 1 225px;min-width:110px}
+.ksuche[hidden]{display:none}
+.ksuche input{width:100%;height:32px;font-size:14px;padding:0 10px;border-radius:6px;border:1px solid var(--rand);background:#fff;color:var(--text)}
+header.winzig .ksuche{min-width:84px}
+.kliste{position:absolute;top:40px;left:0;width:460px;max-width:calc(100vw / var(--zoom,1) - 24px);max-height:calc(100vh / var(--zoom,1) - 80px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--rand);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:8px;z-index:60}
+.kliste h5,.suchtreffer h5{margin:8px 8px 4px;font-size:12px;font-weight:600;color:var(--text3)}
+.kliste a,.suchtreffer a,html.dunkel .kliste a,html.dunkel .suchtreffer a{display:block;padding:6px 8px;border-radius:6px;color:var(--text);text-decoration:none}
+.kliste a:hover,.suchtreffer a:hover{background:#f3f4f6}
+.kliste a.an{background:#e0ecff}
+.kliste small,.suchtreffer small{display:block;color:var(--text2)}
+.kliste mark,.suchtreffer mark{background:var(--pruefen-bg);color:inherit;border-radius:2px}
+.kliste p{margin:4px 8px}
+.suchtreffer{padding:8px;max-width:700px}
+.kundenwahl{margin-top:8px}
+#offenBand{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;padding:7px 16px;font-size:14px;background:var(--pruefen-bg);border-bottom:1px solid var(--pruefen-rand);border-left:6px solid var(--gelb);color:var(--text)}
+#offenBand b{color:var(--pruefen-titel)}
+#offenBand .btn{margin-left:auto}
+.tag.fb-neu{background:#fff3c4}.tag.fb-geplant{background:#e0ecff}.tag.fb-erledigt{background:#dcfce7}.tag.fb-abgelehnt{background:#eee}
+input.fbversion{width:76px}
+
 /* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -640,4 +661,12 @@ html.dunkel .matab tr.maneu td{background:#202226}
 html.dunkel .matab input.kz.doppelt{background:#4f451e}
 html.dunkel #lokalBand{background:#3b1818;border-bottom:1px solid #943c3c;color:#e38585}
 html.dunkel .plleiste{background:#212121}
+html.dunkel .ksuche input{background:#1c1c1c}
+html.dunkel .kliste{background:#1c1c1c}
+html.dunkel .kliste a:hover,html.dunkel .suchtreffer a:hover{background:#232528}
+html.dunkel .kliste a.an{background:#17263d}
+html.dunkel .tag.fb-neu{background:#4f451e}
+html.dunkel .tag.fb-geplant{background:#17263d}
+html.dunkel .tag.fb-erledigt{background:#1c3e28}
+html.dunkel .tag.fb-abgelehnt{background:#2b2b2b}
 }

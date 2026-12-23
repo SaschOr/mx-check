@@ -2,6 +2,26 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.8.0 – Kollegenstart – Vorabversion 1, 23.12.2026
+
+**Neu:**
+
+- Gemeinsam arbeiten: Haben zwei Kollegen dieselbe Datendatei gleichzeitig offen (z. B. auf einem Netzlaufwerk), führt MX Check die Änderungen beim Speichern zusammen. Bisher überschrieb einer den anderen. Alle brauchen dafür 1.8.0.
+- Hat jemand anders die Daten gerade auch geöffnet, steht oben ein gelber Hinweis mit dem Namen. Er verschwindet von selbst, wenn der andere MX Check schließt. Es wird nichts aufgezeichnet. Dieselbe Prüfliste bitte nicht zu zweit bearbeiten.
+- Suche oben in der Kopfzeile auf allen Seiten: Kunden, Zentralen, Technischer Platz und Auftragsnummer. Pfeiltasten wählen, Enter öffnet. Im Hauptmenü sucht das große Feld genauso.
+- Hauptmenü: "Nur meine Kunden" zeigt die Kunden, bei denen du seit Beginn des letzten Jahres Stunden gebucht hast oder eingeplant bist. Je Benutzer gemerkt.
+- Feedback hat einen Stand: neu, geplant (mit Version), erledigt oder abgelehnt. Unter "Daten" steht nur noch dein eigenes Feedback.
+- Entwicklermodus (Einstellungen, Benutzer): zeigt das Feedback von allen, dort lässt sich der Stand setzen. Ohne Schutz, zum Arbeiten nicht nötig.
+- Feedback: neue Art "Sonstiges".
+
+**Geändert:**
+
+- Arbeiten mehrere im selben Programmordner, merkt sich jeder PC seinen eigenen Benutzer. Bisher galt überall der zuletzt gewählte.
+
+**Behoben:**
+
+- Wechsel des Programmordners im laufenden Programm: Das Fenster "MX Check startet ..." blieb manchmal stehen.
+
 ## Version 1.7.2 – 22.12.2026
 
 **Geändert:**
