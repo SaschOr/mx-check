@@ -122,6 +122,27 @@ const H = require('./hilfe.js');
   await a.evaluate(() => { bEinstSetzen('entwickler', false); neuZeichnen(); }); ok(/geplant in 1\.9\.0/.test(await fb()), 'Kollege sieht „geplant in 1.9.0“');
   ok(await a.evaluate(() => { const f = finde('feedback', 'f1'); f.erledigt = true; return fbStand(f) === 'erledigt'; }), 'Hakt eine ältere Version ab, gilt das');
 
+  // ---- Halbe Zeiten und getippte Felder bleiben stehen, wenn ein Kollege speichert (1.8.0) ----
+  const S = await b.evaluate(async () => {
+    const m = (id, v, n) => ({ id, vorname: v, nachname: n, name: v + ' ' + n, aktiv: true, geaendert: Date.now() }), ma = m('mA', 'Anna', 'Beispiel'), mb = m('mB', 'Bernd', 'Muster'), mc = m('mC', 'Carla', 'Probe');
+    D.mitarbeiter = D.mitarbeiter.filter(x => ['Anna Beispiel', 'Bernd Muster', 'Carla Probe'].indexOf(x.name) < 0).concat(ma, mb, mc);
+    D.auftraege.push({ id: 'halb', kundeId: alle('kunden')[0].id, anlageId: '', pruefungId: '', auftragsnummer: '900000777', art: 'Reparatur', beschreibung: '', status: 'in Arbeit', richtzeit: 0, mitarbeiter: ['mA', 'mB', 'mC'], zeiten: [], geaendert: Date.now() }); await jetztSpeichern(); return true; });
+  await a.evaluate(() => umschau()); const spaeter = async () => { await a.evaluate(async () => { const x = alle('kunden')[0]; x.ort = 'Ort ' + Date.now(); touch(x); await jetztSpeichern(); }); await b.evaluate(() => umschau()); await b.waitForTimeout(200); await b.mouse.click(3, 700); await b.waitForTimeout(300); };
+  await b.evaluate(() => { location.hash = '#/stunden/halb'; }); await b.waitForSelector('table.stdblatt'); ok(S && /Bernd Muster/.test(await b.textContent('.mareiter .aktivbtn')), 'Stundenblatt: Benutzer oben rechts ist vorausgewählt');
+  ok(await b.locator('.mareiter [data-a="stdMaWeg"]').count() === 3, '„×“ steht an allen ohne Zeiten');
+  const feldS = f => b.locator('table.stdblatt tr[data-auf="halb"] .sv[data-f="' + f + '"]').first();
+  await feldS('von').click(); await b.keyboard.type('9'); await spaeter(); ok(await feldS('von').inputValue() === '9' || await feldS('von').inputValue() === '09:00', 'Nur „Von“ getippt: bleibt nach dem Speichern des Kollegen stehen'); ok(await feldS('bis').evaluate(e => e.classList.contains('unvollst')), 'die fehlende Hälfte ist gelb');
+  await b.click('[data-a="stdWochen"][data-v="3"]'); await b.waitForTimeout(200); ok(!!await feldS('von').inputValue(), 'auch nach einem Klick auf „3 Wo.“');
+  await feldS('bis').click(); await b.keyboard.type('11'); await b.keyboard.press('Tab'); await b.waitForTimeout(200); ok(await b.evaluate(() => { const z = finde('auftraege', 'halb').zeiten; return z.length === 1 && z[0].von === '09:00' && z[0].bis === '11:00'; }) && !await b.locator('.stdblatt .unvollst').count(), 'mit „Bis“ wird daraus eine normale Zeit');
+  await b.evaluate(() => neuZeichnen()); await b.waitForTimeout(150); ok(await b.locator('.mareiter [data-a="stdMaWeg"]').count() === 2, 'Wer Zeiten hat, bekommt kein „×“'); await b.click('.mareiter [data-m="mC"]'); await b.waitForTimeout(200); ok(!/Carla/.test(await b.evaluate(() => [...document.querySelectorAll('.mareiter .mareit')].map(e => e.textContent).join())), '„×“ entfernt den Mitarbeiter');
+  await b.evaluate(() => { location.hash = '#/einstellungen/mitarbeiter'; }); await b.waitForSelector('#maNeuN'); await b.fill('#maNeuN', 'Tester'); await spaeter(); ok(await b.inputValue('#maNeuN') === 'Tester', '„Mitarbeiter anlegen“: Getipptes bleibt stehen');
+  await b.fill('#maNeuV', 'Theo'); await b.click('[data-a="maAnlegen"]'); await b.waitForTimeout(300); ok(await b.inputValue('#maNeuN') === '' && await b.evaluate(() => alle('mitarbeiter').some(m => m.name === 'Theo Tester')), 'nach „Anlegen“ sind die Felder leer');
+  // ---- Report nicht lesbar: Fenster bleibt mit allen Eingaben offen ----
+  await b.evaluate(() => { location.hash = '#/menu'; }); await b.waitForTimeout(200); await b.click('[data-a="kundeNeuDialog"]'); await b.fill('#dKName', 'Bleibt stehen'); await b.setInputFiles('#dPdf', { name: 'leer.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await b.evaluate(() => { const d = new jspdf.jsPDF(); d.text('Nur Text', 20, 20); return d.output(); }), 'latin1') });
+  await b.click('#dialog button[value="ok"]'); await b.waitForSelector('#dialog[open] .dlgfehler'); ok(/keine Melder gefunden/.test(await b.textContent('.dlgfehler')) && await b.inputValue('#dKName') === 'Bleibt stehen' && !await b.evaluate(() => alle('kunden').some(k => k.name === 'Bleibt stehen')), 'Report nicht lesbar: Fenster bleibt offen, Eingaben stehen noch');
+  await b.click('.dlgfehler [data-a="hilfe"]'); ok(await b.isVisible('#hilfeDialog') && /^Projektreport/.test(await b.textContent('.hrechts h2')), '„Anleitung öffnen“ zeigt das Thema zum Report'); await b.keyboard.press('Escape');
+  await b.setInputFiles('#dPdf', []); await b.click('#dialog button[value="ok"]'); await b.waitForTimeout(400); ok(await b.evaluate(() => alle('kunden').some(k => k.name === 'Bleibt stehen')), 'ohne Report lässt sich der Kunde danach anlegen');
+
   ok(!fehler.length, 'Keine Programmfehler' + (fehler.length ? ': ' + fehler.join(' / ') : ''));
   await br.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(1); });

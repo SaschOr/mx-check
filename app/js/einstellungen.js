@@ -74,7 +74,7 @@ function mitarbeiterSeite() {
         '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
         '<td class="mitte aktionen">' + (list.length > 1 ? '<button class="x zus" data-a="maZusammen" data-id="' + m.id + '" title="Mit einem anderen Mitarbeiter zusammenführen (z. B. Tippfehler-Doppelte)">⇄</button>' : '') + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
     }).join('') +
-    '<tr class="maneu"><td><input id="maNeuN" placeholder="Nachname"></td><td><input id="maNeuV" placeholder="Vorname"></td><td><input id="maNeuK" placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
+    '<tr class="maneu"><td><input id="maNeuN" data-entwurf placeholder="Nachname"></td><td><input id="maNeuV" data-entwurf placeholder="Vorname"></td><td><input id="maNeuK" data-entwurf placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
     '</tbody></table>' +
     '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten. Doppelte Einträge (z. B. Tippfehler) führst du mit ⇄ zusammen.</p></div>';
 }
@@ -131,8 +131,8 @@ function sich2KnopfText() { return sich2Frei ? 'Jetzt kopieren' : 'Zugriff erlau
 function sich2Karte() {
   if (!window.showDirectoryPicker) return '';
   const i = sich2Info(); const hd = sich2Handle;
-  return '<div class="karte"><h3>Zweiter Sicherungsort <small>(optional, nur auf diesem PC)</small></h3>' +
-    '<p class="hinweis">Die tägliche Sicherung und „Jetzt sichern“ werden zusätzlich in einen Ordner auf diesem PC kopiert (z. B. Dokumente oder OneDrive). So bleibt eine Kopie, auch wenn der Stick verloren geht oder kaputt ist. Dort bleiben ebenfalls die letzten ' + sichAnzahl('taeglich') + ' täglichen.</p>' +
+  return '<div class="karte"><h3>Zweiter Sicherungsort <small>(optional, gilt nur auf diesem PC)</small></h3>' +
+    '<p class="hinweis">Die tägliche Sicherung und „Jetzt sichern“ werden zusätzlich in einen weiteren Ordner kopiert, am besten auf einem anderen Laufwerk. So bleibt eine Kopie, auch wenn der Programmordner verloren geht oder das Laufwerk kaputt ist. Dort bleiben ebenfalls die letzten ' + sichAnzahl('taeglich') + ' täglichen.</p>' +
     (hd ? '<p>Ordner: <b>' + h(hd.name) + '</b>' + (i.zuletzt ? ' · letzte Kopie ' + h(datumZeit(i.zuletzt)) : ' · noch keine Kopie') + '</p>' +
       (i.fehler ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(i.fehler) + '</div>' : '') +
       '<div class="leiste"><button class="btn" data-a="sich2Erlauben">' + sich2KnopfText() + '</button><button class="btn" data-a="sich2Waehlen">Anderen Ordner wählen …</button><button class="btn dezent" data-a="sich2Weg">Nicht mehr verwenden</button></div>'
@@ -269,7 +269,7 @@ AKT.maAnlegen = function () {
   if (dop) return toast('„' + m.name + '“ gibt es schon' + (dop.aktiv === false ? ' (inaktiv – Häkchen „Aktiv“ setzen)' : '') + '.', 'fehler');
   const ali = maAlias(m.name);
   if (ali) { const zz = finde('mitarbeiter', ali.zusammengefuehrtMit); return toast('„' + m.name + '“ wurde mit ' + (zz ? zz.name : 'einem anderen Mitarbeiter') + ' zusammengeführt und kann nicht neu angelegt werden.', 'fehler'); }
-  D.mitarbeiter.push(m); speichern(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
+  D.mitarbeiter.push(m); speichern(); entwurfLeeren(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
   const f = $('#maNeuV'); if (f) f.focus();
 };
 AKT.maSortieren = function (b) { const k = b.dataset.k; ui.maSort = { k: k, ab: ui.maSort && ui.maSort.k === k ? !ui.maSort.ab : false }; neuZeichnen(); };

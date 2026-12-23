@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.8.0-vorab.2';
+const VERSION = '1.8.0-vorab.3';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -486,10 +486,10 @@ async function datendateiImOrdner(dd) {
   try { return await dd.getFileHandle(DATEINAME); } catch (e) { return null; }
 }
 async function ordnerVorhanden(dir) { try { for await (const k of dir.keys()) { break; } return true; } catch (e) { return e.name !== 'NotFoundError'; } }
-async function ordnerOeffnen(dir) {
+async function ordnerOeffnen(dir, ohneStartdatei) {
   if (!(await zugriffErlaubt(dir, 'readwrite'))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
-  if (!(await istProgrammordner(dir)) && !confirm('Im Ordner „' + dir.name + '“ liegt keine Startdatei („MX Check starten.html“). Trotzdem als Programmordner verwenden?')) return;
   if (!(await uebungsordnerPruefen(dir))) return toast('„' + dir.name + '“ ist nicht der Übungsordner. Bitte den Ordner wählen, aus dem du dieses MX Check gestartet hast.', 'fehler');
+  if (!ohneStartdatei && !(await istProgrammordner(dir))) return falscherOrdner(dir);
   // 1.8.0: Den Übungsordner nie als Quelle für „Daten übernehmen?“ merken
   ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); if (CFG('UEBUNG')) await kvSet(UEBUNG_KEY + PROFIL, true); else await kvSet(ORDNER_GLOBAL, dir);
   // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
@@ -535,6 +535,16 @@ async function ordnerOeffnen(dir) {
     await neuAnlegen(text); toast('Daten übernommen. Das Original wurde nicht verändert.', 'ok');
   });
 }
+// 1.8.0: eigenes Fenster statt Rückfrage des Browsers, damit niemand aus Versehen den falschen Ordner bestätigt
+function falscherOrdner(dir) {
+  startFenster();
+  const f = async function (dlg, wert) {
+    try { await (wert === 'trotzdem' ? ordnerOeffnen(dir, true) : ordnerWaehlen()); } catch (e) { if (e.name !== 'AbortError') throw e; }
+  };
+  f.werte = ['trotzdem'];
+  dialog('<h3>Ist das der richtige Ordner?</h3><div class="hinweisbox pruefen"><b>Im Ordner „' + h(dir.name) + '“ liegt „MX Check starten.html“ nicht.</b><p>Wähle den Ordner, in dem du diese Datei geöffnet hast. Nicht den Ordner darüber und nicht „app“ oder „daten“ darin.</p></div>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Anderen Ordner wählen …</button><button class="btn" value="trotzdem" title="MX Check legt dort die Ordner „daten“ und „feedback“ an">Trotzdem verwenden</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', f);
+}
 async function ordnerWaehlen() {
   const alt = await kvGet(ORDNER_GLOBAL).catch(function () { return null; });
   const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
@@ -562,7 +572,7 @@ async function startDialog() {
     (ordnerWeg ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der bisherige Programmordner „' + h(ordnerWeg) + '“ wurde nicht mehr gefunden (umbenannt oder verschoben). Bitte den Ordner einmal neu wählen – die Daten darin werden automatisch übernommen.</div>' : '') +
     (fsOk && window.showDirectoryPicker ? (ordner ? '<button class="btn gross primaer" data-s="ordner">Starten<br><small>Programmordner „' + h(ordner.name) + '“</small></button>' :
       '<p>Wähle einmalig den <b>MX-Check-Programmordner</b> (der Ordner, in dem „MX Check starten.html“ liegt). Daten und Feedback werden dann automatisch in den Unterordnern „daten“ und „feedback“ gespeichert.</p>' +
-      '<button class="btn gross primaer" data-s="ordnerNeu">Programmordner wählen …</button>') +
+      '<div class="mitfrage"><button class="btn gross primaer" data-s="ordnerNeu">Programmordner wählen …</button>' + frage('start') + '</div>') +
       '<details class="weitere"><summary>Weitere Möglichkeiten</summary>' +
       (ordner ? '<button class="btn gross" data-s="ordnerNeu">Anderen Programmordner wählen …</button>' : '') +
       (letzter ? '<button class="btn gross" data-s="letzte">Zuletzt verwendete Datendatei direkt öffnen<br><small>' + h(letzter.name) + '</small></button>' : '') +

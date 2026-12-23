@@ -18,12 +18,13 @@ function route() {
   if (location.hash !== letzteAnsicht) ui.melderSort = null; // jede Liste beginnt in der normalen Reihenfolge (Gruppe, Melder)
   const y = window.scrollY;
   const gleich = location.hash === letzteAnsicht; const vorher = letzteAnsicht;
-  const fokus = gleich ? fokusMerken() : '';
+  const fokus = gleich ? fokusMerken() : '', entwurf = gleich ? entwurfMerken() : [];
   const tabScroll = gleich ? $$('#main .tabwrap, #main .stdwrap').map(function (t) { return [t.scrollTop, t.scrollLeft]; }) : [];
   let fehler = null;
   try { $('#main').innerHTML = v.apply(null, parts.slice(1)); } catch (e) { fehler = e; if (window.reportError) reportError(e); else console.error(e); $('#main').innerHTML = fehlerSeite(e); }
   if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
-  if (!fehler) { plMessen(); planMessen(); }
+  entwurf.forEach(function (x) { const e = document.getElementById(x[0]); if (e) e.value = x[1]; });
+  if (!fehler) { plMessen(); planMessen(); stdMessen(); }
   statusAnzeigen();
   if (bereich === 'einstellungen') sicherungInfoZeigen();
   if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -44,6 +45,10 @@ function fokusMerken() {
   const d = Array.prototype.filter.call(a.attributes, function (x) { return (/^data-/.test(x.name) && x.name !== 'data-wert' && x.name !== 'data-v') || x.name === 'href'; });
   return d.length ? a.tagName.toLowerCase() + d.map(function (x) { return '[' + x.name + '="' + CSS.escape(x.value) + '"]'; }).join('') + (a.dataset.v != null ? '[data-v="' + CSS.escape(a.dataset.v) + '"]' : '') : '';
 }
+// 1.8.0: Felder mit data-entwurf speichern erst über einen Knopf („Anlegen“, „Übernehmen“). Zeichnet MX Check die Seite inzwischen neu,
+// weil ein Kollege gespeichert hat, bleibt stehen, was schon getippt ist. Nach dem Übernehmen leert entwurfLeeren() sie.
+function entwurfMerken() { return $$('#main [data-entwurf]').filter(function (e) { return e.value; }).map(function (e) { return [e.id, e.value]; }); }
+function entwurfLeeren() { $$('#main [data-entwurf]').forEach(function (e) { e.value = ''; }); }
 function fokusZurueck(s) { const e = s && $('#main ' + s); if (e) e.focus({ preventScroll: true }); }
 // Neue Seite: weiter geht es im Inhalt (Überschrift, im Hauptmenü die Suche), nicht oben in der Kopfzeile.
 // Nur der Reiter gewechselt (Einstellungen, Zentrale, Mitarbeiter im Stundenblatt): Fokus bleibt auf dem Reiter.
@@ -326,7 +331,7 @@ function auftraegeDerPruefung(p) {
   const zusatz = au.filter(function (a) { return !istHauptauftrag(a); }).sort(function (x, y) { return (x.beginn || '').localeCompare(y.beginn || '') || String(x.auftragsnummer || '').localeCompare(String(y.auftragsnummer || '')); });
   return { haupt: haupt, zusatz: zusatz, alle: haupt.concat(zusatz) };
 }
-// Auswahl „Gehört zu Prüfung“ (1.2.1): offene + laufendes/letztes Jahr, neueste oben; Rest hinter „Ältere Prüfungen …“
+// Auswahl „Gehört zur Prüfung“ (1.2.1): offene + laufendes/letztes Jahr, neueste oben; Rest hinter „Ältere Prüfungen …“
 function pruefungOpt(p) { return { v: p.id, t: pruefungTitel(p) + (p.status === 'abgeschlossen' ? ' (abgeschlossen)' : '') }; }
 function pruefungAuswahl(kid, wert, bind, attr) {
   const pr = pruefungenVon(kid), j = aktJahr();
@@ -479,7 +484,7 @@ VIEWS.zentrale = function (id, modusZ) {
     '<div class="leiste"><label class="btn' + (z.melder.length ? '' : ' primaer') + '">Aufbau aus Projektreport (PDF) übernehmen …<input type="file" accept=".pdf" hidden data-import="' + id + '"></label>' + frage('report') +
     '<button class="btn" data-a="zeileNeu" data-id="' + id + '">+ Zeile</button>' + suche + '</div>' +
     (z.melder.length ? tauschHinweis(z.melder) : '') +
-    (zeilen.length ? '<div class="leiste klein bulk">Für ' + (f ? 'alle ' + zeilen.length + ' gefundenen' : 'alle ' + zeilen.length) + ' Zeilen setzen: <b>Einbau</b> <input id="bulkEinbau" placeholder="MM/JJJJ" style="width:80px"> Ebene <input id="bulkEbene" style="width:80px"> <button class="btn" data-a="bulkSetzen" data-id="' + id + '">Übernehmen</button> <span class="hinweis">Tipp: erst oben suchen (z. B. eine Gruppe), dann nur diese setzen.</span></div>' : '') +
+    (zeilen.length ? '<div class="leiste klein bulk">Für ' + (f ? 'alle ' + zeilen.length + ' gefundenen' : 'alle ' + zeilen.length) + ' Zeilen setzen: <b>Einbau</b> <input id="bulkEinbau" data-entwurf placeholder="MM/JJJJ" style="width:80px"> Ebene <input id="bulkEbene" data-entwurf style="width:80px"> <button class="btn" data-a="bulkSetzen" data-id="' + id + '">Übernehmen</button> <span class="hinweis">Tipp: erst oben suchen (z. B. eine Gruppe), dann nur diese setzen.</span></div>' : '') +
     (gw.length ? '<details class="karte"' + (ui.gwOffen ? ' open' : '') + ' data-gw><summary><b>Grenzwertgruppen</b> – Anzahl Melder je Gruppe (' + gw.length + ' Gruppen, nicht im Report enthalten)</summary><table class="liste kompakt"><thead><tr><th>Gruppe</th><th>Modul / Linie</th><th>Bezeichnung</th><th>Anzahl Melder</th></tr></thead><tbody>' +
       gw.map(function (g) { return '<tr><td>' + h(g.gruppe) + '</td><td>' + h(g.modul) + ' / ' + h(g.linie) + '</td><td>' + h(g.text) + '</td><td><input type="number" min="0" max="99" style="width:60px" data-gw="' + id + ':' + g.gruppe + '" value="' + g.anzahl + '"></td></tr>'; }).join('') + '</tbody></table></details>' : '') +
     '<div class="tabwrap"><table class="liste eingabe"><thead><tr><th>Relais</th><th>Stgrp</th><th>Gruppe</th><th>Melder</th><th>Typ</th><th>Einbau (MM/JJJJ)</th><th>Tausch bis</th><th>Ebene</th><th>Ort</th><th>Modul</th><th>Loop</th><th>Adresse</th><th>Bemerkung (dauerhaft)</th><th></th></tr></thead><tbody>' +
@@ -572,6 +577,11 @@ VIEWS.pruefung = function (id) {
 };
 
 // Prüfliste einer Zentrale für ein Jahr
+// Warum ein Melder nicht prüfbar war, alle Quartale. Derselbe Text in der Prüfliste und im Export (dort hinter der Bemerkung).
+function nmText(pj, rid) {
+  const hk = pj.haken[rid] || {};
+  return [1, 2, 3, 4].filter(function (n) { return hk[n] === 'nm'; }).map(function (n) { const g = (pj.nmGrund || {})[rid + '_' + n]; return n + 'Q nicht prüfbar' + (g ? ': ' + g : ''); }).join('; ');
+}
 function pruefjahr(z, jahr) {
   const pj = z.pruefjahre[jahr] = z.pruefjahre[jahr] || {};
   pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {}; return pj;
@@ -625,18 +635,18 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
     (art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten in ' + aq + 'Q abhaken</button>' : '') +
     (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-art="' + h(art) + '" data-v="0" title="Gilt nur für die angezeigten Zeilen">Haken in ' + aq + 'Q zurücksetzen …</button>') +
     '<button class="btn schub" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '" title="Original-Vorlage">Excel</button><button class="btn" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></div></div>' +
-    '<p class="hinweis">' + (pr && !zu ? 'Bearbeitbar ist ' + aq + 'Q (' + h(pr.art) + '), die anderen Quartale sind nur zum Ansehen. ' : '') + (art === 'Inspektion' ? 'Haken neben der Gruppe und grauer Hintergrund = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich; die Begründung steht im Export in der Bemerkung.</p>' +
+    '<p class="hinweis">' + (pr && !zu ? 'Bearbeitbar ist ' + aq + 'Q (' + h(pr.art) + '), die anderen Quartale sind nur zum Ansehen. ' : '') + (art === 'Inspektion' ? 'Haken neben der Gruppe und grauer Hintergrund = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich; die Begründung steht darunter in Grau und im Export in der Bemerkung.</p>' +
     sortHinweis() + '<div class="tabwrap seite"><table class="liste pruef"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort']) + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + sortKoepfe(['modul', 'loop', 'adresse'], { adresse: 'Adr.' }) + '<th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>' +
     sortiert.map(function (r, i) {
       const hk = pj.haken[r.id] || {}; const g = gruppenSchluessel(r);
-      const gOk = art === 'Inspektion' && gruppeOk[g];
+      const gOk = art === 'Inspektion' && gruppeOk[g], nmT = nmText(pj, r.id);
       return '<tr class="art-' + r.art + (hk[aq] ? ' erledigt' : '') + gkl[i] + (gOk && !hk[aq] ? ' gruppeok' : '') + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td class="nowrap">' + h(r.gruppe) + (gOk && (!i || gruppenSchluessel(sortiert[i - 1]) !== g) ? '<span class="gok" title="In dieser Gruppe ist schon ein Melder geprüft">' + ICONS.haken + '</span>' : '') + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td class="ort">' + h(r.ort) + '</td>' +
         [1, 2, 3, 4].map(function (n) {
           const nm = hk[n] === 'nm'; const grund = (pj.nmGrund || {})[r.id + '_' + n] || '';
           if (!bearb(n)) return '<td class="q nurlesen"><span class="haken fix' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '"' + (nm && grund ? ' title="Prüfen nicht möglich: ' + h(grund) + '"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</span></td>';
           return '<td class="q ' + (aq === n ? 'akt' : '') + '"><button class="haken' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '" data-a="haken" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '"' + (nm ? ' title="Prüfen nicht möglich' + (grund ? ': ' + h(grund) : '') + ' – Klick entfernt"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</button>' +
             (aq === n && !hk[n] ? '<button class="nmknopf" data-a="nichtMoeglich" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '" title="Prüfen nicht möglich">n.m.</button>' : '') + '</td>'; }).join('') +
-        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"' + (nurLesen ? ' class="gesperrt" readonly tabindex="-1" title="Nur ansehen"' : '') + '></td></tr>';
+        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"' + (nurLesen ? ' class="gesperrt" readonly tabindex="-1" title="Nur ansehen"' : '') + '>' + (nmT ? '<small class="nmtext" title="' + h(nmT) + '">' + h(nmT) + '</small>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
 };
 
@@ -665,7 +675,7 @@ VIEWS.auftrag = function (id) {
     '<div class="karte"><div class="raster">' +
     feld('Auftragsnummer', inp(B + 'auftragsnummer', a.auftragsnummer, 'text', 'placeholder="z. B. 991234567"')) + feld('Beschreibung (was steckt hinter der Nummer?)', '<textarea rows="2" data-b="' + B + 'beschreibung" placeholder="z. B. Wartung BMA Halle 3, Austausch Melder Gruppe 12 …">' + h(a.beschreibung || '') + '</textarea>', 'breit') + feld('Art', sel(B + 'art', a.art, AUFTRAGSARTEN)) +
     feld('Zentrale', sel(B + 'zentraleId', a.zentraleId, zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –')) +
-    feld('Gehört zu Prüfung', pruefungAuswahl(a.kundeId, a.pruefungId, B + 'pruefungId')) +
+    feld('Gehört zur Prüfung', pruefungAuswahl(a.kundeId, a.pruefungId, B + 'pruefungId')) +
     feld('Richtzeit (Std.)', inp(B + 'richtzeit', a.richtzeit, 'number', 'step="0.5" min="0"')) + feld('Status', sel(B + 'status', a.status, STATUS)) +
     feld('Beginn', inp(B + 'beginn', a.beginn, 'date')) + feld('Ende', inp(B + 'ende', a.ende, 'date')) + feld('Notiz', inp(B + 'notiz', a.notiz), 'breit') +
     '</div></div>' +
@@ -718,7 +728,8 @@ VIEWS.stunden = function (pid, maId) {
   if (!p) p = { id: au.id, kundeId: au.kundeId, beginn: au.beginn, ende: au.ende, art: 'Auftrag', nurAuftrag: true };
   // Mitarbeiter mit Zeiten auch zeigen
   alleA.forEach(function (a) { a.zeiten.forEach(function (z) { if (!team.some(function (m) { return m.id === z.mitarbeiterId; })) { const m = finde('mitarbeiter', z.mitarbeiterId); if (m) team.push(m); } }); });
-  const ma = finde('mitarbeiter', maId) || team[0];
+  const ich = benutzerMa(benutzer()); // 1.8.0: wer oben rechts steht, ist vorausgewählt, sonst der erste
+  const ma = finde('mitarbeiter', maId) || (ich && team.find(function (m) { return m.id === ich.id; })) || team[0];
   let html = pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt'], p.nurAuftrag ? ['#/auftrag/' + au.id, 'Auftrag ' + (au.auftragsnummer || '')] : ['#/pruefung/' + p.id, pruefungKurz(p)]]) +
     '<h2>Stundenblatt <small>' + (p.nurAuftrag ? h(au.art) + 'auftrag ' + h(au.auftragsnummer || '') : h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr) + '</small></h2>';
   const maZu = sel('', '', aktiveMA().filter(function (m) { return !team.some(function (t) { return t.id === m.id; }); }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter', 'data-stdma="' + pid + '"');
@@ -733,7 +744,9 @@ VIEWS.stunden = function (pid, maId) {
     if (!we || ui.stdWE || alleA.some(function (a) { return a.zeiten.some(function (z) { return z.datum === t && z.mitarbeiterId === ma.id; }); })) tage.push(t); }
   html += '<div class="leiste mareiter">' + team.map(function (m) {
     const s = alleA.reduce(function (t, a) { return t + stdVonMa(a, m.id); }, 0);
-    return '<a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" data-ma="' + m.id + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>'; }).join('') + maZu + '</div>' +
+    const mitZeit = alleA.some(function (a) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m.id; }); });
+    return '<span class="mareit"><a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" data-ma="' + m.id + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>' +
+      (mitZeit ? '' : '<button type="button" class="x" data-a="stdMaWeg" data-id="' + pid + '" data-m="' + m.id + '" title="' + h(m.name) + ' entfernen (noch keine Zeiten gebucht)" aria-label="' + h(m.name) + ' entfernen">×</button>') + '</span>'; }).join('') + maZu + '</div>' +
     '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
     wochenKnoepfe([1, 2, 3, 4], wochen, 'stdWochen') +
     '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
@@ -750,8 +763,10 @@ VIEWS.stunden = function (pid, maId) {
     return '<tr data-auf="' + a.id + '"><td class="fix f1"><b>' + h(label) + '</b></td><td class="fix f2"><a href="#/auftrag/' + a.id + '">' + h(auftragNr(a)) + '</a><br><small>' + h(a.beschreibung || (z ? z.name || '' : a.art)) + '</small></td><td class="fix f3 r"><b class="zsum">' + zahl(sum) + '</b><br><small class="agsum" title="Auftrag gesamt: alle Mitarbeiter">alle: ' + zahl(ist(a)) + '</small></td>' +
       tage.map(function (t) {
         const e = a.zeiten.find(function (x) { return x.datum === t && x.mitarbeiterId === ma.id; });
-        return '<td class="t0"><input class="sv" data-d="' + t + '" data-f="von" value="' + h(e ? e.von : '') + '"></td><td><input class="sv" data-d="' + t + '" data-f="bis" value="' + h(e ? e.bis : '') + '"></td>' +
-          '<td><select class="sv" data-d="' + t + '" data-f="pause">' + ['', 0, 15, 30, 45, 60, 75, 90].map(function (v) { return '<option value="' + v + '"' + ((e ? String(e.pauseMin) : '') === String(v) ? ' selected' : '') + '>' + (v === '' ? '' : v) + '</option>'; }).join('') + '</select></td>' +
+        const hk = halbSchluessel(a.id, ma.id, t), w = e || stdHalb()[hk] || {}; if (e) delete stdHalb()[hk];
+        const f = function (n) { return '<input class="sv' + (e ? '' : halbKlasse(w, n)) + '" data-d="' + t + '" data-f="' + n + '" value="' + h(w[n] || '') + '">'; };
+        return '<td class="t0">' + f('von') + '</td><td>' + f('bis') + '</td>' +
+          '<td><select class="sv" data-d="' + t + '" data-f="pause">' + ['', 0, 15, 30, 45, 60, 75, 90].map(function (v) { return '<option value="' + v + '"' + ((e ? String(e.pauseMin) : w.pause || '') === String(v) ? ' selected' : '') + '>' + (v === '' ? '' : v) + '</option>'; }).join('') + '</select></td>' +
           '<td class="std" data-std="' + t + '">' + (e ? zahl(e.std) : '') + '</td>';
       }).join('') + '</tr>';
   };
@@ -775,6 +790,27 @@ function stdSummen() {
   const ge = $('#stdGesamt'); if (ge) ge.textContent = zahl(g);
   const tab = $('.mareiter .aktivbtn small'); if (tab) { const maId = tb.dataset.ma; const all = alle('auftraege').filter(function (x) { return $('tr[data-auf="' + x.id + '"]', tb); }); tab.textContent = zahl(all.reduce(function (t, x) { return t + stdVonMa(x, maId); }, 0)) + ' h'; }
 }
+// 1.8.0: Eine halbe Zeit (nur „Von“ oder „Bis“, auch vertippt) steht nicht in den Daten, nur auf dem Bildschirm. Damit sie beim Neuzeichnen
+// nicht verschwindet, merkt sie sich MX Check je Auftrag, Mitarbeiter und Tag, solange dieselben Daten offen sind.
+const halbeZeiten = new WeakMap();
+function stdHalb() { if (!halbeZeiten.has(D)) halbeZeiten.set(D, {}); return halbeZeiten.get(D); }
+function halbSchluessel(aid, maId, d) { return aid + '|' + maId + '|' + d; }
+// fehlende Hälfte gelb, Vertipptes rot
+function halbKlasse(w, n) { return zeitNorm(w[n]) === null ? ' fehlerfeld' : !w[n] && (w.von || w.bis) ? ' unvollst' : ''; }
+AKT.stdMaWeg = function (b) {
+  const id = b.dataset.id, m = b.dataset.m, p = finde('pruefungen', id), au = p && !p.geloescht ? auftraegeDerPruefung(p).alle : [finde('auftraege', id)];
+  if (au.some(function (a) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m; }); })) return neuZeichnen(); // ein Kollege hat inzwischen gebucht
+  Object.keys(stdHalb()).forEach(function (k) { if (au.some(function (a) { return k.indexOf(halbSchluessel(a.id, m, '')) === 0; })) delete stdHalb()[k]; });
+  if (location.hash === '#/stunden/' + id + '/' + m) { history.replaceState(null, '', '#/stunden/' + id); letzteAnsicht = location.hash; }
+  if (p && !p.geloescht) AKT.maVonPruefung(b); else AKT.maVomAuftrag(b);
+  const f = $('.mareiter .aktivbtn'); if (f) f.focus({ preventScroll: true });
+};
+// Die festen Spalten stehen beim seitlichen Schieben genau hintereinander, egal wie breit Zentrale und Auftrag sind
+function stdMessen() {
+  const t = $('table.stdblatt'); if (!t) return; const w = function (n) { return $('thead .f' + n, t).offsetWidth; };
+  t.style.setProperty('--f2', w(1) + 'px'); t.style.setProperty('--f3', w(1) + w(2) + 'px');
+}
+window.addEventListener('resize', function () { if (D) stdMessen(); });
 function stdZelleSpeichern(tr, d, maId) {
   const a = finde('auftraege', tr.dataset.auf);
   const vonEl = $('input[data-d="' + d + '"][data-f="von"]', tr), bisEl = $('input[data-d="' + d + '"][data-f="bis"]', tr), pEl = $('select[data-d="' + d + '"][data-f="pause"]', tr);
@@ -782,6 +818,8 @@ function stdZelleSpeichern(tr, d, maId) {
   const von = zeitNorm(vonEl.value), bis = zeitNorm(bisEl.value);
   const i = a.zeiten.findIndex(function (z) { return z.datum === d && z.mitarbeiterId === maId; });
   const stdTd = $('td[data-std="' + d + '"]', tr);
+  const hk = halbSchluessel(a.id, maId, d), halb = { von: vonEl.value, bis: bisEl.value, pause: pEl.value };
+  if (!(von && bis) && (halb.von || halb.bis)) { stdHalb()[hk] = halb; [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); }); } else delete stdHalb()[hk];
   if (von && bis) {
     // 1.7.0: Pause nur beim ersten Auftrag des Tages vorbelegt, sonst zählte sie bei jedem weiteren noch einmal
     if (pEl.value === '') pEl.value = i >= 0 ? String(a.zeiten[i].pauseMin || 0) : alle('auftraege').some(function (x) { return x.zeiten.some(function (z) { return z.datum === d && z.mitarbeiterId === maId; }); }) ? '0' : '30';
@@ -795,7 +833,7 @@ function stdZelleSpeichern(tr, d, maId) {
   } else if (i >= 0) {
     // Von oder Bis gelöscht/ungültig: Eintrag entfernen (vorher blieb der alte Wert gespeichert und zählte weiter im Ist)
     zeitEntfernen(a, i); stdTd.textContent = ''; touch(a);
-    if (!von && !bis) pEl.value = ''; else [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); });
+    if (!halb.von && !halb.bis) pEl.value = '';
   } else stdTd.textContent = '';
   stdSummen(); ueberAnzeigen(); stdGeplant();
 }

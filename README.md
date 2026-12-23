@@ -7,7 +7,7 @@ Aktuelle Version: siehe [Releases](https://github.com/SaschOr/mx-check/releases)
 ## Starten
 
 1. Unter [Releases](https://github.com/SaschOr/mx-check/releases/latest) das Zip `MX-Check_vX.Y.Z.zip` herunterladen.
-2. Entpacken, z. B. auf den USB-Stick.
+2. Entpacken, z. B. nach `D:\Meine Tools\MX Check` oder auf einen USB-Stick. Nicht im Ordner „Downloads“ lassen, dort liegen dann auch die Daten.
 3. **MX Check starten.html** in Edge oder Chrome öffnen. Läuft komplett offline.
 
 Bedienung: [Anleitung.txt](Anleitung.txt)

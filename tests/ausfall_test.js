@@ -65,7 +65,8 @@ const { ok, ende } = H.zaehler(); const warte = ms => new Promise(r => setTimeou
   // --- D: MX Check schließen, solange die Datei weg ist → nächster Start übernimmt
   await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); await kvSet(ORDNER_KEY, await root.getDirectoryHandle('prog')); });
   page.removeAllListeners('dialog'); page.on('dialog', d => d.accept());
-  await page.goto(base); await page.waitForSelector('[data-s="ordner"]'); await page.click('[data-s="ordner"]'); await warte(2500); await zu();
+  await page.goto(base); await page.waitForSelector('[data-s="ordner"]'); await page.click('[data-s="ordner"]'); await warte(1500);
+  ok(/liegt „MX Check starten.html“ nicht/.test(await page.textContent('#dialog[open]')) && await page.evaluate(() => !D), 'Ordner ohne Startdatei: eigenes Fenster statt Rückfrage des Browsers'); await page.click('#dialog[open] button[value="trotzdem"]'); await warte(2500); await zu();
   const d2 = await page.evaluate(() => MXApp.daten.kunden[1].name); t = await toasts();
   ok(d2 === 'Zweite Änderung' && t.some(x => /Nicht gespeicherte Änderungen vom letzten Mal/.test(x.text)), 'Neustart übernimmt Änderungen aus dem Browser: ' + d2);
   await page.evaluate(() => document.querySelectorAll('#toastStapel .toast').forEach(t => t.remove()));
