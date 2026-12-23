@@ -492,6 +492,9 @@ function kundeRecZusammen(lok, fr) {
   const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, ng = ohneDoppelte((lok.nichtGleich || []).concat(fr.nichtGleich || []));
   return ng.length > (neuer.nichtGleich || []).length ? Object.assign({}, neuer, { nichtGleich: ng }) : neuer;
 }
+// 1.8.0: Datensatz an Ort und Stelle ersetzen. Wer ihn gerade in der Hand hat (offenes Fenster), arbeitet dann mit dem neuen Stand
+// weiter statt mit einer Kopie, die niemand mehr speichert.
+function recErsetzen(k, i, neu) { const alt = D[k][i]; if (alt === neu) return; Object.keys(alt).forEach(function (x) { delete alt[x]; }); Object.assign(alt, neu); }
 function zusammenfuehren(fremd) {
   fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
   const V = verweiseSammeln(D, fremd), D0 = { }; VERWEIS_ARTEN.forEach(function (k) { D0[k] = D[k]; }); // 1.6.2: zusammengeführte Kunden
@@ -499,12 +502,12 @@ function zusammenfuehren(fremd) {
   KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
     const i = D[k].findIndex(function (x) { return x.id === r.id; });
     if (i < 0) { D[k].push(r); stat.neu++; }
-    else if (VERWEIS_ARTEN.indexOf(k) >= 0 && istVerweis(D[k][i]) !== istVerweis(r)) { if (istVerweis(r)) { D[k][i] = r; stat.aktualisiert++; } } // ein Verweis bleibt immer erhalten
-    else if (k === 'kunden') { const erg = kundeRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { D[k][i] = erg; stat.aktualisiert++; } }
-    else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { D[k][i] = r; stat.aktualisiert++; }
+    else if (VERWEIS_ARTEN.indexOf(k) >= 0 && istVerweis(D[k][i]) !== istVerweis(r)) { if (istVerweis(r)) { recErsetzen(k, i, r); stat.aktualisiert++; } } // ein Verweis bleibt immer erhalten
+    else if (k === 'kunden') { const erg = kundeRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
+    else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
+    else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
+    else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
+    else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { recErsetzen(k, i, r); stat.aktualisiert++; }
   }); });
   const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
   mitarbeiterEntdoppeln(D);

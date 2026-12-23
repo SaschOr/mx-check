@@ -273,7 +273,7 @@ function fbDateiname(name, version) { return 'MX-Check-Feedback_' + String(name 
 function feedbackText(name, version) {
   const liste = alle('feedback').filter(function (f) { return name == null || ((f.name || '') === name && (f.version || '') === version); });
   return 'MX Check – Feedback' + (name != null ? ' von ' + name + ' · ' + version : '') + (CFG('TEST') ? ' (Testversion)' : '') + '\r\n' + '='.repeat(40) + '\r\n\r\n' + liste.sort(function (a, b) { return a.zeit.localeCompare(b.zeit); }).map(function (f, i) {
-    return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (f.erledigt ? ' · ERLEDIGT' : '') + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + (f.browser ? ' · ' + f.browser : '') + (f.darstellung ? '\r\nDarstellung: ' + f.darstellung : '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
+    return '#' + (i + 1) + ' ' + f.art + ' · ' + f.zeitText + (fbStand(f) === 'neu' ? '' : ' · ' + fbStandText(f).toUpperCase()) + '\r\nVon: ' + (f.name || '–') + ' · ' + (f.version || '') + (f.browser ? ' · ' + f.browser : '') + (f.darstellung ? '\r\nDarstellung: ' + f.darstellung : '') + '\r\nSeite: ' + f.seite + ' (' + f.ansicht + ')\r\n' + f.text.replace(/\n/g, '\r\n') + '\r\n';
   }).join('\r\n');
 }
 async function feedbackDateiSchreiben(neuWaehlen, f) {
@@ -373,15 +373,36 @@ function fbBildHinweis(ort, inAblage) {
   return 'Bildschirmfoto: ' + ort + (inAblage ? '\r\nDas Bild ist in der Zwischenablage – bitte hier mit Strg+V einfügen oder die Datei anhängen.' : '\r\nBitte die Bilddatei an diese Mail anhängen.');
 }
 function emlHinweis(n) { toast('Outlook-Mail erstellt: „' + n + '“ – im Download-Bereich anklicken, dann in Outlook auf Senden.', 'ok'); }
+// 1.8.0: Stand je Rückmeldung. `erledigt` bleibt für ältere Versionen dabei; hat eine ältere Version das Kästchen geändert, gilt das.
+const FB_STAENDE = { neu: 'Neu', geplant: 'Geplant', erledigt: 'Erledigt', abgelehnt: 'Abgelehnt' };
+const FB_SYMBOL = { neu: 'kreis', geplant: 'uhr', erledigt: 'haken', abgelehnt: 'strich' };
+function fbStand(f) { const s = FB_STAENDE[f.stand] ? f.stand : 'neu', fertig = s === 'erledigt' || s === 'abgelehnt'; return fertig === !!f.erledigt ? s : f.erledigt ? 'erledigt' : 'neu'; }
+function fbStandSetzen(f, s) { f.stand = s; f.erledigt = s === 'erledigt' || s === 'abgelehnt'; }
+function fbStandText(f) { const s = fbStand(f), v = String(f.standVersion || '').trim(); return s + (v && (s === 'geplant' || s === 'erledigt') ? ' in ' + v : ''); }
+// Eigene Rückmeldungen: über den Benutzer, bei älteren über den eingetragenen Namen. Ohne gewählten Namen zählt der zuletzt im Feedback eingetippte.
+function fbMeins(f) {
+  const b = benutzer(); if (!b) return !f.benutzerId && normText(f.name) === normText(lsLesen('mxflow-fbname') || ''); if (f.benutzerId === b.id) return true;
+  const m = benutzerMa(b); if (m && f.maId) return f.maId === m.id || (finde('mitarbeiter', f.maId) || {}).zusammengefuehrtMit === m.id;
+  return normText(f.name) === normText(benutzerName(b));
+}
+AKT.fbFilter = function (b) { ui.fbStand = b.dataset.v; neuZeichnen(); };
 function feedbackKarte() {
-  const fbAlle = alle('feedback').sort(function (a, b) { return b.zeit.localeCompare(a.zeit); });
-  const nErl = fbAlle.filter(function (f) { return f.erledigt; }).length;
-  const fb = ui.fbErledigte ? fbAlle : fbAlle.filter(function (f) { return !f.erledigt; });
-  return '<div class="karte"><h3>Feedback <small>(' + (fbAlle.length - nErl) + ' offen' + (nErl ? ', ' + nErl + ' erledigt' : '') + ')</small></h3>' +
-    (nErl ? '<label class="chk"><input type="checkbox" data-filterchk="fbErledigte"' + (ui.fbErledigte ? ' checked' : '') + '> Erledigte anzeigen</label>' : '') +
-    (fb.length ? '<div class="breitwrap"><table class="liste"><thead><tr><th>Zeit</th><th>Von</th><th>Art</th><th>Seite</th><th>Text</th><th>Erledigt</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
-      return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (f.browser ? '<br>' + h(f.browser) : '') + '</small></td><td>' + h(f.name || '–') + '</td><td>' + h(f.art) + '</td><td>' + h(f.seite) + (f.darstellung ? '<br><small>' + h(f.darstellung) + '</small>' : '') + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td><input type="checkbox" data-b="feedback:' + f.id + ':erledigt"' + (f.erledigt ? ' checked' : '') + '></td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table></div>' : (fbAlle.length ? '<p class="leer">Alles erledigt.</p>' : '<p class="leer">Noch kein Feedback. Oben rechts auf „Feedback“ klicken.</p>')) +
-    '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div></div>';
+  const dev = !!bEinst('entwickler'); // Entwicklermodus: alle Rückmeldungen, Stand setzen
+  const liste = alle('feedback').filter(function (f) { return dev || fbMeins(f); }).sort(function (a, b) { return b.zeit.localeCompare(a.zeit); });
+  const zahl = {}; liste.forEach(function (f) { const s = fbStand(f); zahl[s] = (zahl[s] || 0) + 1; });
+  const wahl = dev && zahl[ui.fbStand] ? ui.fbStand : '', fb = wahl ? liste.filter(function (f) { return fbStand(f) === wahl; }) : liste;
+  const knopf = function (v, t, n) { return '<button class="btn klein' + (v === wahl ? ' aktivbtn' : '') + '" data-a="fbFilter" data-v="' + v + '" aria-pressed="' + (v === wahl) + '"' + (n ? '' : ' disabled') + '>' + t + ' ' + n + '</button>'; };
+  const stand = function (f) {
+    const s = fbStand(f); if (!dev) return '<span class="tag fb-' + s + '">' + ICONS[FB_SYMBOL[s]] + h(fbStandText(f)) + '</span>';
+    return '<select data-fbstand="' + f.id + '" aria-label="Stand">' + Object.keys(FB_STAENDE).map(function (k) { return '<option value="' + k + '"' + (k === s ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>' +
+      (s === 'geplant' || s === 'erledigt' ? ' <input class="fbversion" data-b="feedback:' + f.id + ':standVersion" value="' + h(f.standVersion || '') + '" placeholder="Version" aria-label="Version" title="Version, zum Beispiel 1.9.0 (freiwillig)">' : '');
+  };
+  return '<div class="karte" id="fbKarte"><h3>' + (dev ? 'Feedback von allen' : 'Mein Feedback') + ' <small>(' + liste.length + ')</small></h3>' +
+    (dev ? '<div class="leiste">' + knopf('', 'Alle', liste.length) + Object.keys(FB_STAENDE).map(function (k) { return knopf(k, FB_STAENDE[k], zahl[k] || 0); }).join('') + '<span class="hinweis">Entwicklermodus, abschalten unter <a href="#/einstellungen/benutzer">Einstellungen</a>.</span></div>' : '') +
+    (fb.length ? '<div class="breitwrap"><table class="liste"><thead><tr><th>Zeit</th>' + (dev ? '<th>Von</th>' : '') + '<th>Art</th><th>Seite</th><th>Text</th><th>Stand</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
+      return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (dev && f.browser ? '<br>' + h(f.browser) : '') + '</small></td>' + (dev ? '<td>' + h(f.name || '–') + '</td>' : '') + '<td>' + h(f.art) + '</td><td>' + h(f.seite) + (dev && f.darstellung ? '<br><small>' + h(f.darstellung) + '</small>' : '') + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td class="nowrap">' + stand(f) + '</td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table></div>' :
+      '<p class="leer">' + (dev ? 'Noch kein Feedback.' : 'Noch kein Feedback von dir. Oben rechts auf „Feedback“ klicken.') + '</p>') +
+    (dev ? '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div>' : '') + '</div>';
 }
 AKT.feedback = function (b) {
   const technik = b && b.dataset && b.dataset.fehler ? 'Fehlermeldung: ' + b.dataset.fehler + ' (' + location.hash + ')' : ''; // von der Fehlerseite (1.7.0)
@@ -402,9 +423,10 @@ AKT.feedback = function (b) {
     const mitBild = $('#fbMitBild') ? $('#fbMitBild').checked : false; const b = mitBild ? bild : null;
     const inAblage = wert === 'mail' && b ? await bildInZwischenablage(b) : false;
     const jetzt = new Date();
-    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + zwei(jetzt.getHours()) + ':' + zwei(jetzt.getMinutes()), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), darstellung: darstellungInfo(), text: text, seite: titel, ansicht: location.hash, erledigt: false, geaendert: Date.now() };
+    const fbNeu = { id: uid(), zeit: jetzt.toISOString(), zeitText: de(iso(jetzt)) + ' ' + zwei(jetzt.getHours()) + ':' + zwei(jetzt.getMinutes()), art: $('#fbArt').value, name: name, version: VERSION_TEXT, browser: browserInfo(), darstellung: darstellungInfo(), text: text, seite: titel, ansicht: location.hash, stand: 'neu', erledigt: false, geaendert: Date.now() };
     const ort = wert === 'eml' && !ordnerHandle ? null : await fbBildSpeichern(fbNeu, b); if (ort) fbNeu.bild = ort; // ohne Programmordner steckt das Bild nur im Outlook-Anhang
-    D.feedback.push(fbNeu); speichern();
+    { const b2 = benutzer(), m = benutzerMa(b2); if (b2 && normText(name) === normText(benutzerName(b2))) { fbNeu.benutzerId = b2.id; if (m) fbNeu.maId = m.id; } } // unter anderem Namen geschickt: gehört dem
+    D.feedback.push(fbNeu); speichern(); if (/^#\/daten/.test(location.hash)) neuZeichnen();
     let n = null; try { n = await feedbackDateiSchreiben(false, fbNeu); } catch (e) { /* Datei optional */ }
     if (wert === 'eml') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } const en = await fbEmlOeffnen(fbNeu, b); emlHinweis(en); }
     else if (wert === 'mail') { try { await jetztSpeichern(); } catch (e) { /* ignorieren */ } fbMailOeffnen(fbNeu, fbBildHinweis(ort, inAblage)); toast('Feedback gespeichert, E-Mail wird geöffnet' + (inAblage ? ' – Bild mit Strg+V einfügen' : ''), 'ok'); }
@@ -414,7 +436,7 @@ AKT.feedback = function (b) {
   dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit, Browser (' + h(browserInfo()) + ') und Darstellung (' + h(darstellungInfo()) + ') gespeichert.</p>' +
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
     feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || lsLesen('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
-    feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option></select>') +
+    feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option><option>Sonstiges</option></select>') +
     feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?">' + (technik ? '\n\n' + h(technik) : '') + '</textarea>') +
     '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
     '<div id="fbBildBox"><p class="hinweis">Bild der aktuellen Seite wird erstellt …</p></div>' +
@@ -450,7 +472,7 @@ AKT.ordnerVerbinden = async function () {
     const fh = await datendateiImOrdner(dd);
     const vorher = ordnerHandle; ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir); if (vorher) await kvSet(ORDNER_GLOBAL + '_vorher', vorher);
     if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await esAusOrdner(); await jetztSpeichern(); return dateiLaden(fh); }
-    await esAusOrdner(); await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); neuZeichnen();
+    await esAusOrdner(); await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); offenStarten(); neuZeichnen();
     toast('Daten in „' + dir.name + '/daten“ übernommen. Ab jetzt wird dort gespeichert.', 'ok');
   } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); }
 };
@@ -701,6 +723,7 @@ function namensWahlLesen() {
 }
 function benutzerSetzen(w) {
   if (!w) return null;
+  ES.aktuellVon = geraet(); // 1.8.0: an welchem PC der Name gewählt wurde
   if (w.ohne) { ES.aktuell = ''; ES.spaeter = true; esSpeichern(); designAnwenden(); kopfBenutzer(); benutzerGewechselt(); return null; }
   let b = w.benutzerId ? ES.benutzer.find(function (x) { return x.id === w.benutzerId; }) : null;
   if (!b) {
@@ -725,7 +748,7 @@ function benutzerSetzen(w) {
   return b;
 }
 // Seiten, die von Benutzer-Einstellungen abhängen (Einstellungen, Anordnung der Bereiche), gleich neu zeigen
-function benutzerGewechselt() { if (D && /^#\/(einstellungen|kunde|pruefung|pruefliste|stunden)/.test(location.hash)) neuZeichnen(); }
+function benutzerGewechselt() { if (D && /^#\/(menu|daten|einstellungen|kunde|pruefung|pruefliste|stunden)/.test(location.hash || '#/menu')) neuZeichnen(); offenBlick(); }
 // Erstes Öffnen (auch nach dem Update auf 1.4.0): Name + Hinweis zur Datensicherung, danach „Was ist neu“
 function hinweisVerstanden() { const b = benutzer(); return b ? !!b.hinweisVerstanden : !!ES.verstandenOhneName; }
 function nachDemStart(vorherV) {

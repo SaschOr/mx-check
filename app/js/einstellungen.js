@@ -31,7 +31,9 @@ const EINST_ANSICHT = {
       (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +
       '<p class="hinweis">Das Datum des letzten Exports gehört zu den Daten (Datendatei), die Erinnerung selbst zum Benutzer.</p></div>' +
       '<div class="karte"><h3>Datenimport</h3><p>Beim Import werden die Prüflisten-Haken je Melder abgeglichen: Haken beider Seiten bleiben erhalten. Hat derselbe Melder auf beiden Seiten verschiedene Einträge, gilt der neuere.</p>' +
-      '<label class="chk blockchk"><input type="checkbox" data-einst="importAbweichungen"' + (einst('importAbweichungen') !== false ? ' checked' : '') + '> Nach dem Import eine kurze Liste der abweichenden Haken zeigen</label></div>';
+      '<label class="chk blockchk"><input type="checkbox" data-einst="importAbweichungen"' + (einst('importAbweichungen') !== false ? ' checked' : '') + '> Nach dem Import eine kurze Liste der abweichenden Haken zeigen</label></div>' +
+      '<div class="karte"><h3>Entwicklermodus</h3><p>Zeigt unter <a href="#/daten">Daten</a> das Feedback von allen statt nur dein eigenes. Dort lässt sich auch der Stand setzen (neu, geplant, erledigt, abgelehnt). Zum Arbeiten nicht nötig.</p>' +
+      '<label class="chk blockchk"><input type="checkbox" data-einst="entwickler"' + (bEinst('entwickler') ? ' checked' : '') + '> Entwicklermodus einschalten</label></div>';
   },
   ordner: function () {
     return '<div class="karte"><h3>Programmordner</h3>' + (ordnerHandle ? '<p>Verbunden mit <b>' + h(ordnerHandle.name) + '</b>. Daten in „daten“, Einstellungen in „daten/einstellungen.json“, Sicherungen in „daten/sicherungen“, Feedback in „feedback“.</p>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Kein Programmordner verbunden. Empfohlen: einmal den Ordner wählen, in dem „MX Check starten.html“ liegt. Die aktuellen Daten werden dorthin übernommen. Bis dahin gelten die Einstellungen nur in diesem Browser.</div>') +
@@ -214,13 +216,13 @@ async function sichWiederherstellenDialog(txt, titel) {
     '<table class="liste sichvergleich"><thead><tr><th></th><th class="r">Sicherung</th><th class="r">Jetzt</th></tr></thead><tbody>' + s.map(function (x, i) {
       const anders = String(x[1]) !== String(j[i][1]); return '<tr' + (anders ? ' class="anders"' : '') + '><td>' + h(x[0]) + '</td><td class="r">' + h(x[1]) + '</td><td class="r">' + h(j[i][1]) + '</td></tr>';
     }).join('') + '</tbody></table>' +
-    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' Andere offene MX-Check-Fenster vorher schließen.</div>' +
+    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' ' + (offenWer() ? '<b>' + h(offenWer()) + (/ und /.test(offenWer()) ? ' haben' : ' hat') + ' die Daten gerade offen.</b> Dort zuerst MX Check schließen, sonst kommen die neueren Einträge von dort wieder dazu.' : 'Andere offene MX-Check-Fenster vorher schließen.') + '</div>' +
     '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="ok">Wiederherstellen</button></div>', async function () {
     const gesichert = await standSichern('vor-wiederherstellen'); if (!gesichert) return;
     const letzterExport = D.meta.letzterExport;
     D = neu; D.meta.appVersion = VERSION;
     if (letzterExport && (!D.meta.letzterExport || letzterExport > D.meta.letzterExport)) D.meta.letzterExport = letzterExport;
-    await jetztSpeichern(); neuZeichnen(); exportBandZeigen();
+    await jetztSpeichern({ ersetzen: true }); neuZeichnen(); exportBandZeigen();
     toast('Sicherung wiederhergestellt. Der vorherige Stand liegt in ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'den Downloads (' + gesichert + ')') + '.', 'ok');
   });
 }
@@ -242,6 +244,7 @@ document.addEventListener('change', function (e) {
   const k = el.dataset.einst;
   if (k === 'schrift') { bEinstSetzen('schrift', el.value); schriftAnwenden(); return; }
   if (k === 'design') return designSetzen(el.value);
+  if (k === 'entwickler') { bEinstSetzen(k, el.checked); return; }
   if (!D) return;
   if (k === 'importAbweichungen') { einstSetzen(k, el.checked); return; }
   if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }

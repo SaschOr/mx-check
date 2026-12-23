@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.7.2';
+const VERSION = '1.8.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -204,8 +204,15 @@ function esSpeichern() {
 }
 async function esInOrdner() {
   if (!ordnerHandle) return;
-  try { await dateiSchreiben(await unterordner('daten'), ES_DATEI, JSON.stringify(ES, null, 1)); } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); }
+  try {
+    const dd = await unterordner('daten');
+    // 1.8.0: Arbeiten mehrere PCs im selben Ordner, erst die Einstellungen der anderen Benutzer dazunehmen
+    try { const f = esNormalisieren(JSON.parse(await (await (await dd.getFileHandle(ES_DATEI)).getFile()).text())); esBenutzerDazu(ES, f); if ((f.ordner.geaendert || 0) > (ES.ordner.geaendert || 0)) ES.ordner = f.ordner; } catch (e) { /* noch keine Datei */ }
+    await dateiSchreiben(dd, ES_DATEI, JSON.stringify(ES, null, 1));
+  } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); }
 }
+// je Benutzer gewinnt der neuere Stand
+function esBenutzerDazu(ziel, quelle) { quelle.benutzer.forEach(function (b) { const i = ziel.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) ziel.benutzer.push(b); else if ((b.geaendert || 0) > (ziel.benutzer[i].geaendert || 0)) ziel.benutzer[i] = b; }); }
 // Programmordner gewählt: Datei lesen und mit dem Stand im Browser zusammenführen (je Benutzer gewinnt der neuere Stand)
 async function esAusOrdner() {
   if (!ordnerHandle) return;
@@ -213,15 +220,20 @@ async function esAusOrdner() {
   try { const fh = await (await unterordner('daten')).getFileHandle(ES_DATEI); f = esNormalisieren(JSON.parse(await (await fh.getFile()).text())); } catch (e) { f = null; }
   if (f) {
     const lokal = ES; const erg = esNormalisieren(kopie(f));
-    lokal.benutzer.forEach(function (b) { const i = erg.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) erg.benutzer.push(b); else if ((b.geaendert || 0) > (erg.benutzer[i].geaendert || 0)) erg.benutzer[i] = b; });
+    esBenutzerDazu(erg, lokal);
     // 1.6.0: Anordnung der Bereiche nicht verlieren, wenn der gültige Stand noch keine kennt
     const vonAlt = function (ziel, quelle) { if (ziel && quelle && !ziel.bereiche && quelle.bereiche) ziel.bereiche = quelle.bereiche; };
     erg.benutzer.forEach(function (b) { [lokal, f].forEach(function (q) { vonAlt(b, q.benutzer.find(function (x) { return x.id === b.id; })); }); }); vonAlt(erg.gast, lokal.gast);
     if ((lokal.ordner.geaendert || 0) > (erg.ordner.geaendert || 0)) erg.ordner = lokal.ordner;
     // Wer zuletzt an diesem Stick gearbeitet hat, steht in der Datei; fehlt dort jemand, gilt der Stand im Browser
-    if (!erg.aktuell && lokal.aktuell) erg.aktuell = lokal.aktuell;
+    // 1.8.0: Hat ein anderer PC den Namen dort eingetragen, bleibt hier der Benutzer dieses PCs. Ist an diesem PC noch niemand
+    // angemeldet und der Eingetragene arbeitet gerade woanders, wird nach dem Namen gefragt.
+    const fremd = erg.aktuell && erg.aktuellVon && erg.aktuellVon !== geraet();
+    if (lokal.aktuell && (!erg.aktuell || fremd)) erg.aktuell = lokal.aktuell;
+    else if (fremd && await offenArbeitet(erg.aktuell)) { erg.aktuell = ''; erg.spaeter = false; }
     if (!erg.verstandenOhneName && lokal.verstandenOhneName) erg.verstandenOhneName = lokal.verstandenOhneName;
     if (lokal.spaeter && !erg.aktuell) erg.spaeter = true;
+    if (erg.aktuell) erg.aktuellVon = geraet();
     ES = esNormalisieren(erg);
   }
   lsSchreiben(ES_KEY, JSON.stringify(ES));
@@ -244,6 +256,7 @@ const ICONS = {
   haken: SYM('<path d="M3 8.5l3.2 3.2L13 4.8"/>'),
   kreis: SYM('<circle cx="8" cy="8" r="5.2"/>'),
   halb: SYM('<circle cx="8" cy="8" r="5.2"/><path d="M8 2.8a5.2 5.2 0 0 1 0 10.4z" fill="currentColor"/>'),
+  strich: SYM('<path d="M3.5 8h9"/>'),
   uhr: SYM('<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/>'),
   warnung: SYM('<path d="M8 2.4l6 10.8H2z"/><path d="M8 6.6v3M8 11.5v.1"/>'),
   auf: SVG('<path d="M6 9l6 6 6-6"/>'), hoch: SVG('<path d="M12 19V5M6 11l6-6 6 6"/>'), runter: SVG('<path d="M12 5v14M6 13l6 6 6-6"/>'),
@@ -290,7 +303,7 @@ function kopfKnoepfe() {
   fb.parentNode.insertBefore(bk, fb); fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
   // 1.4.0: Mitarbeiter stehen unter Einstellungen (die Startdatei wird bei Updates nicht ersetzt, darum hier ausblenden)
   const ma = document.querySelector('nav a[data-bereich="mitarbeiter"]'); if (ma) ma.remove();
-  designAnwenden(); kopfBenutzer();
+  kopfSuche(); designAnwenden(); kopfBenutzer();
 }
 const KOLLEKTIONEN = ['mitarbeiter', 'kunden', 'anlagen', 'pruefungen', 'auftraege', 'planung', 'feedback'];
 
@@ -304,7 +317,8 @@ let D = null, fileHandle = null, modus = null, saveTimer = null, saving = false,
 const alle = function (k) { return (D[k] || []).filter(function (x) { return !x.geloescht; }); };
 const finde = function (k, id) { return (D[k] || []).find(function (x) { return x.id === id; }); };
 function touch(rec) { if (rec) rec.geaendert = Date.now(); speichern(); }
-function speichern() { dirty = true; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
+let aenderungNr = 0; // zählt Änderungen, damit eine Eingabe während des Speicherns nicht als gespeichert gilt
+function speichern() { dirty = true; aenderungNr++; nachZahl = 0; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
 // 1.4.3: Die Kopie im Browser liegt in IndexedDB (viel Platz) statt in localStorage (ca. 5 MB, geteilt von allen
 // MX-Check-Ordnern eines PCs). Ohne Datendatei ist sie der einzige Speicherort, mit Datendatei die Zwischenablage,
 // falls die Datei gerade nicht erreichbar ist (Stick abgezogen, Netzlaufwerk weg).
@@ -329,23 +343,37 @@ async function browserKopieLesen() {
 }
 async function dateiSchreibenMitFrist(json) {
   if (SICH_TEST.dateiStoerung) { const e = new Error('simuliert: Datei nicht gefunden'); e.name = 'NotFoundError'; throw e; }
-  const arbeit = (async function () { const w = await fileHandle.createWritable(); await w.write(json); await w.close(); })();
-  let frist; const zeit = new Promise(function (res, rej) { frist = setTimeout(function () { const e = new Error('Zeitüberschreitung beim Schreiben'); e.name = 'TimeoutError'; rej(e); }, 15000); });
-  try { await Promise.race([arbeit, zeit]); } finally { clearTimeout(frist); }
+  const hd = fileHandle, schreiben = function () { return mitFrist((async function () { const w = await hd.createWritable(); await w.write(json); await w.close(); })(), 15000, 'Zeitüberschreitung beim Schreiben'); };
+  // 1.8.0: ein zweiter Versuch, falls ein anderer PC die Datei gerade in dem Moment offen hat
+  try { await schreiben(); } catch (e) { if (/^(NotFoundError|TimeoutError|NotAllowedError)$/.test(e.name)) throw e; await warten(400); await schreiben(); }
+  dateiStandSetzen(hd, await hd.getFile().catch(function () { return null; }), json);
 }
-async function jetztSpeichern() {
-  if (saving) { saveTimer = setTimeout(jetztSpeichern, 300); return; }
-  saving = true; D.meta.gespeichert = new Date().toISOString();
+// 1.8.0: Vor dem Schreiben nachsehen, ob ein anderer PC inzwischen gespeichert hat, und zusammenführen (gemeinsam.js).
+// o.ersetzen: Stand der Datei bewusst ersetzen (Sicherung wiederherstellen, „speichern unter“) · o.nach: aus der Nachkontrolle
+async function jetztSpeichern(o) {
+  const ersetzen = !!(o && o.ersetzen);
+  if (ersetzen) while (saving) await warten(50);
+  if (saving) { clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 300); return; }
+  saving = true; let leseFehler = null;
+  if (modus === 'datei' && fileHandle && !ersetzen && !SICH_TEST.dateiStoerung) {
+    const hd = fileHandle, d0 = D; let neu = null;
+    try { neu = await dateiNachsehen(OFFEN.andere.length > 0, function () { return browserKopieSchreiben(JSON.stringify(D)); }); } catch (e) { leseFehler = e; }
+    if (D !== d0 || fileHandle !== hd) { saving = false; return jetztSpeichern(); } // inzwischen andere Datendatei geöffnet
+    if (neu) dateiStandDazu(neu);
+  }
+  const nr = aenderungNr; D.meta.gespeichert = new Date().toISOString();
   const json = JSON.stringify(D); zuletztGesehen = json;
   const browserOk = await browserKopieSchreiben(json);
   SICH_STATUS.lsZuGross = !browserOk;
   try { if (window.BroadcastChannel) kanal().postMessage(json); } catch (e) { /* egal */ }
   if (modus === 'datei' && fileHandle) {
     try {
-      await dateiSchreibenMitFrist(json); dirty = false;
+      if (leseFehler) throw leseFehler; // nicht blind überschreiben
+      await dateiSchreibenMitFrist(json); if (nr === aenderungNr) dirty = false;
       if (dateiWegSeit) dateiWiederDa();
+      nachkontrollePlanen();
     } catch (e) { console.error(e); dateiNichtErreichbar(e, browserOk); }
-  } else if (browserOk) dirty = false;
+  } else if (browserOk && nr === aenderungNr) dirty = false;
   if (!browserOk && !SICH_STATUS.lsGemeldet) {
     SICH_STATUS.lsGemeldet = true;
     if (modus === 'datei') toast('Die Zusatzkopie im Browser ließ sich nicht speichern. Die Datendatei ist davon nicht betroffen.', 'hinweis');
@@ -384,13 +412,12 @@ function ansichtAuffrischen() {
 function fremdenStandUebernehmen(txt) {
   if (!D || !txt || txt === zuletztGesehen) return;
   zuletztGesehen = txt; let f; try { f = JSON.parse(txt); } catch (e) { return; }
-  const st = zusammenfuehren(f); if (st.neu || st.aktualisiert) ansichtAuffrischen();
+  fremdenStandDazu(f);
 }
 async function fremdenStandPruefen() {
-  if (!D || saving) return;
-  let txt = null;
-  if (dateiWegSeit) return;
-  try { txt = (modus === 'datei' && fileHandle) ? await (await fileHandle.getFile()).text() : await browserKopieLesen(); } catch (e) { return; }
+  if (!D || saving || dateiWegSeit) return;
+  if (modus === 'datei' && fileHandle) return nachkontrolle();
+  let txt = null; try { txt = await browserKopieLesen(); } catch (e) { return; }
   fremdenStandUebernehmen(txt);
 }
 // 1.4.3: Die Browser-Kopie liegt in IndexedDB (kein storage-Ereignis mehr) → andere Tabs per BroadcastChannel informieren
@@ -422,17 +449,18 @@ function zeitstempel() { const d = new Date(); return iso(d) + '_' + zwei(d.getH
 async function unterordner(name) { return ordnerHandle.getDirectoryHandle(name, { create: true }); }
 async function dateiSchreiben(dirHd, name, text) { const fh = await dirHd.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); return fh; }
 async function dateiLaden(handle) {
-  const txt = await (await handle.getFile()).text();
+  const datei = await handle.getFile(), txt = await datei.text();
   let roh = null; try { roh = txt.trim() ? JSON.parse(txt) : null; } catch (e) { throw new Error('Die Datei „' + handle.name + '“ ist keine gültige MX-Check-Datendatei.'); }
   // Datendatei aus einer anderen Programmversion: vor der Umstellung eine Sicherungskopie anlegen
   // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
-  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster('Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } }
+  const fensterDa = !!document.getElementById('startFenster'); // 1.8.0: Ordnerwechsel im laufenden Programm: nur der normale Start schließt das Fenster selbst
+  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster('Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } if (!fensterDa) startFenster(); }
   let sich = null;
   // 1.7.0: auch, solange noch alte Planungseinträge zu löschen sind (Krank, Urlaub, Schulung). Ohne Sicherung bleiben sie bis zum nächsten Öffnen.
   const persoenlich = planPersoenlich(roh);
   if (roh && ((roh.meta || {}).appVersion !== VERSION || persoenlich)) sich = await sicherungAnlegen(txt, 'vor-v' + VERSION);
   const vorherV = roh ? (roh.meta || {}).appVersion : null;
-  D = normalisieren(roh || leer(), { planLassen: persoenlich && ordnerHandle && !sich }); D.meta.appVersion = VERSION; fileHandle = handle; modus = 'datei';
+  D = normalisieren(roh || leer(), { planLassen: persoenlich && ordnerHandle && !sich }); D.meta.appVersion = VERSION; fileHandle = handle; modus = 'datei'; dateiStandSetzen(handle, datei, txt);
   // 1.4.3: Blieben beim letzten Mal Änderungen nur im Browser (Datendatei war nicht erreichbar), jetzt übernehmen
   let nachgeholt = null;
   try {
@@ -444,7 +472,7 @@ async function dateiLaden(handle) {
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
   if (sort && (sort.verschoben || sort.entfernt)) setTimeout(function () { toast('Sicherungen neu geordnet: ' + sort.verschoben + ' Dateien in Unterordner einsortiert, ' + sort.entfernt + ' ältere entfernt (Einstellungen → Sicherungen).', 'ok'); }, 3200);
   nachDemStart(vorherV); exportBandZeigen(); taeglicheSicherung(false);
-  setTimeout(programmSicherungVorab, 15000);
+  setTimeout(programmSicherungVorab, 15000); offenStarten();
 }
 // Zugriff auf einen Ordner oder eine Datei prüfen, sonst danach fragen
 async function zugriffErlaubt(hd, mode) { return (await hd.queryPermission({ mode: mode })) === 'granted' || (await hd.requestPermission({ mode: mode })) === 'granted'; }
