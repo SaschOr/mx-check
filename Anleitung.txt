@@ -1,226 +1,69 @@
 MX Check – Anleitung (Version 1.8.0, Stand 23.12.2026)
 =======================================================
 
+Hier steht nur das Nötigste zum Loslegen. Alles Weitere:
+
+  Im Programm    Oben auf "Hilfe" klicken: alle Abläufe Schritt für Schritt, mit Suche und
+                 häufigen Fragen. Ein kleines "?" neben einem Knopf erklärt ihn kurz.
+  Als PDF        Die ausführliche Anleitung und ein Spickzettel (1 Seite) liegen bei jeder Version
+                 zum Herunterladen, die Links stehen unten im Hilfe-Fenster. Oder direkt:
+                 https://github.com/SaschOr/mx-check/releases
+  Zum Üben       Der Übungsordner enthält nur erfundene Kunden und fünf kleine Aufgaben.
+                 Der Link steht in der Hilfe unter "Übungsaufgaben".
+
 Start
 -----
-"MX Check starten.html" mit Edge oder Chrome öffnen (läuft ohne Internet, auch vom USB-Stick).
-Beim ersten Start auf einem PC einmal "Programmordner wählen" und den Ordner auswählen, in dem
-"MX Check starten.html" liegt. MX Check legt darin automatisch an:
-  daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten) und die Einstellungen
-                      (einstellungen.json)
-  daten\sicherungen\  Sicherungskopien (täglich, vor Updates, vor Importen ...), je Art ein Unterordner
-  feedback\           die Feedback-Dateien
-Gibt es im Ordner noch keine Daten, fragt MX Check, ob vorhandene Daten (z. B. aus einer älteren
-Version) übernommen werden sollen. Das Original bleibt dabei unverändert.
-Danach reicht beim Start ein Klick auf "Starten".
-Beim ersten Öffnen fragt MX Check, wer an diesem PC arbeitet (aus der Mitarbeiterliste wählen
-oder eintippen, freiwillig, "Name später angeben" geht auch), und zeigt einen Hinweis zur
-Datensicherung, der mit "Verstanden" bestätigt wird. Der Name dient nur dazu, Exporte
-zuzuordnen: im Dateinamen eines Exports steht das Kürzel. Oben rechts steht der Name; ein
-Klick darauf wechselt den Benutzer (kein Passwort).
-Ältere Datendateien bleiben immer lesbar; vor jeder Umstellung wird automatisch eine Sicherung angelegt.
-Wurde der Programmordner umbenannt oder verschoben, beim Start einfach neu wählen.
+1. Den Ordner entpacken, zum Beispiel auf den USB-Stick oder unter Dokumente.
+2. "MX Check starten.html" mit Chrome oder Edge öffnen. Firefox geht nicht.
+3. Einmal "Programmordner wählen ..." anklicken und den Ordner auswählen, in dem
+   "MX Check starten.html" liegt. Fragt der Browser nach dem Zugriff: erlauben.
+4. Namen wählen oder eintippen (freiwillig) und den Hinweis zur Datensicherung bestätigen.
+Danach reicht beim Start ein Klick auf "Starten". Internet ist nicht nötig.
+Wurde der Ordner umbenannt oder verschoben, beim Start einfach neu wählen.
 
-Ablauf
-------
-1. Hauptmenü: Kunde auswählen oder "Neuen Kunden anlegen". Die Suche findet Kunden, Orte,
-   Technische Plätze und Auftragsnummern. Auf allen anderen Seiten steht sie oben in der Kopfzeile
-   (Pfeiltasten wählen, Enter öffnet, Esc schließt).
-   "Nur meine Kunden" zeigt die Kunden, bei denen du seit Beginn des letzten Jahres Stunden gebucht
-   hast oder eingeplant bist. Die Suche findet trotzdem immer alle.
-   Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
-   (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
-   Den Report dafür direkt in der Software der Zentrale als PDF speichern, nicht über einen
-   PDF-Drucker wie PDFCreator: Sonst sind die Melderdaten nur Bilder und nicht lesbar.
-   FMZ 6000 (LogicManager): "Datei", "Berichte". Bei "Soll der Report alle Schaltpläne enthalten?"
+MX Check legt im Programmordner an:
+  daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten) und die Einstellungen
+  daten\sicherungen\  Sicherungen (täglich, vor Updates, vor Importen ...)
+  daten\offen\        kleine Vermerke, wer die Daten gerade geöffnet hat; verschwinden von selbst
+  feedback\           die Feedback-Dateien
+Gespeichert wird von selbst. Ältere Datendateien bleiben immer lesbar.
+
+Projektreport als PDF speichern
+-------------------------------
+Den Report direkt in der Software der Zentrale als PDF speichern, nicht über einen PDF-Drucker wie
+PDFCreator. Sonst sind die Melderdaten nur Bilder und nicht lesbar.
+FMZ 6000 (LogicManager): "Datei", "Berichte". Bei "Soll der Report alle Schaltpläne enthalten?"
    reicht "Nein" für MX Check und geht viel schneller, mit "Ja" funktioniert es auch. Dann
    Disketten-Symbol, "Acrobat (PDF) file", "Speichern". Nicht das Drucker-Symbol nehmen.
-   FMZ 5000 (MxSysCon): "Extras", "Projekt Report", im Vorschaufenster das Disketten-Symbol.
+FMZ 5000 (MxSysCon): "Extras", "Projekt Report", im Vorschaufenster das Disketten-Symbol.
    Wichtig: Dateityp von "Crystal Reports (*.rpt)" auf "PDF (*.pdf)" umstellen, dann "Speichern".
-   Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
-   angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
-   Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
-   meldet das Hauptmenü selbst: "Zusammenführen ..." oder "Sind verschiedene Kunden". Von Hand geht
-   es auf dem Kundenblatt unter "Kundendaten", "Kunde verwalten". Zentralen, Prüfungen, Aufträge und Zeiten gehen auf
-   den Kunden über, der bleibt; vorher gibt es eine Sicherung. Bei gleicher Auftragsnummer oder
-   gleichem Kürzel, aber verschiedenem Technischen Platz fragt das Fenster, ob es dieselbe Zentrale ist.
-2. Kundenblatt (Bereiche lassen sich mit Klick auf die Überschrift einklappen und mit den Pfeilen
-   rechts verschieben, gemerkt je Benutzer; ebenso auf der Seite einer Prüfung):
-   - Brandmeldezentralen ansehen, bearbeiten oder hinzufügen.
-     Jede Zentrale ist eindeutig über den Technischen Platz:
-     Die Rolle wählst du im Feld "Rolle" (Hauptzentrale, Unterzentrale, Einzelzentrale
-     oder Sonstige) und daneben die Nummer. Daraus wird das Kürzel (HZ1, UZ4, EZ1), das
-     auch im Dateinamen der Prüfliste steht. Rolle = Unterordnung, nicht Funktion
-     (eine Gas-Unterzentrale bleibt UZ). Bei "Sonstige" tippst du das Kürzel selbst ein.
-     Beim Anlegen/Bearbeiten kann der Projektreport für den Aufbau genutzt werden
-     (der TP steht nicht im Report und wird von Hand eingetragen). Bei der FMZ 6000
-     steht im Report, ob Einzel-, Haupt- oder Unterzentrale, und die Zentralennummer –
-     beides wird übernommen. Als Modul steht dort Schiene und Steckplatz, z. B. "S1-M5".
-     Grenzwertlinien stehen in der Prüfliste mit Loop = Liniennummer und Adresse "GW".
-   - Inspektion & Wartung: pro Jahr 4 Quartale, je Quartal "+ Inspektion" oder "+ Wartung"
-     (kurzes Fenster mit Art, Beginn und Ende; Zeitraum ist freiwillig).
-     Mit den Pfeilen kommt man an vergangene Jahre.
-     Inspektion = 1 Melder je Meldegruppe (Melder selbst abhaken), Wartung = alle Melder.
-   - Aufträge: Wartungsaufträge entstehen in der Prüfung pro Zentrale (Auftragsnummer und
-     Richtzeit eintragen). Dazu Reparatur-, Erweiterungs- oder sonstige Aufträge.
-     Im Kundenblatt stehen die Aufträge nach Prüfung gruppiert (aufklappbar, mit
-     Gesamtzeit). Aufträge ohne Prüfung stehen im Block "Ohne Prüfung".
-     Beim Anlegen legt "Gehört zu Prüfung" fest, zu welcher Prüfung ein Auftrag zählt.
-3. Prüfung öffnen: oben Zeitraum und Team dieser Wartung/Inspektion (wer dabei ist). Je Zentrale Auftrag anlegen
-   (mit Beschreibung, was hinter der Nummer steckt; das Team wird übernommen), Prüfliste bearbeiten (x = geprüft).
-   Der Quartalskopf der Prüfliste (Jahr, Quartal, Arbeitsauftrag) wird aus dem Auftrag vorbelegt,
-   "Geprüft durch" aus den Stunden, die auf den Auftrag der Zentrale gebucht sind.
-   Export aller Prüflisten (Excel wie Vorlage + PDF) als Ordner bzw. ZIP
-   in einer festen Ordnerstruktur je Kunde und Zentrale (Dateiname z. B.
-   UZ4_Melderprüfliste_2027.xlsx). Als Ziel den obersten Ordner wählen (z. B. den USB-Stick),
-   die Unterordner legt MX Check an. Zentralen ohne Melder werden übersprungen.
-   Die Stundenberechnung gibt es über den eigenen Knopf "Stundenberechnung (Excel)" neben
-   "Stundenblatt öffnen".
-   "Stundenblatt öffnen": Zeiten wie in der Stundenvorlage eintragen. Oben den Mitarbeiter
-   wählen; Zeilen = HZ, UZ1, UZ2 … und Zusatzaufträge, Spalten = Tage mit Von/Bis/Pause/Std.
-   Uhrzeit kurz tippen (7 = 07:00, 730 = 07:30), Tab springt weiter, Pause ist beim
-   ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0.
-   "wie Vortag" übernimmt die Zeiten vom letzten Tag davor, an dem der Mitarbeiter hier Zeiten hat.
-   Überschneiden sich zwei Zeiten eines Mitarbeiters (auch bei verschiedenen Kunden), steht
-   über der Tabelle ein Hinweis. Gespeichert wird immer; "Ist richtig so" blendet ihn aus.
-   Planung (freiwillig, eigener Bereich in der Prüfung): zeigt, wer an welchem Tag vor Ort ist.
-   "Ja, anlegen", dann Feld anklicken = geplant, nochmal anklicken = leer. Für mehrere
-   Tage die Maus gedrückt halten und ziehen. Grün sind die geleisteten Stunden aus dem Stundenblatt.
-   "+ Besonderheit ..." trägt ein, was ansteht (z. B. VdS, TÜV, Stillstand), auch für mehrere Tage;
-   Eintrag anklicken = ändern oder löschen. Zwei oder mehr leere Wochen am Stück werden zu
-   einer schmalen Spalte (anklicken = aufklappen). "Drucken / PDF" gibt die Planung auf A4
-   quer aus. Nach dem Abschließen steht "geplant" dort, wo keine Zeiten gebucht wurden.
-   Ist die Prüfung fertig: "Prüfung abschließen ..." friert den Stand ein (Melderliste, Haken,
-   Kopf der Prüflisten). Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn
-   eine Zentrale später neu aus einem Report eingelesen wird. Ist noch etwas ungeprüft, warnt das
-   Fenster und nennt die Anzahl je Zentrale. Abgeschlossen = nur ansehen und
-   exportieren. "Wieder öffnen ..." lässt Haken und Kopf korrigieren (eingefrorener
-   Melderstand bleibt) oder übernimmt auf Wunsch den aktuellen Aufbau der Zentralen.
-   Eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor (ohne
-   inaktive Kollegen). Wer nicht dabei ist, mit × abwählen, "Leeren" nimmt alle heraus.
-   Den Gesamtstamm aller Kollegen gibt es unter Einstellungen -> Mitarbeiter
-   (Nachname, Vorname, Kürzel, Aktiv; Spaltenköpfe sortieren, letzte Zeile = neu anlegen).
-   Wer schon Zeiten hat, kann nur auf "inaktiv" gesetzt werden.
-   Doppelte Einträge (z. B. Tippfehler) mit ⇄ zusammenführen: Zeiten, Teams, Aufträge
-   und Planung gehen auf den gewählten Mitarbeiter über, vorher gibt es eine Sicherung.
-   Ähnliche Namen meldet die Seite selbst ("Zusammenführen" oder "Ist nicht dieselbe Person").
-   Welche Kollegen eine neue Datendatei schon enthält, steht in "mitarbeiter.js"
-   im Programmordner (mit dem Editor änderbar).
-4. Auftrag öffnen: oben Richtzeit, verbraucht, noch übrig und Belastung, unten die Übersicht der
-   erfassten Zeiten. Eingetragen wird nur im Stundenblatt ("Zeiten im Stundenblatt erfassen");
-   Reparaturen, die zu einer Prüfung gehören, stehen in deren Stundenblatt und Export
-   ("Weitere Aufträge" in der Prüfung). Aufträge ohne Prüfung haben ein eigenes Stundenblatt.
 
-Zu mehreren mit denselben Daten
--------------------------------
-Liegt der Programmordner an einem gemeinsamen Ort (z. B. Netzlaufwerk), können mehrere Kollegen
-gleichzeitig damit arbeiten. MX Check sieht vor jedem Speichern nach, ob jemand anders etwas geändert
-hat, und führt beides zusammen. Haben zwei denselben Eintrag geändert, gilt der neuere. Darum bitte
-nicht zu zweit dieselbe Prüfliste bearbeiten.
-Solange jemand anders die Daten auch geöffnet hat, steht oben ein gelber Hinweis mit dem Namen. Er
-kommt nach spätestens einer Minute und verschwindet, wenn der andere MX Check schließt (nach einem
-Absturz nach etwa 3 Minuten). Aufgezeichnet wird nichts. Dafür legt MX Check im Ordner "daten\offen"
-je Fenster eine kleine Datei an, die beim Schließen wieder gelöscht wird.
-Alle müssen mindestens Version 1.8.0 benutzen; ältere überschreiben weiterhin die Änderungen anderer.
-Nach einem Update deshalb alle offenen Fenster einmal neu laden (F5).
+Daten austauschen
+-----------------
+Oben auf "Daten", "Daten exportieren", Datei weitergeben. Der Kollege klickt auf "Daten importieren ...".
+Importieren führt beide Stände zusammen: Bei Unterschieden gilt der neuere Eintrag.
+Wiederherstellen (Einstellungen, Sicherungen) springt dagegen auf einen früheren Stand zurück.
+Liegt der Programmordner an einem gemeinsamen Ort, zum Beispiel auf einem Netzlaufwerk, können mehrere
+Kollegen gleichzeitig damit arbeiten. Eure Änderungen werden zusammengeführt. Alle brauchen dafür
+mindestens Version 1.8.0.
 
-Abgleich zwischen Rechnern
---------------------------
-Menü "Daten": Export erzeugt eine JSON-Datei (Name mit Datum, Uhrzeit und Kürzel, Ort frei wählbar),
-Import auf dem anderen Rechner führt beide Stände zusammen (jeweils der neuere Datensatz gewinnt).
-Die Haken der Prüflisten werden dabei je Melder abgeglichen: Haken beider Kollegen bleiben
-erhalten, bei verschiedenen Einträgen für denselben Melder gilt der neuere. Danach zeigt eine
-kurze Liste die abweichenden Haken (abschaltbar unter Einstellungen -> Benutzer).
-Oben rechts steht, wann zuletzt exportiert wurde. Wird länger nicht exportiert, erinnert MX Check
-daran (Einstellungen -> Export-Erinnerung: Wöchentlich, Monatlich oder Aus).
+Update
+------
+Im gelben Band "Herunterladen" und danach "Update einspielen ..." klicken und die Zip-Datei wählen,
+nicht entpacken. Von Hand: Zahnrad oben rechts, "Version & Update".
+Daten, Feedback, mitarbeiter.js und die Startdatei bleiben, das alte Programm wird vorher gesichert.
+Danach alle offenen Fenster einmal neu laden (F5).
 
-Einstellungen und Sicherung
----------------------------
-Zahnrad oben rechts, alles an einer Stelle:
-  Benutzer          Name und Kürzel, Darstellung (Hell, Dunkel, wie Windows – auch über das
-                    Symbol oben umschaltbar), Schriftgröße, Export-Erinnerung, Liste nach dem Import, Entwicklermodus.
-                    Gilt je Benutzer.
-  Programmordner    Programmordner und Datendatei wählen oder wechseln.
-  Sicherungen       Tägliche Sicherung, "Jetzt sichern", zweiter Sicherungsort, Sicherung
-                    wiederherstellen. Gilt für alle, die mit diesem Ordner arbeiten.
-  Version & Update  Update-Kanal, Update suchen und einspielen, Versionsverlauf.
-  Mitarbeiter       Gesamtstamm aller Kollegen.
-  Papierkorb        Gelöschtes der letzten 30 Tage wiederherstellen.
-Die Einstellungen stehen im Programmordner (daten/einstellungen.json) und reisen mit dem Stick.
-Beim ersten Öffnen des Tages legt MX Check eine Sicherung der Datendatei in
-"daten/sicherungen/taeglich" an; die letzten 10 bleiben (Anzahl einstellbar). "Jetzt sichern"
-legt sofort eine weitere an. Weitere Sicherungen entstehen automatisch vor Updates, vor
-Importen und vor dem Wiederherstellen; davon bleiben jeweils die letzten 5 (vor Importen 10).
-Jede Sicherung wird nach dem Schreiben zurückgelesen und geprüft; schlägt das fehl, kommt
-eine Meldung.
-Zweiter Sicherungsort (optional): unter Einstellungen -> Sicherungen einen Ordner auf dem PC
-wählen. Die tägliche Sicherung und "Jetzt sichern" werden zusätzlich dorthin kopiert. Gilt nur
-auf diesem PC. Ist der Ort nicht erreichbar (Stick fehlt), wird die Kopie später nachgeholt.
-Die Datei ".mxcheck-sicherungsort" darin bitte nicht löschen: an ihr erkennt MX Check den Ort.
-Datendatei nicht erreichbar (Stick abgezogen, Netzlaufwerk weg): MX Check offen lassen und das
-Laufwerk wieder verbinden. Die Änderungen sind solange im Browser gesichert und werden danach
-automatisch nachgespeichert.
-Sicherung wiederherstellen: Einstellungen -> Sicherungen, in der Liste "Wiederherstellen ..."
-wählen. MX Check zeigt einen Vergleich (Sicherung gegen jetzt) und sichert vorher den jetzigen
-Stand. Mit "Sicherung aus Datei öffnen ..." geht das auch mit einer Datei von woanders, z. B.
-aus dem zweiten Sicherungsort. Das Programm selbst bleibt dabei unverändert.
+Wenn etwas nicht klappt
+-----------------------
+Stick abgezogen oder Netzlaufwerk weg: MX Check offen lassen und das Laufwerk wieder verbinden. Die
+   Änderungen sind so lange im Browser gesichert und werden danach von selbst gespeichert.
+Datendatei "daten\mxcheck-daten.json" beschädigt oder etwas gelöscht: Einstellungen, "Sicherungen"
+   oder "Papierkorb" (30 Tage).
+Fehler, Fragen, Ideen: oben auf "Feedback" klicken. "Speichern & Outlook-Mail erstellen" legt eine
+   fertige Mail an mxcheck.feedback@gmail.com an, dann nur noch senden.
 
-Löschen und Papierkorb
-----------------------
-Gelöscht wird nur im Bearbeiten-Bereich (Knopf unten links, rot umrandet). Kunde und Zentrale
-lassen sich erst löschen, wenn der Name eingetippt ist; die Rückfrage zeigt, was alles mit
-gelöscht wird. Alles Gelöschte bleibt 30 Tage ab dem Löschen im Papierkorb (Einstellungen ->
-Papierkorb) und lässt sich dort wiederherstellen; die Frist läuft auch über Exporte weiter.
-Gibt es inzwischen wieder einen gleichnamigen Kunden oder eine Zentrale mit gleichem
-Technischen Platz, fragt MX Check: "Zusammenführen" (empfohlen) oder "Als Kopie".
-
-Feedback
---------
-Oben rechts auf "Feedback" klicken: Art (Fehler/Verbesserung/Frage/Sonstiges) wählen und kurz beschreiben.
-Name, Seite, Datum, Uhrzeit, Versionsnummer und Darstellung (hell/dunkel, Schriftgröße, Fenster,
-Zoom) werden automatisch dazu gespeichert, im Ordner
-"feedback" als MX-Check-Feedback_<Name>_v<Version>.txt (eine Datei je Person und Version).
-Deine Meldungen stehen außerdem unter "Daten" -> "Mein Feedback", mit ihrem Stand: neu, geplant
-(mit Version), erledigt oder abgelehnt. Mit dem Entwicklermodus (Einstellungen -> Benutzer) stehen
-dort die Meldungen von allen, und der Stand lässt sich setzen.
-Ein Bild der aktuellen Seite wird automatisch angehängt (abwählbar). Eigenes Bild: mit
-Windows + Umschalt + S einen Ausschnitt aufnehmen und im Feedback-Fenster mit Strg + V einfügen.
-Das Bild liegt im Ordner "feedback" als PNG.
-"Speichern & Outlook-Mail erstellen" legt eine fertige Mail an mxcheck.feedback@gmail.com an
-(Betreff z. B. "[MX Check 1.1.0] Fehler – Name", Bild als Anhang). Die Datei (.eml) erscheint im
-Download-Bereich des Browsers: anklicken, Outlook öffnet die Mail, dann nur noch Senden.
-"Per E-Mail-Link" öffnet stattdessen das Standard-Mailprogramm; das Bild ist dann in der
-Zwischenablage und wird mit Strg + V eingefügt. Unter "Daten" -> "Mein Feedback" kann jede Meldung
-über "Outlook" oder "E-Mail" noch einmal verschickt werden.
-
-Update auf eine neue Version
-----------------------------
-Im gelben Band "MX Check X ist da" auf "Update einspielen ..." klicken (oder unter "Einstellungen",
-Zahnrad oben rechts -> "Update einspielen ...") und die Zip-Datei der neuen Version
-wählen (z. B. MX-Check_v1.1.0.zip). Ersetzt werden nur die Programmdateien (Ordner "app",
-Anleitung, Changelog). Daten, Feedback, mitarbeiter.js und die Startdatei bleiben. Das alte
-Programm liegt vorher als geprüftes Zip in "daten/sicherungen/programm". Geschrieben werden
-nur Dateien, die sich geändert haben. Dauert eine länger als 3 Sekunden, prüft der Browser sie
-gerade: bitte warten und das Fenster offen lassen. Danach lädt MX Check neu und
-zeigt einmal, was neu ist. Voraussetzung: Programmordner ist unter Einstellungen -> Programmordner gewählt. (Bis Version 1.0.4 stand
-"Update einspielen" unter "Daten" -> Versionsverlauf.)
-Ab Version 2.7.0 möglich (ältere Versionen einmal von Hand ersetzen).
-
-Neue Version finden: Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt,
-und zeigt dann oben "MX Check X ist da" mit "Herunterladen". Die Zip-Datei danach wie oben
-einspielen. Von Hand: "Einstellungen" -> "Version & Update" -> "Jetzt prüfen".
-Update-Kanal (je Programmordner): "Stabil" zeigt nur freigegebene Versionen, "Vorabversionen"
-auch Versionen zum Testen (z. B. 1.4.0-vorab.1), bevor sie freigegeben sind. Alle Versionen:
-https://github.com/SaschOr/mx-check/releases
-
-Prüfliste
----------
-Aus einer Inspektion/Wartung geöffnet, lässt sich nur das Quartal dieser Prüfung abhaken und
-ausfüllen; die anderen Quartale sind nur zum Ansehen.
-Der Prüflisten-Kopf (Zeitraum, Arbeitsauftrag, Geprüft durch) ist eingeklappt; Klick darauf öffnet ihn.
-"Geprüft durch" nennt alle, die Stunden auf den Auftrag dieser Zentrale gebucht haben, und ergänzt sich
-von selbst. Eine eigene Eingabe ersetzt das; Feld leeren holt die Namen aus den Stunden zurück.
-Passen die Namen in Excel und PDF nicht gut lesbar ins Feld, stehen dort die Kürzel.
-Ein Klick auf einen Spaltenkopf (z. B. Gruppe oder Adr.) sortiert die Ansicht, ein zweiter dreht die
-Richtung um, ein dritter stellt die normale Reihenfolge wieder her. Excel und PDF ändern sich dadurch nicht.
-Tastatur: Pfeil hoch/runter springt zum Kästchen in der Zeile darüber/darunter, Leertaste setzt den Haken.
+Kollegen in einer neuen Datendatei
+----------------------------------
+Welche Kollegen eine neue Datendatei schon enthält, steht in "mitarbeiter.js" im Programmordner
+(mit dem Editor änderbar, Vorlage: "mitarbeiter.beispiel.js").

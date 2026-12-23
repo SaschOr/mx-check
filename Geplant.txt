@@ -1,3 +1,3 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Hilfe im Programm, Anleitung als PDF, Spickzettel und ein Übungsordner (1.8.0).
-- Danach: Akkus/USV, Ansaugsysteme (AMX), Ereignisspeicher als Vorschlag zum Abhaken, Mängelliste.
+- Akkus/USV je Zentrale mit Überbrückungszeit.
+- Danach: Ansaugsysteme (AMX), Ereignisspeicher als Vorschlag zum Abhaken, Mängelliste.

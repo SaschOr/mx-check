@@ -46,7 +46,7 @@ const H = require('./hilfe.js');
   await b.evaluate(async () => { dateiNachsehen = window.__e; await jetztSpeichern(); }); d = await inDatei(a); ok(d.kunden.find(k => k.id === 'a7') && d.kunden.find(k => k.id === 'b7'), 'danach sind beide Einträge da');
 
   // ---- 2. Hinweis „gerade auch geöffnet“ (Zeiten gerafft) ----
-  const raffen = p => p.evaluate(() => { Object.assign(MXApp._test.offenZeit, { schreiben: 300, frist: 2500 }); clearInterval(OFFEN.uhr); OFFEN.uhr = setInterval(offenBlick, 250); });
+  const raffen = p => p.evaluate(() => { Object.assign(MXApp._test.offenZeit, { schreiben: 300, frist: 2500 }); clearInterval(OFFEN.uhr); OFFEN.uhr = setInterval(umschau, 250); });
   await raffen(a); await raffen(b); await a.waitForTimeout(900);
   ok(await band(a) === 'Bernd Muster hat diese Daten gerade auch geöffnet' && await band(b) === 'Anna Beispiel hat diese Daten gerade auch geöffnet', 'Beide sehen den Namen des anderen: ' + await band(a));
   ok(!/gespeichert|Uhr|PC-/.test(await a.textContent('#offenBand')) && Object.keys(await a.evaluate(async () => (await offenLesen(OFFEN.dir))[0])).sort().join() === 'benutzer,datei,geraet,lm,name,z', 'Vermerk: nur Name, Zähler und zufällige Kennungen');
@@ -56,11 +56,18 @@ const H = require('./hilfe.js');
   await a2.evaluate(async () => { const g = await (await navigator.storage.getDirectory()).getDirectoryHandle('prog'); MXApp._test.ordnerSetzen(g); await dateiLaden(await (await g.getDirectoryHandle('daten')).getFileHandle(DATEINAME)); }); await raffen(a2); await a.waitForTimeout(700);
   ok(await a.evaluate(() => OFFEN.andere.length) === 1 && await band(a2) === 'Bernd Muster hat diese Daten gerade auch geöffnet', 'Eigenes zweites Fenster zählt nicht als jemand anders'); await a2.close();
   await a.click('#offenBandZu'); await a.waitForTimeout(700); ok(await band(a) === '', 'Ausblenden: bleibt weg, solange nur derselbe offen hat');
+  ok(await a.isVisible('#offenZeichen') && /Bernd Muster/.test(await a.getAttribute('#offenZeichen', 'title')), 'Stattdessen steht ein kleines Symbol neben dem Namen'); await a.click('#offenZeichen'); ok(/Bernd Muster/.test(await band(a)) && !await a.$('#offenZeichen'), 'Klick auf das Symbol zeigt den Hinweis wieder');
+  await a.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 900); }); await a.waitForTimeout(100); ok(Math.round(await a.evaluate(() => document.getElementById('offenBand').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom)) === 0, 'Beim Scrollen bleibt der Hinweis unter dem Kopf stehen'); await a.evaluate(() => { scrollTo(0, 0); document.body.style.minHeight = ''; });
+  await a.click('#offenBandZu');
   const c = await pc('C', 'Carla Probe'); await raffen(c); await a.waitForTimeout(900); ok(await band(a) === 'Bernd Muster und Carla Probe haben diese Daten gerade auch geöffnet', 'Kommt jemand dazu, erscheint er wieder: ' + await band(a));
   const namen = () => a.evaluate(async () => (await offenLesen(OFFEN.dir)).map(x => x.name).join());
   ok(/Carla/.test(await namen()), 'Carla hat einen Vermerk'); await c.close({ runBeforeUnload: true }).catch(() => {}); await a.waitForTimeout(700); ok(!/Carla/.test(await namen()), 'Fenster geschlossen: Vermerk sofort weg');
   await b.evaluate(() => clearInterval(OFFEN.uhr)); await a.waitForTimeout(3300); ok(await a.evaluate(() => OFFEN.andere.length) === 0, 'Absturz: bleibt der Zähler stehen, verschwindet der Hinweis von selbst');
   await b.evaluate(() => offenAbmelden()); ok(await a.evaluate(async () => (await offenLesen(OFFEN.dir)).filter(x => x.name === 'Bernd Muster').length) === 0, 'Abmelden löscht den Vermerk');
+
+  // Verbindung weg, während man nur liest
+  await a.evaluate(() => { SICH_TEST.dateiStoerung = true; }); await a.waitForFunction(() => /Keine Verbindung zur Datendatei/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => {}); ok(/Keine Verbindung zur Datendatei/.test(await a.textContent('#status')), 'Laufwerk weg: „Keine Verbindung zur Datendatei“ auch ohne Speichern');
+  await a.evaluate(() => { SICH_TEST.dateiStoerung = false; }); await a.waitForFunction(() => !/Keine Verbindung/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => {}); ok(!/Keine Verbindung/.test(await a.textContent('#status')), 'Verbindung wieder da: Anzeige verschwindet von selbst');
 
   // ---- 3. Startfenster beim Ordnerwechsel ----
   ok(await a.evaluate(async () => {
@@ -97,6 +104,8 @@ const H = require('./hilfe.js');
   await a.fill('.suche.gross', '900000777'); await a.waitForTimeout(400); ok(await karten() === 'Molkerei Altstand' && /900000777/.test(await a.textContent('.suchtreffer')), 'Das große Feld findet Auftragsnummern und auch ausgeblendete Kunden');
   await a.fill('.suche.gross', ''); await a.waitForTimeout(400); await a.evaluate(() => { benutzerSetzen({ vorname: 'Zweite', nachname: 'Person', aufnehmen: true }); }); ok((await karten()).split(',').length === 4, 'Anderer Benutzer: wieder alle Kunden');
   await a.evaluate(() => { benutzerSetzen({ benutzerId: ES.benutzer.find(x => x.vorname === 'Anna').id }); }); ok((await karten()).split(',').length === 2, 'Zurück zu Anna: Auswahl gemerkt');
+
+  ok(await a.evaluate(() => { const k = alle('kunden').find(x => x.name === 'Klinikum Beispielfeld'), alt = k.name; k.name = 'Verwaltungsgesellschaft für erfundene Beispielkliniken und Musterheime Nord GmbH & Co. KG'; location.hash = '#/menu'; neuZeichnen(); const b = [...document.querySelectorAll('.kundenkarte b')].find(x => /Verwaltungsges/.test(x.textContent)), z = b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight), t = b.title; k.name = alt; neuZeichnen(); return z < 2.2 && /GmbH & Co\. KG$/.test(t); }), 'Langer Kundenname: höchstens zwei Zeilen, ganzer Name beim Darüberfahren');
 
   // ---- 5. Feedback ----
   await a.evaluate(() => { D.feedback = [['f1', 'Anna Beispiel', false], ['f2', 'Bernd Muster', true], ['f3', 'Anna Beispiel', true]].map(x => ({ id: x[0], zeit: '2026-12-0' + x[0][1] + 'T08:00:00Z', zeitText: '0' + x[0][1] + '.12.2026 09:00', art: 'Fehler', name: x[1], version: 'Version 1.7.2', text: 'Text ' + x[0], seite: 'Hauptmenü', ansicht: '#/menu', erledigt: x[2], geaendert: 1 })); location.hash = '#/daten'; }); await a.waitForTimeout(200);

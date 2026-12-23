@@ -87,7 +87,7 @@ function updateNeuer() { return !!(updateInfo && updateInfo.version && versionVe
 function updateBandZeigen(manuell) {
   let band = document.getElementById('updateBand');
   const weg = lsLesen(UPD_KEY);
-  if (!updateNeuer() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
+  if (!updateNeuer() || istUebung() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
   if (!band) band = bandAnlegen('updateBand');
   band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
     (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
@@ -342,17 +342,19 @@ async function fbEmlOeffnen(f, bild) {
 async function bildInZwischenablage(blob) {
   try { if (!blob || !navigator.clipboard || !window.ClipboardItem) return false; await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch (e) { console.warn(e); return false; }
 }
+// das oberste offene Fenster (die Hilfe kann über einem anderen liegen)
+function offenesFenster() { return ['hilfeDialog', 'dialog'].map(function (id) { return document.getElementById(id); }).find(function (d) { return d && d.open; }) || null; }
 async function seitenfoto() {
   if (!window.html2canvas) return null;
   // Offenes Fenster (z. B. „Prüfen nicht möglich“) mit aufs Bild: html2canvas kennt die oberste Ebene von <dialog> nicht,
   // darum wird es in der Kopie an seiner sichtbaren Stelle normal platziert (1.1.1).
-  const dl = $('#dialog'); const dr = dl && dl.open ? dl.getBoundingClientRect() : null;
+  const dl = offenesFenster(); const dr = dl ? dl.getBoundingClientRect() : null;
   try {
     const c = await window.html2canvas(document.body, { x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, windowWidth: document.documentElement.clientWidth, scale: Math.min(window.devicePixelRatio || 1, 1.5), logging: false, backgroundColor: getComputedStyle(document.body).backgroundColor || '#ffffff',
       ignoreElements: function (el) { return el.id === 'fbDialog' || (el.classList && el.classList.contains('dlgfb')) || (el.classList && el.classList.contains('toast')); },
       onclone: function (doc) {
-        const kd = doc.getElementById('dialog');
-        if (kd && dr) { kd.style.cssText += ';position:absolute;margin:0;inset:auto;left:' + (dr.left + window.scrollX) + 'px;top:' + (dr.top + window.scrollY) + 'px;width:' + dr.width + 'px;height:' + dr.height + 'px;max-height:none;box-shadow:0 0 0 4000px rgba(0,0,0,.35);z-index:9999'; }
+        const kd = dl && doc.getElementById(dl.id);
+        if (kd) { kd.style.cssText += ';position:absolute;margin:0;inset:auto;left:' + (dr.left + window.scrollX) + 'px;top:' + (dr.top + window.scrollY) + 'px;width:' + dr.width + 'px;height:' + dr.height + 'px;max-height:none;box-shadow:0 0 0 4000px rgba(0,0,0,.35);z-index:9999'; }
         // html2canvas kennt <details> nicht: eingeklappte Inhalte ausblenden
         doc.querySelectorAll('details').forEach(function (d) { const offen = d.hasAttribute('open'); Array.from(d.children).forEach(function (c) { if (c.tagName === 'SUMMARY') { c.style.display = 'block'; c.style.listStyle = 'none'; c.textContent = (offen ? '▾ ' : '▸ ') + c.textContent; } else if (!offen) c.style.display = 'none'; }); });
       } });
@@ -406,8 +408,10 @@ function feedbackKarte() {
 }
 AKT.feedback = function (b) {
   const technik = b && b.dataset && b.dataset.fehler ? 'Fehlermeldung: ' + b.dataset.fehler + ' (' + location.hash + ')' : ''; // von der Fehlerseite (1.7.0)
-  const offen = $('#dialog') && $('#dialog').open ? $('#dialog h3') : null; // 1.1.1: Feedback auch aus einem offenen Fenster
-  const titel = (($('#main h2') ? $('#main h2').textContent : '') + (offen ? ' › Fenster „' + offen.textContent + '“' : '')).replace(/\s+/g, ' ').trim();
+  const fenster = offenesFenster(), offen = fenster && (fenster.id === 'hilfeDialog' ? fenster.querySelector('.hrechts h2') : fenster.querySelector('h3')); // 1.1.1: Feedback auch aus einem offenen Fenster
+  // nur die Überschrift, ohne den kleinen Zusatz dahinter
+  const kurz = function (el) { if (!el) return ''; const k = el.cloneNode(true); $$('small,.tag,button', k).forEach(function (x) { x.remove(); }); return k.textContent; };
+  const titel = ((istUebung() ? 'Übung: ' : '') + kurz($('#main h2')) + (offen ? ' › ' + (fenster.id === 'hilfeDialog' ? 'Hilfe' : 'Fenster') + ' „' + kurz(offen) + '“' : '')).replace(/\s+/g, ' ').trim();
   let bild = null, bildUrl = null, bildArt = 'seite'; const fotoProm = seitenfoto();
   function bildZeigen() {
     const box = $('#fbBildBox'); if (!box) return;
@@ -435,7 +439,7 @@ AKT.feedback = function (b) {
   onOk.werte = ['mail', 'eml'];
   dialog('<h3>Feedback / Fehler melden</h3><p class="hinweis">Seite: <b>' + h(titel || location.hash) + '</b> – wird automatisch mit Datum, Uhrzeit, Browser (' + h(browserInfo()) + ') und Darstellung (' + h(darstellungInfo()) + ') gespeichert.</p>' +
     '<div class="fbadresse">Feedback-Adresse: <b id="fbAdr">' + FB_MAIL + '</b> <button type="button" class="btn klein dezent" id="fbAdrKopieren">Adresse kopieren</button><br><small>Feedback kann auch von jedem anderen Gerät (z. B. Handy) direkt an diese Adresse geschickt werden.</small></div>' +
-    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() ? benutzerName(benutzer()) : '') || lsLesen('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
+    feld('Dein Name (für Rückfragen)', '<input id="fbName" value="' + h((benutzer() && !istUebung() ? benutzerName(benutzer()) : '') || lsLesen('mxflow-fbname') || '') + '" placeholder="Vor- und Nachname">') +
     feld('Art', '<select id="fbArt"><option>Fehler</option><option>Verbesserung</option><option>Frage</option><option>Sonstiges</option></select>') +
     feld('Was ist dir aufgefallen?', '<textarea id="fbText" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?">' + (technik ? '\n\n' + h(technik) : '') + '</textarea>') +
     '<div class="fbbildbereich"><label class="chk"><input type="checkbox" id="fbMitBild" checked> Bildschirmfoto anhängen</label>' +
@@ -604,7 +608,7 @@ function zentraleFormular(mitKunde, kid) {
     feld('Technischer Platz', '<input id="dTP" placeholder="6-012345-678-90">') +
     rollenFelder(rolleVorschlag(kid).art, rolleVorschlag(kid).nr, '') +
     feld('Bezeichnung', '<input id="dName" placeholder="z. B. Gaslöschung, Halle 3">') +
-    feld('Projektreport (PDF) für den Aufbau – optional (FMZ 5000 oder FMZ 6000)', '<input type="file" id="dPdf" accept=".pdf">') +
+    feld('Projektreport (PDF) für den Aufbau – optional (FMZ 5000 oder FMZ 6000)', '<span class="mitfrage"><input type="file" id="dPdf" accept=".pdf">' + frage('report') + '</span>') +
     '<p class="hinweis">Steht im Report die Rolle (FMZ 6000: Einzel-/Haupt-/Unterzentrale, FMZ 5000: Hauptzentrale), wird sie samt Zentralennummer übernommen.</p>' +
     (mitKunde ? '<p class="hinweis">Ohne Kundennamen werden Name und Adresse aus dem Report übernommen.</p>' : '');
 }
