@@ -66,15 +66,19 @@ function mitarbeiterSeite() {
     const ziel = gew(p[0]) >= gew(p[1]) ? p[0] : p[1]; const weg = ziel === p[0] ? p[1] : p[0];
     return '<div class="mapaar"><span><b>' + h(weg.name) + '</b> und <b>' + h(ziel.name) + '</b></span> <button class="btn klein" data-a="maZusammen" data-id="' + weg.id + '" data-ziel="' + ziel.id + '">Zusammenführen …</button> <button class="btn klein dezent" data-a="maNichtGleich" data-a1="' + p[0].id + '" data-a2="' + p[1].id + '">Ist nicht dieselbe Person</button></div>';
   }).join('') + '</div>' : '';
+  const inaktiv = list.filter(function (m) { return m.aktiv === false; });
+  const zeile = function (m) {
+    const n = zeiten[m.id] || 0;
+    return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="' + KZ_DOPPELT_TITEL : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
+      '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
+      '<td class="mitte aktionen">' + (list.length > 1 ? '<button class="x zus" data-a="maZusammen" data-id="' + m.id + '" title="Mit einem anderen Mitarbeiter zusammenführen (z. B. Tippfehler-Doppelte)">⇄</button>' : '') + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
+  };
   return '<div class="karte"><h3>Mitarbeiter <small>(' + list.filter(function (m) { return m.aktiv !== false; }).length + ' aktiv, ' + list.length + ' gesamt)</small></h3>' + aehnlich +
     '<table class="liste eingabe matab"><thead><tr>' + kopf('nachname', 'Nachname') + kopf('vorname', 'Vorname') + kopf('kuerzel', 'Kürzel') + kopf('aktiv', 'Aktiv', 'mitte') + '<th></th></tr></thead><tbody>' +
-    list.map(function (m) {
-      const n = zeiten[m.id] || 0;
-      return '<tr class="' + (m.aktiv === false ? 'inaktiv' : '') + '"><td>' + inp('ma:' + m.id + ':nachname', m.nachname) + '</td><td>' + inp('ma:' + m.id + ':vorname', m.vorname) + '</td><td>' + inp('ma:' + m.id + ':kuerzel', m.kuerzel, 'text', 'placeholder="' + h(maInitialen(m)) + '" class="kz' + (kzDoppelt(m) ? ' doppelt" title="' + KZ_DOPPELT_TITEL : '') + '"') + (bm && bm.id === m.id ? ' <small class="hinweis" title="Angemeldeter Benutzer">du</small>' : '') + '</td>' +
-        '<td class="mitte"><input type="checkbox" data-b="ma:' + m.id + ':aktiv"' + (m.aktiv !== false ? ' checked' : '') + '></td>' +
-        '<td class="mitte aktionen">' + (list.length > 1 ? '<button class="x zus" data-a="maZusammen" data-id="' + m.id + '" title="Mit einem anderen Mitarbeiter zusammenführen (z. B. Tippfehler-Doppelte)">⇄</button>' : '') + (n ? '<span class="x aus" title="Hat ' + n + ' Zeiteinträge – kann nicht gelöscht werden, nur auf „inaktiv“ gesetzt werden">×</span>' : '<button class="x" data-a="maWeg" data-id="' + m.id + '" title="Löschen (30 Tage im Papierkorb)">×</button>') + '</td></tr>';
-    }).join('') +
     '<tr class="maneu"><td><input id="maNeuN" data-entwurf placeholder="Nachname"></td><td><input id="maNeuV" data-entwurf placeholder="Vorname"></td><td><input id="maNeuK" data-entwurf placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
+    list.filter(function (m) { return m.aktiv !== false; }).map(zeile).join('') +
+    // 1.8.0: Inaktive stehen eingeklappt darunter
+    (inaktiv.length ? '<tr class="mainaktiv"><td colspan="5"><button type="button" class="btn klein dezent" data-a="maInaktive" aria-expanded="' + !!ui.maInaktive + '">' + (ui.maInaktive ? '▾' : '▸') + ' Inaktive (' + inaktiv.length + ')</button></td></tr>' + (ui.maInaktive ? inaktiv.map(zeile).join('') : '') : '') +
     '</tbody></table>' +
     '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten. Doppelte Einträge (z. B. Tippfehler) führst du mit ⇄ zusammen.</p></div>';
 }
@@ -116,7 +120,8 @@ function datumZeit(t) { const d = new Date(t); return d.toLocaleDateString('de-D
 function sicherungSeite() {
   const lsBox = SICH_STATUS.lsZuGross ? (modus === 'datei' ? '<div class="hinweisbox"><b>Info:</b> Die Zusatzkopie im Browser ließ sich nicht speichern. Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.</div>' : '<div class="hinweisbox dringend"><b>Dringend:</b> Speichern im Browser nicht möglich. Ohne Datendatei ist das der einzige Speicherort – bitte jetzt unter <a href="#/einstellungen/ordner">Programmordner</a> eine Datendatei anlegen oder unter <a href="#/daten">Daten</a> exportieren.</div>') : '';
   const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox dringend"><b>Dringend:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
-  return lsBox + fehlerBox + '<div class="karte"><h3>Sicherung</h3>' +
+  const ausBox = einst('sicherungAn') ? '' : '<div class="hinweisbox pruefen" id="sichAus"><b>Bitte prüfen:</b> Die tägliche Sicherung ist ausgeschaltet. Schalte sie hier wieder ein, damit bei einem Fehler nicht viel verloren geht.</div>';
+  return lsBox + fehlerBox + ausBox + '<div class="karte"><h3>Sicherung</h3>' +
     '<div id="sicherungInfo" class="sichinfo">' + (ordnerHandle ? 'Sicherungen werden gelesen …' : '') + '</div>' +
     '<label class="chk blockchk"><input type="checkbox" data-einst="sicherungAn"' + (einst('sicherungAn') ? ' checked' : '') + '> Täglich automatisch sichern (beim ersten Öffnen des Tages)</label>' +
     feld('Anzahl täglicher Sicherungen, die aufbewahrt werden', '<input type="number" min="1" max="365" style="width:90px" data-einst="sicherungAnzahl" value="' + h(einst('sicherungAnzahl')) + '">') +
@@ -169,6 +174,7 @@ AKT.jetztSichern = async function () {
   if (ordnerHandle) {
     const n = await sicherungAnlegen(txt, 'manuell');
     if (n) {
+      uebGesichertMerken();
       const kopie = zweiter && await sich2Kopieren(n.split('/').pop(), txt);
       if (zweiter && !kopie) toast('Gesichert, aber nur im Programmordner. ' + (zugriff ? 'Die Kopie im zweiten Ort hat nicht geklappt.' : 'Für den zweiten Ort fehlt der Zugriff.'), 'hinweis');
       else toast('Gesichert: daten/sicherungen/' + n + (kopie ? ' (auch im zweiten Ort)' : ''), 'ok');
@@ -217,11 +223,11 @@ async function sichWiederherstellenDialog(txt, titel) {
     '<table class="liste sichvergleich"><thead><tr><th></th><th class="r">Sicherung</th><th class="r">Jetzt</th></tr></thead><tbody>' + s.map(function (x, i) {
       const anders = String(x[1]) !== String(j[i][1]); return '<tr' + (anders ? ' class="anders"' : '') + '><td>' + h(x[0]) + '</td><td class="r">' + h(x[1]) + '</td><td class="r">' + h(j[i][1]) + '</td></tr>';
     }).join('') + '</tbody></table>' +
-    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' ' + (offenWer() ? '<b>' + h(offenWer()) + (/ und /.test(offenWer()) ? ' haben' : ' hat') + ' die Daten gerade offen.</b> Dort zuerst MX Check schließen, sonst kommen die neueren Einträge von dort wieder dazu.' : 'Andere offene MX-Check-Fenster vorher schließen.') + '</div>' +
+    '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' ' + (offenText() ? '<b>' + h(offenText()) + '.</b> Dort zuerst MX Check schließen, sonst kommen die neueren Einträge von dort wieder dazu.' : 'Andere offene MX-Check-Fenster vorher schließen.') + '</div>' +
     '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="ok">Wiederherstellen</button></div>', async function () {
     const gesichert = await standSichern('vor-wiederherstellen'); if (!gesichert) return;
     const letzterExport = D.meta.letzterExport;
-    D = neu; D.meta.appVersion = VERSION;
+    const war = D; D = neu; D.meta.appVersion = VERSION; uebWiederhergestellt(war);
     if (letzterExport && (!D.meta.letzterExport || letzterExport > D.meta.letzterExport)) D.meta.letzterExport = letzterExport;
     await jetztSpeichern({ ersetzen: true }); neuZeichnen(); exportBandZeigen();
     toast('Sicherung wiederhergestellt. Der vorherige Stand liegt in ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'den Downloads (' + gesichert + ')') + '.', 'ok');
@@ -248,7 +254,7 @@ document.addEventListener('change', function (e) {
   if (k === 'entwickler') { bEinstSetzen(k, el.checked); return; }
   if (!D) return;
   if (k === 'importAbweichungen') { einstSetzen(k, el.checked); return; }
-  if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); return; }
+  if (k === 'sicherungAn') { einstSetzen(k, el.checked); if (el.checked) taeglicheSicherung(true).then(sicherungInfoZeigen); neuZeichnen(); return; }
   if (k === 'sicherungAnzahl') { const n = Math.max(1, Math.min(365, Math.round(+el.value) || 10)); el.value = n; einstSetzen(k, n); taeglicheSicherung(true).then(sicherungInfoZeigen); toast('Es werden die letzten ' + n + ' täglichen Sicherungen aufbewahrt.', 'ok'); return; }
   if (k === 'exportHinweis') { einstSetzen(k, el.value); exportBandZeigen(); neuZeichnen(); }
   if (k === 'updateKanal') { einstSetzen(k, el.value); toast('Update-Kanal: ' + UPDATE_KANAELE[el.value].t, 'ok'); updatePruefen(true); }
@@ -272,6 +278,7 @@ AKT.maAnlegen = function () {
   D.mitarbeiter.push(m); speichern(); entwurfLeeren(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
   const f = $('#maNeuV'); if (f) f.focus();
 };
+AKT.maInaktive = function () { ui.maInaktive = !ui.maInaktive; neuZeichnen(); const k = $('[data-a="maInaktive"]'); if (k) k.focus({ preventScroll: true }); };
 AKT.maSortieren = function (b) { const k = b.dataset.k; ui.maSort = { k: k, ab: ui.maSort && ui.maSort.k === k ? !ui.maSort.ab : false }; neuZeichnen(); };
 function maZeitenAnzahl(id) { return alle('auftraege').reduce(function (t, a) { return t + a.zeiten.filter(function (z) { return z.mitarbeiterId === id; }).length; }, 0); }
 AKT.maWeg = function (b) {
@@ -342,10 +349,10 @@ function maZusammenAusfuehren(weg, ziel, wahl) {
   if (bWeg.length) {
     const bZiel = ES.benutzer.find(function (b) { return b.maId === ziel.id; });
     bWeg.forEach(function (b) {
-      if (bZiel) { if (ES.aktuell === b.id) ES.aktuell = bZiel.id; ES.benutzer.splice(ES.benutzer.indexOf(b), 1); return; }
+      if (bZiel) { b.maId = ziel.id; return; } // wird gleich mit dem richtigen Eintrag zusammengefasst
       b.maId = ziel.id; b.vorname = ziel.vorname || ''; b.nachname = ziel.nachname || ''; b.kuerzel = ziel.kuerzel || ''; b.geaendert = Date.now();
     });
-    esSpeichern(); kopfBenutzer();
+    esEntdoppeln(ES); esSpeichern(); kopfBenutzer();
   }
 }
 AKT.maZusammen = function (b) { maZusammenDialog(b.dataset.id, b.dataset.ziel || ''); };

@@ -162,7 +162,7 @@ jobs:
         run: |
           V="${{ steps.v.outputs.version }}"; TAG=uebung; TITEL="MX Check – Übungsordner"
           if [ "${{ steps.frei.outputs.vorab }}" = "ja" ]; then TAG=uebung-vorab; TITEL="$TITEL (Vorabversion)"; fi
-          printf 'MX Check %s mit frei erfundenen Kunden zum Üben, dazu fünf kleine Aufgaben.\n\n1. Zip-Datei herunterladen und entpacken.\n2. „MX Check starten.html“ mit Chrome oder Edge öffnen.\n3. Genau diesen Ordner als Programmordner wählen.\n\nDas normale MX Check bleibt davon unberührt.\n' "$V" > uebung.md
+          printf 'MX Check %s mit frei erfundenen Kunden zum Üben, dazu sechs kleine Aufgaben.\n\n1. Zip-Datei herunterladen und entpacken.\n2. „MX Check starten.html“ mit Chrome oder Edge öffnen.\n3. Genau diesen Ordner als Programmordner wählen.\n\nDas normale MX Check bleibt davon unberührt.\n' "$V" > uebung.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" fertig/MX-Check_Uebungsordner.zip --clobber
             gh release edit "$TAG" --title "$TITEL" --notes-file uebung.md --prerelease --latest=false

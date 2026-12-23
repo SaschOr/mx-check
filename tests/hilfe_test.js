@@ -1,4 +1,4 @@
-// Hilfe im Programm (Texte, Suche, Fragezeichen, Hinweis im Hauptmenü) und Übungsordner mit allen fünf Aufgaben
+// Hilfe im Programm (Texte, Suche, Fragezeichen, Hinweis im Hauptmenü) und Übungsordner mit allen sechs Aufgaben
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process'), H = require('./hilfe.js');
 const { ok, ende } = H.zaehler();
 const ORDNER = H.ausgabe('uebung');
@@ -8,7 +8,7 @@ const ORDNER = H.ausgabe('uebung');
   const T = lade('hilfetexte.js').MXCHECK_HILFE, B = lade('hilfebilder.js').MXCHECK_BILDER, eigene = ['hilfetexte.js', 'hilfebilder.js', 'changelog.js'];
   const quelle = fs.readdirSync(path.join(H.APP, 'app/js')).filter(f => !eigene.includes(f)).map(f => fs.readFileSync(path.join(H.APP, 'app/js', f), 'utf8')).join('\n') + fs.readFileSync(path.join(H.APP, 'MX Check starten.html'), 'utf8');
   const knoepfe = [...new Set([...JSON.stringify(T).matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1].replace(/\\"/g, '"')))];
-  const namen = ['Grundschule Probstadt', 'Holzhandel Erfundingen', 'Kaufhaus Testlingen', 'Anna Beispiel', '123456789'];
+  const namen = ['Export von Bernd Muster.json', 'Grundschule Probstadt', 'Holzhandel Erfundingen', 'Kaufhaus Testlingen', 'Anna Beispiel', '123456789'];
   const zusammengesetzt = /^\+ (Inspektion|Wartung|Reparaturauftrag|Erweiterungsauftrag|Sonstiger Auftrag)$|^Prüfliste bearbeiten$/; // baut das Programm aus zwei Teilen
   const fehlt = knoepfe.filter(k => !namen.includes(k) && !zusammengesetzt.test(k) && !quelle.includes(k.replace(/&/g, '&amp;')) && !quelle.includes(k));
   ok(!fehlt.length, knoepfe.length + ' fett gedruckte Beschriftungen gibt es im Programm' + (fehlt.length ? ', es fehlen: ' + fehlt.join(' | ') : ''));
@@ -62,7 +62,7 @@ const ORDNER = H.ausgabe('uebung');
   await u.evaluate(() => ordnerOeffnen(__g)); await u.waitForSelector('#uebungBand'); await u.waitForTimeout(500);
   ok(await u.evaluate(() => istUebung() && benutzerMa(benutzer()).name === 'Anna Beispiel') && !await u.$('dialog[open]'), 'Übungsordner offen: blaues Band, Anna Beispiel schon gewählt, kein Fenster im Weg');
   ok(!await u.$('#hilfeHinweis') && !await u.$('#exportBand') && !await u.$('#lokalBand') && await u.isVisible('.uebmarke'), 'Keine störenden Hinweise, „ÜBUNG“ steht im Kopf');
-  await u.click('#uebungBand [data-a="hilfe"]'); ok(await u.locator('.aufgabe').count() === 5, 'Band öffnet die fünf Aufgaben'); await u.screenshot({ path: path.join(ORDNER, 'aufgaben.png') }); await u.keyboard.press('Escape');
+  await u.click('#uebungBand [data-a="hilfe"]'); ok(await u.locator('.aufgabe').count() === 6, 'Band öffnet die sechs Aufgaben'); await u.screenshot({ path: path.join(ORDNER, 'aufgaben.png') }); await u.keyboard.press('Escape');
 
   // Aufgabenleiste: rechts, einklappbar, bleibt nach dem Neuladen so, in schmalen Fenstern unten
   const lage = () => u.evaluate(() => { const r = document.getElementById('uebLeiste').getBoundingClientRect(), m = document.getElementById('main').getBoundingClientRect(); return { rechts: r.right >= innerWidth - 1 && r.top <= 0, unten: r.left <= 0 && r.bottom >= innerHeight - 1, breit: r.width, frei: m.right <= r.left + 1 }; });
@@ -72,7 +72,8 @@ const ORDNER = H.ausgabe('uebung');
   await u.setViewportSize({ width: 1000, height: 800 }); await u.waitForTimeout(300); l = await lage(); ok(l.unten, 'schmales Fenster: Leiste unten'); await u.setViewportSize({ width: 1500, height: 900 }); await u.waitForTimeout(300);
   await u.emulateMedia({ media: 'print' }); ok(!await u.isVisible('#uebLeiste'), 'Leiste wird nicht mitgedruckt'); await u.emulateMedia({ media: 'screen' });
   const pruefe = async (nr, gut, text, was) => { await u.click('#uebLeiste [data-a="uebGehe"][data-i="' + (nr - 1) + '"]'); await u.click('[data-a="uebPruefen"]'); await u.waitForSelector('#uebLeiste [role="status"] .hinweisbox'); const m = await u.textContent('#uebLeiste [role="status"]'); ok(text.test(m) && await u.locator('#uebLeiste [data-i="' + (nr - 1) + '"].fertig').count() === (gut ? 1 : 0), 'Überprüfen ' + nr + (was ? ' (' + was + ')' : '') + ': ' + m.trim()); };
-  for (let i = 0; i < 5; i++) { await u.click('#uebLeiste [data-a="uebGehe"][data-i="' + i + '"]'); await u.click('#uebLeiste [data-a="hilfe"]'); const t = await u.textContent('.hrechts h2'); ok(!!t && (i === 4) === (t === 'Übungsaufgaben'), 'Aufgabe ' + (i + 1) + ': „Zeig mir, wie“ öffnet „' + t + '“'); await u.keyboard.press('Escape'); }
+  const wie = ['Prüfung anlegen und durchführen', 'Stunden eintragen', 'Melder abhaken und „n.m.“', 'Prüflisten exportieren', 'Daten mit Kollegen austauschen', 'Sicherungen und Wiederherstellen'];
+  for (let i = 0; i < 6; i++) { await u.click('#uebLeiste [data-a="uebGehe"][data-i="' + i + '"]'); await u.click('#uebLeiste [data-a="hilfe"]'); const t = await u.textContent('.hrechts h2'); ok(t === wie[i], 'Aufgabe ' + (i + 1) + ': „Zeig mir, wie“ öffnet „' + t + '“'); await u.keyboard.press('Escape'); }
 
   // ---- 6. Die Aufgaben so durchspielen, wie sie in der Hilfe stehen ----
   const oeffne = async name => { await u.evaluate(() => { location.hash = '#/menu'; }); await u.waitForTimeout(150); await u.click('.kundenkarte:has-text("' + name + '")'); await u.waitForTimeout(200); };
@@ -100,7 +101,7 @@ const ORDNER = H.ausgabe('uebung');
   ok(await u.locator('.liste.pruef .nmtext:has-text("Q nicht prüfbar: Raum verschlossen")').count() === 1, 'Der Grund steht grau unter der Bemerkung'); await pruefe(3, true, /Geschafft/); await pruefe(4, false, /noch nichts exportiert/);
   // 4 Prüfliste exportieren
   await kundeSeite('Kaufhaus Testlingen'); await u.click('.quartale .qkarte:nth-child(' + q + ')'); await u.evaluate(async () => { const z = await (await navigator.storage.getDirectory()).getDirectoryHandle('ziel', { create: true }); showDirectoryPicker = async () => z; window.__z = z; }); await u.click('[data-a="prueflisteOeffnen"]'); await u.waitForSelector('table.pruef'); await u.click('[data-a="exportPLxlsx"]'); await u.waitForTimeout(500); await pruefe(4, false, /nur eine einzelne Prüfliste/, 'nur „Excel“'); await u.goBack(); await u.waitForSelector('[data-a="exportOrdner"]'); await u.click('[data-a="exportOrdner"]'); await u.waitForSelector('.toast:has-text("gespeichert unter")', { timeout: 20000 });
-  const dateien = await u.evaluate(async () => { const l = [], geh = async d => { for await (const [n, x] of d.entries()) if (x.kind === 'directory') await geh(x); else l.push(n); }; await geh(__z); return l.sort(); }); ok(dateien.length === 2 && /\.pdf$/.test(dateien[0]) && /\.xlsx$/.test(dateien[1]), 'Aufgabe 4: ' + dateien.join(', ')); await pruefe(4, true, /öffne das PDF/); await pruefe(5, false, /noch nicht auf den Anfang/);
+  const dateien = await u.evaluate(async () => { const l = [], geh = async d => { for await (const [n, x] of d.entries()) if (x.kind === 'directory') await geh(x); else l.push(n); }; await geh(__z); return l.sort(); }); ok(dateien.length === 2 && /\.pdf$/.test(dateien[0]) && /\.xlsx$/.test(dateien[1]), 'Aufgabe 4: ' + dateien.join(', ')); await pruefe(4, true, /öffne das PDF/); await pruefe(5, false, /noch nicht exportiert/);
 
   // ---- 7. Übungsdaten und echte Daten mischen sich nicht ----
   const echt = H.lies('testdaten.json'), ueb = texte['mxcheck-daten.json'], abgelehnt = async (seite, text, art) => { const n = await seite.evaluate(() => alle('kunden').length); await seite.evaluate(([t, a]) => { if (a === 'import') datenImportieren(JSON.parse(t)); else sichWiederherstellenDialog(t, 'Test'); }, [text, art]); await seite.waitForTimeout(200); const da = /Nicht übernommen/.test(await seite.textContent('#dialog')); await H.fensterZu(seite); return da && n === await seite.evaluate(() => alle('kunden').length); };
@@ -109,9 +110,24 @@ const ORDNER = H.ausgabe('uebung');
   await u.evaluate(() => { location.hash = '#/daten'; }); await u.waitForTimeout(150); await u.setInputFiles('[data-datenimport]', H.datei('testdaten.json')); await u.waitForTimeout(300); ok(/Nicht übernommen/.test(await u.textContent('#dialog[open]')), 'Importieren: echte Daten nicht in die Übung'); await H.fensterZu(u);
   await p.evaluate(() => { location.hash = '#/daten'; }); await p.waitForTimeout(150); await p.setInputFiles('[data-datenimport]', path.join(WURZEL, 'daten/mxcheck-daten.json')); await p.waitForTimeout(300); ok(/Nicht übernommen/.test(await p.textContent('#dialog[open]')), 'Importieren: Übungsdaten nicht ins echte Programm'); await H.fensterZu(p);
 
-  // 5 Zurückspringen
-  await u.click('[data-a="uebungZurueck"]'); await u.screenshot({ path: path.join(ORDNER, 'zurueck.png') }); await anlegen(); await u.waitForSelector('.toast:has-text("auf Anfang")'); karte = await kundeSeite('Grundschule Probstadt'); ok(/noch nicht angelegt/.test(karte) && await u.evaluate(() => istUebung() && !alle('auftraege').some(a => a.auftragsnummer === '123456789')), 'Aufgabe 5: alles wieder auf Anfang');
-  ok(await u.locator('#uebLeiste .anr.fertig').count() === 5 && /Alle Aufgaben geschafft/.test(await u.textContent('#uebLeiste')), 'Nach dem Zurücksetzen: alle fünf Aufgaben geschafft'); await u.screenshot({ path: path.join(ORDNER, 'geschafft.png') });
+  // 5 Daten mit Kollegen austauschen: Export allein reicht nicht, fehlt Bernds Datei, sagt „Überprüfen“ es
+  const BERND = 'Export von Bernd Muster.json', berndText = fs.readFileSync(path.join(WURZEL, BERND), 'utf8'), kunden = () => u.evaluate(() => alle('kunden').map(k => k.name));
+  ok(!(await kunden()).includes('Brauerei Musterbach') && JSON.parse(berndText).meta.uebung === true, 'Aufgabe 5: Bernds Kunde fehlt am Anfang, seine Datei ist als Übung gekennzeichnet');
+  await u.evaluate(() => { delete window.showSaveFilePicker; location.hash = '#/daten'; }); await u.waitForTimeout(150); const [dl] = await Promise.all([u.waitForEvent('download'), u.click('[data-a="datenExport"]')]); ok(/^mxcheck-uebung-export_/.test(dl.suggestedFilename()), 'Eigene Daten exportiert: ' + dl.suggestedFilename());
+  await pruefe(5, false, /fehlt in deinem Übungsordner.*neu herunter/, 'alter Übungsordner ohne Bernds Datei'); await u.evaluate(([n, t]) => dateiSchreiben(ordnerHandle, n, t), [BERND, berndText]); await pruefe(5, false, /noch nicht importiert/, 'Import fehlt');
+  await u.setInputFiles('[data-datenimport]', path.join(WURZEL, BERND)); await u.waitForFunction(() => alle('kunden').some(k => k.name === 'Brauerei Musterbach')); await u.waitForTimeout(300); await H.fensterZu(u);
+  ok(await u.evaluate(() => alle('auftraege').some(a => a.auftragsnummer === '123456789')), 'Aufgabe 5: eigene Einträge sind nach dem Import noch da'); await pruefe(5, true, /Geschafft.*Brauerei Musterbach/);
+  // 6 Sicherung wiederherstellen: der Papierkorb zählt nicht
+  const sichern = async () => { await hin('#/einstellungen/sicherung'); await u.click('[data-a="jetztSichern"]'); await u.waitForSelector('.toast:has-text("Gesichert:")'); };
+  const loeschen = async () => { await oeffne('Kaufhaus Testlingen'); await u.evaluate(() => { berOffenSetzen('kunde:daten', true); neuZeichnen(); document.querySelector('details.verwalten').open = true; }); await u.locator('[data-a="kundeLoeschen"]').click(); await u.fill('#dialog[open] input:not([type="checkbox"])', 'Kaufhaus Testlingen'); await u.click('#dialog[open] .btn.loeschen'); await u.waitForFunction(() => !alle('kunden').some(k => k.name === 'Kaufhaus Testlingen')); };
+  await pruefe(6, false, /noch keine eigene Sicherung/); await sichern(); await pruefe(6, false, /Lösche jetzt das Kaufhaus/, 'noch nicht gelöscht'); await loeschen(); await pruefe(6, false, /Stelle jetzt/, 'gelöscht');
+  await hin('#/einstellungen/papierkorb'); await u.click('[data-a="wiederherstellen"][data-k="kunden"]'); await u.waitForFunction(() => alle('kunden').some(k => k.name === 'Kaufhaus Testlingen')); await pruefe(6, false, /aus dem Papierkorb/, 'Papierkorb zählt nicht');
+  await loeschen(); await hin('#/einstellungen/sicherung'); await u.waitForSelector('[data-pfad^="manuell/"]'); await u.locator('[data-pfad^="manuell/"]').first().click(); await anlegen(); await u.waitForSelector('.toast:has-text("Sicherung wiederhergestellt")'); await u.waitForTimeout(300);
+  ok((await kunden()).includes('Kaufhaus Testlingen'), 'Aufgabe 6: Kaufhaus ist aus der Sicherung zurück'); await pruefe(6, true, /aus deiner Sicherung/); await u.click('[data-a="uebWeiter"]');
+  ok(await u.locator('#uebLeiste .anr.fertig').count() === 6 && /Alle Aufgaben geschafft/.test(await u.textContent('#uebLeiste')), 'Alle sechs Aufgaben geschafft'); await u.screenshot({ path: path.join(ORDNER, 'geschafft.png') });
+  ok(await u.evaluate(() => { const alt = localStorage.getItem(UEB_KEY); localStorage.setItem(UEB_KEY, JSON.stringify({ i: 5, ok: { 0: true, 4: true }, zurueck: true })); const s = uebStand(); localStorage.setItem(UEB_KEY, alt); return s.i === 4 && s.ok[0] && !s.ok[4] && !s.zurueck; }), 'Alter Haken „Zurückspringen“ gilt nicht für die neue Aufgabe 5');
+  // Zurücksetzen
+  await u.click('[data-a="uebungZurueck"]'); await u.screenshot({ path: path.join(ORDNER, 'zurueck.png') }); await anlegen(); await u.waitForSelector('.toast:has-text("auf Anfang")'); karte = await kundeSeite('Grundschule Probstadt'); ok(/noch nicht angelegt/.test(karte) && await u.evaluate(() => istUebung() && !alle('auftraege').some(a => a.auftragsnummer === '123456789')), 'Zurücksetzen: alles wieder auf Anfang');
   ok(await u.evaluate(async () => { const t = await (await fileHandle.getFile()).text(); return uebungsText(t) && !t.includes('123456789'); }), 'Der Anfangsstand steht auch in der Datendatei');
   ok(!fehler.length, 'keine Fehler im Browser' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
   await browser.close(); srv.close(); us.close(); ende();

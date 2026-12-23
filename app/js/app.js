@@ -168,7 +168,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.8.0-vorab.3';
+const VERSION = '1.8.0-vorab.4';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -207,12 +207,36 @@ async function esInOrdner() {
   try {
     const dd = await unterordner('daten');
     // 1.8.0: Arbeiten mehrere PCs im selben Ordner, erst die Einstellungen der anderen Benutzer dazunehmen
-    try { const f = esNormalisieren(JSON.parse(await (await (await dd.getFileHandle(ES_DATEI)).getFile()).text())); esBenutzerDazu(ES, f); if ((f.ordner.geaendert || 0) > (ES.ordner.geaendert || 0)) ES.ordner = f.ordner; } catch (e) { /* noch keine Datei */ }
+    try {
+      const f = esNormalisieren(JSON.parse(await (await (await dd.getFileHandle(ES_DATEI)).getFile()).text())); esBenutzerDazu(ES, f); if ((f.ordner.geaendert || 0) > (ES.ordner.geaendert || 0)) ES.ordner = f.ordner;
+      if (esEntdoppeln(ES)) { lsSchreiben(ES_KEY, JSON.stringify(ES)); kopfBenutzer(); }
+    } catch (e) { /* noch keine Datei */ }
     await dateiSchreiben(dd, ES_DATEI, JSON.stringify(ES, null, 1));
   } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); }
 }
 // je Benutzer gewinnt der neuere Stand
 function esBenutzerDazu(ziel, quelle) { quelle.benutzer.forEach(function (b) { const i = ziel.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) ziel.benutzer.push(b); else if ((b.geaendert || 0) > (ziel.benutzer[i].geaendert || 0)) ziel.benutzer[i] = b; }); }
+// 1.8.0: Jeder Browser vergibt eigene ids. Wählen zwei PCs denselben Namen, stand er bisher doppelt in der Datei. Gleicher Mitarbeiter
+// oder gleicher Name = derselbe Benutzer. Alle PCs behalten nach derselben Regel denselben Eintrag (kleinste id), die neueren
+// Einstellungen gelten, „Verstanden“ und die Anordnung der Bereiche gehen nicht verloren. true = es wurde etwas zusammengefasst
+function esEntdoppeln(e) {
+  let anders = false; const bleibt = [], ersatz = {}, nameVon = function (b) { return normText(benutzerName(b)); };
+  // Verweis auf den Mitarbeiter richtigstellen: Zusammengeführte und unbekannte ids zeigen auf den, der jetzt gemeint ist
+  if (D) e.benutzer.forEach(function (b) { const m = benutzerMa(b); if (m && b.maId !== m.id) { b.maId = m.id; anders = true; } });
+  const gleich = function (a, b) {
+    if (a.maId && a.maId === b.maId) return true; if (!nameVon(a) || nameVon(a) !== nameVon(b)) return false;
+    return !a.maId || !b.maId || !!D && !(benutzerMa(a) && benutzerMa(b)); // zwei Kollegen mit gleichem Namen in der Mitarbeiterliste bleiben zwei
+  };
+  e.benutzer.forEach(function (b) {
+    const a = bleibt.find(function (x) { return gleich(x, b); }); if (!a) return bleibt.push(b);
+    const neuer = (b.geaendert || 0) > (a.geaendert || 0) ? b : a, alt = neuer === a ? b : a, id = a.id < b.id ? a.id : b.id, zus = Object.assign({}, alt, neuer, { id: id, maId: neuer.maId || alt.maId || '' });
+    ['bereiche', 'hinweisVerstanden'].forEach(function (k) { if (!zus[k] && alt[k]) zus[k] = alt[k]; });
+    ersatz[a.id] = ersatz[b.id] = id; Object.assign(a, zus); anders = true;
+  });
+  while (ersatz[e.aktuell] && ersatz[e.aktuell] !== e.aktuell) e.aktuell = ersatz[e.aktuell];
+  const weniger = bleibt.length < e.benutzer.length; e.benutzer = bleibt; if (weniger) esEntdoppeln(e); // erst zusammengefasst kann ein Dritter dazu passen
+  return anders;
+}
 // Programmordner gewählt: Datei lesen und mit dem Stand im Browser zusammenführen (je Benutzer gewinnt der neuere Stand)
 async function esAusOrdner() {
   if (!ordnerHandle) return;
@@ -230,11 +254,11 @@ async function esAusOrdner() {
     // angemeldet und der Eingetragene arbeitet gerade woanders, wird nach dem Namen gefragt.
     const fremd = erg.aktuell && erg.aktuellVon && erg.aktuellVon !== geraet();
     if (lokal.aktuell && (!erg.aktuell || fremd)) erg.aktuell = lokal.aktuell;
-    else if (fremd && await offenArbeitet(erg.aktuell)) { erg.aktuell = ''; erg.spaeter = false; }
+    else if (fremd && await offenArbeitet(erg.benutzer.find(function (b) { return b.id === erg.aktuell; }))) { erg.aktuell = ''; erg.spaeter = false; }
     if (!erg.verstandenOhneName && lokal.verstandenOhneName) erg.verstandenOhneName = lokal.verstandenOhneName;
     if (lokal.spaeter && !erg.aktuell) erg.spaeter = true;
     if (erg.aktuell) erg.aktuellVon = geraet();
-    ES = esNormalisieren(erg);
+    esEntdoppeln(erg); ES = esNormalisieren(erg);
   }
   lsSchreiben(ES_KEY, JSON.stringify(ES));
   await esInOrdner(); designAnwenden(); kopfBenutzer();
@@ -486,12 +510,35 @@ async function datendateiImOrdner(dd) {
   try { return await dd.getFileHandle(DATEINAME); } catch (e) { return null; }
 }
 async function ordnerVorhanden(dir) { try { for await (const k of dir.keys()) { break; } return true; } catch (e) { return e.name !== 'NotFoundError'; } }
-async function ordnerOeffnen(dir, ohneStartdatei) {
-  if (!(await zugriffErlaubt(dir, 'readwrite'))) return toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler');
-  if (!(await uebungsordnerPruefen(dir))) return toast('„' + dir.name + '“ ist nicht der Übungsordner. Bitte den Ordner wählen, aus dem du dieses MX Check gestartet hast.', 'fehler');
-  if (!ohneStartdatei && !(await istProgrammordner(dir))) return falscherOrdner(dir);
-  // 1.8.0: Den Übungsordner nie als Quelle für „Daten übernehmen?“ merken
-  ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); if (CFG('UEBUNG')) await kvSet(UEBUNG_KEY + PROFIL, true); else await kvSet(ORDNER_GLOBAL, dir);
+// Eigenes Fenster als Rückfrage. Liefert den Wert des Knopfes, '' bei Esc
+function nachfragen(html) { return new Promise(function (res) { dialog(html, null); const dlg = $('#dialog'); dlg.onclose = function () { res(dlg.returnValue); }; }); }
+// 1.8.0: gemeinsame Prüfung für Startfenster und Einstellungen. Bis hierhin wird im Ordner nichts angelegt und nichts gemerkt.
+// Ergebnis: 'ok', 'anderer' (gleich einen anderen wählen) oder '' (abgelehnt oder abgebrochen)
+async function ordnerPruefen(dir) {
+  if (!(await zugriffErlaubt(dir, 'readwrite'))) { toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler'); return ''; }
+  const ueb = !!CFG('UEBUNG'), leiste = function (mehr) { return '<div class="leiste"><button class="btn primaer" value="anderer">Anderen Ordner wählen …</button>' + (mehr || '') + '<button class="btn dezent" value="abbr">Abbrechen</button></div>'; };
+  const inUebung = uebungsText(await ordnerDaten(dir));
+  if (ueb && !inUebung) { toast('„' + dir.name + '“ ist nicht der Übungsordner. Bitte den Ordner wählen, aus dem du dieses MX Check gestartet hast.', 'fehler'); return ''; }
+  if (ueb === inUebung && await istProgrammordner(dir)) return 'ok';
+  startFenster(); // sonst liegt es über der Rückfrage
+  const w = await nachfragen(ueb !== inUebung ?
+    '<h3>Das ist der Übungsordner</h3><div class="hinweisbox pruefen"><b>Im Ordner „' + h(dir.name) + '“ liegen nur erfundene Übungsdaten.</b><p>Hier arbeitest du mit deinen echten Kunden. Zum Üben öffnest du „MX Check starten.html“ direkt im Übungsordner.</p></div>' + leiste() :
+    '<h3>Ist das der richtige Ordner?</h3><div class="hinweisbox pruefen"><b>Im Ordner „' + h(dir.name) + '“ liegt „MX Check starten.html“ nicht.</b><p>Wähle den Ordner, in dem du diese Datei geöffnet hast. Nicht den Ordner darüber und nicht „app“ oder „daten“ darin.</p></div>' +
+      leiste('<button class="btn" value="trotzdem" title="MX Check legt dort die Ordner „daten“ und „feedback“ an">Trotzdem verwenden</button>'));
+  return w === 'trotzdem' ? 'ok' : w === 'anderer' ? w : '';
+}
+// Text der Datendatei in einem Ordner, '' ohne Datei
+async function ordnerDaten(dir) { try { return await (await (await (await dir.getDirectoryHandle('daten')).getFileHandle(DATEINAME)).getFile()).text(); } catch (e) { return ''; } }
+// Den Übungsordner nie als Quelle für „Daten übernehmen?“ merken
+async function ordnerMerken(dir) {
+  ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); if (CFG('UEBUNG')) return kvSet(UEBUNG_KEY + PROFIL, true);
+  const alt = await kvGet(ORDNER_GLOBAL).catch(function () { return null; });
+  if (alt && !(await alt.isSameEntry(dir).catch(function () { return false; }))) await kvSet(ORDNER_GLOBAL + '_vorher', alt);
+  await kvSet(ORDNER_GLOBAL, dir);
+}
+async function ordnerOeffnen(dir) {
+  const p = await ordnerPruefen(dir); if (p !== 'ok') return p ? ordnerWaehlen() : undefined;
+  await ordnerMerken(dir);
   // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
   if (!sich2HeuteKopiert()) await sich2Zugriff(true);
   const dd = await unterordner('daten'); await unterordner('feedback');
@@ -535,22 +582,7 @@ async function ordnerOeffnen(dir, ohneStartdatei) {
     await neuAnlegen(text); toast('Daten übernommen. Das Original wurde nicht verändert.', 'ok');
   });
 }
-// 1.8.0: eigenes Fenster statt Rückfrage des Browsers, damit niemand aus Versehen den falschen Ordner bestätigt
-function falscherOrdner(dir) {
-  startFenster();
-  const f = async function (dlg, wert) {
-    try { await (wert === 'trotzdem' ? ordnerOeffnen(dir, true) : ordnerWaehlen()); } catch (e) { if (e.name !== 'AbortError') throw e; }
-  };
-  f.werte = ['trotzdem'];
-  dialog('<h3>Ist das der richtige Ordner?</h3><div class="hinweisbox pruefen"><b>Im Ordner „' + h(dir.name) + '“ liegt „MX Check starten.html“ nicht.</b><p>Wähle den Ordner, in dem du diese Datei geöffnet hast. Nicht den Ordner darüber und nicht „app“ oder „daten“ darin.</p></div>' +
-    '<div class="leiste"><button class="btn primaer" value="ok">Anderen Ordner wählen …</button><button class="btn" value="trotzdem" title="MX Check legt dort die Ordner „daten“ und „feedback“ an">Trotzdem verwenden</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', f);
-}
-async function ordnerWaehlen() {
-  const alt = await kvGet(ORDNER_GLOBAL).catch(function () { return null; });
-  const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
-  if (alt && !(await alt.isSameEntry(dir).catch(function () { return false; }))) await kvSet(ORDNER_GLOBAL + '_vorher', alt);
-  return ordnerOeffnen(dir);
-}
+async function ordnerWaehlen() { return ordnerOeffnen(await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' })); }
 // 1.4.1: Startfenster – sofort sichtbar nach „Starten“, sperrt weitere Klicks (sonst lief der Start bei Doppelklick zweimal)
 let startLaeuft = false;
 function startFenster(text, prozent) {

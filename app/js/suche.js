@@ -84,8 +84,10 @@ function meineKunden() {
   alle('planung').forEach(function (e) { if (e.mitarbeiterId !== m.id || !(e.datum >= ab)) return; const p = finde('pruefungen', e.pruefungId); if (p && !p.geloescht) meine[p.kundeId] = true; });
   return meine;
 }
+// Umschalter im Hauptmenü: 'alle', 'meine' oder 'offen' (mit offenen Aufträgen), je Benutzer gemerkt. „meine“ steht weiter in nurMeine.
+function kundenWahl() { return bEinst('nurMeine') && benutzer() ? 'meine' : bEinst('kundenWahl') === 'offen' ? 'offen' : 'alle'; }
 AKT.kundenWahl = function (b) {
   const nur = b.dataset.v === 'meine';
   if (nur && !benutzer()) { toast('Bitte zuerst deinen Namen wählen, dann zeigt MX Check deine Kunden.'); return benutzerWechselnDialog(); }
-  bEinstSetzen('nurMeine', nur); neuZeichnen();
+  bEinstSetzen('nurMeine', nur); bEinstSetzen('kundenWahl', b.dataset.v); neuZeichnen();
 };

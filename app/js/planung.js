@@ -116,7 +116,7 @@ function planInhalt(p, x) {
   const datum = function (f) { return '<input type="date" data-plan="' + p.id + ':' + f + '" value="' + x[f] + '" min="2000-01-01" max="2099-12-31" aria-label="Zeitraum ' + (f === 'von' ? 'von' : 'bis') + '">'; };
   const kopf = x.zu ? '<div class="leiste planwerk"><span class="hinweis">' + de(x.von) + ' bis ' + de(x.bis) + '</span><span class="abst"></span>' + druck + '</div>' :
     '<div class="leiste planwerk"><span class="hinweis">Zeitraum</span>' + datum('von') + '<span class="hinweis">bis</span>' + datum('bis') + '<button class="btn" data-a="planWoche" data-id="' + p.id + '" title="Zeitraum um eine Woche verlängern">+ 1 Woche</button><label class="chk"><input type="checkbox" data-filterchk="planWE"' + (ui.planWE ? ' checked' : '') + '> Sa/So zeigen</label><span class="abst"></span>' + druck + '</div>' +
-    '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal = leer. Mehrere Tage: Maus gedrückt halten und ziehen.</span><button class="btn" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
+    '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal = leer. Mehrere Tage: Maus gedrückt halten und ziehen.</span><button class="btn anlegen" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
   const kz = planKuerzelText(x);
   return '<div class="planbox">' + kopf + (x.leute.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt. Wer dabei ist, wählst du oben unter „Zeitraum und Team“.</p>') +
     '<div class="tabwrap planwrap">' + planTabelle(p, x, planWochen(p, x), { summen: true }) + '</div>' + (x.bes.length ? '<p class="besliste"><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +

@@ -8,7 +8,7 @@ Hier steht nur das Nötigste zum Loslegen. Alles Weitere:
   Als PDF        Die ausführliche Anleitung und ein Spickzettel (1 Seite) liegen bei jeder Version
                  zum Herunterladen, die Links stehen unten im Hilfe-Fenster. Oder direkt:
                  https://github.com/SaschOr/mx-check/releases
-  Zum Üben       Der Übungsordner enthält nur erfundene Kunden und fünf kleine Aufgaben.
+  Zum Üben       Der Übungsordner enthält nur erfundene Kunden und sechs kleine Aufgaben.
                  Der Link steht in der Hilfe unter "Übungsaufgaben".
 
 Start
