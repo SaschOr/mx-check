@@ -44,6 +44,22 @@
     return pages.some(function (lines) { return lines[0] && lines[0].text.trim() === 'Loopaufbau'; });
   }
 
+  // Gedruckter statt exportierter Report (1.7.3): PDF-Drucker wie PDFCreator speichern die Seiten oft gedreht und die Werte nur als Bilder.
+  // Gedreht = der Text einer Seite läuft überwiegend von unten nach oben (oder umgekehrt).
+  function seiteGedreht(items) {
+    let quer = 0, alle = 0;
+    items.forEach(function (it) { if (!it.str || !it.str.trim()) return; alle++; if (Math.abs(it.transform[1]) > Math.abs(it.transform[0])) quer++; });
+    return alle > 0 && quer * 2 > alle;
+  }
+  // FMZ 6000, nicht gedreht: Unter „Zentralentyp:“ (steht in jedem Report) und unter jeder „Position:“ fehlt der Wert
+  function werteFehlen(pages) {
+    const ohneWert = function (l, i, lines) { const n = lines[i + 1] && lines[i + 1].text.trim(); return !n || /:$/.test(n); };
+    const p1 = pages[0] || []; const typ = p1.findIndex(function (l) { return l.text.trim() === 'Zentralentyp:'; });
+    if (typ < 0 || !ohneWert(p1[typ], typ, p1)) return false;
+    return pages.every(function (lines) { return lines.every(function (l, i) { return !/^Position:/.test(l.text.trim()) || ohneWert(l, i, lines); }); });
+  }
+  function istGedruckt(pages) { return (pages.gedreht || 0) * 2 > pages.length || werteFehlen(pages); }
+
   // pages: Array von Arrays mit Zeilenobjekten (siehe itemsToLines)
   function parseReport(pages) {
     if (istReport6000(pages)) return parseReport6000(pages);
@@ -293,6 +309,6 @@
     return nur('loop').concat(nur('grenzwert'), rows.filter(function (r) { return r.art !== 'loop' && r.art !== 'grenzwert'; }));
   }
 
-  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, nachGruppe: nachGruppe, kurzTyp: kurzTyp, kurzTyp6000: kurzTyp6000, istReport6000: istReport6000 };
+  const api = { itemsToLines: itemsToLines, parseReport: parseReport, toRows: toRows, nachGruppe: nachGruppe, kurzTyp: kurzTyp, kurzTyp6000: kurzTyp6000, istReport6000: istReport6000, seiteGedreht: seiteGedreht, istGedruckt: istGedruckt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MXReport = api;
 })(this);

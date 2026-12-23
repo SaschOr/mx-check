@@ -26,6 +26,7 @@ Ablauf
 1. Hauptmenü: Kunde auswählen (Suche auch nach Technischem Platz) oder "Neuen Kunden anlegen".
    Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
+   Den Report dafür direkt als PDF exportieren, nicht über einen PDF-Drucker drucken.
    Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
    Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)

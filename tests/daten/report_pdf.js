@@ -115,6 +115,21 @@ function report6000(r) {
   return b.fertig((b, i, n) => b.zeile(33, [30, 'Projektdokumentation'], [356, 'Dienstag, 1. Dezember 2026 08:00:00'], [747, 'Seite ' + i + ' von ' + n]));
 }
 
+// Gedruckter Report (PDFCreator & Co.): nur die Beschriftungen sind Text, die Werte sind Bilder (hier graue Balken); wahlweise Seiten gedreht gespeichert
+function gedruckterReport(gedreht) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: gedreht ? 'portrait' : 'landscape', compress: true }); doc.setFontSize(8); doc.setFillColor(120);
+  const zeile = (y, ...teile) => teile.forEach(([x, t, wert]) => {
+    if (gedreht) { doc.text(t, HOEHE - y, 842 - x, { angle: 90 }); if (wert) doc.rect(HOEHE - y + 8, 802 - x, 8, 40, 'F'); }
+    else { doc.text(t, x, HOEHE - y); if (wert) doc.rect(x, HOEHE - y + 8, 40, 8, 'F'); }
+  });
+  ['Zentralenname:', 'Zentralennummer:', 'Zentralentyp:', 'Netzteil:'].forEach((k, i) => zeile(500 - i * 40, [59, k, true]));
+  for (let s = 0; s < 3; s++) {
+    doc.addPage(); zeile(540, [400, 'Loopaufbau']);
+    [500, 280].forEach(y => { zeile(y, [87, 'Position:', true], [150, 'Artikelnummer:', true], [288, 'Kommentar:']); zeile(y - 39, [87, 'Adresse:', true], [150, 'Artikel:', true]); zeile(y - 74, [115, 'Komponenten eines Teilnehmers:']); zeile(y - 90, [144, 'Komponente Melder:']); zeile(y - 107, [144, 'LB:', true], [172, 'Gruppe:', true], [215, 'Gruppentext:', true], [396, 'Melder:', true]); });
+  }
+  return Buffer.from(doc.output('arraybuffer'));
+}
+
 // Was der Import aus der Beschreibung lesen muss (unabhängig vom Parser aus denselben Angaben abgeleitet)
 function erwartet(r) {
   const s = String;
@@ -131,4 +146,4 @@ function erwartet(r) {
     akt: komp((m, t, k) => k[0] === 'Aktor' && [m, t[0], t[1], k[1], k[2].replace('|', ' ')].join('|')),
   };
 }
-module.exports = { reportPdf: r => (r.typ === '6000' ? report6000(r) : report5000(r)), erwartet };
+module.exports = { reportPdf: r => (r.typ === '6000' ? report6000(r) : report5000(r)), erwartet, gedruckterReport };

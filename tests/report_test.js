@@ -1,5 +1,5 @@
 // Report-Import: die erfundenen Projektreports (auch die kniffligen) über das echte Programm einlesen und Zeile für Zeile vergleichen.
-const H = require('./hilfe.js'); const Z = require('./daten/zentralen.js'); const { reportPdf, erwartet } = require('./daten/report_pdf.js');
+const H = require('./hilfe.js'); const Z = require('./daten/zentralen.js'); const { reportPdf, erwartet, gedruckterReport } = require('./daten/report_pdf.js');
 const { ok, ende } = H.zaehler();
 // feste Sollzahlen: Loop-Melder / Grenzwert-Linien / Steuerlinien / Relais / Aktoren
 const SOLL = [
@@ -14,7 +14,7 @@ const SOLL = [
   const lesen = r => page.evaluate(async ([name, b64]) => {
     const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name, { type: 'application/pdf' });
     try { return { res: await reportLesen(f) }; } catch (e) { return { fehler: e.message }; }
-  }, [r.datei, reportPdf(r).toString('base64')]);
+  }, [r.datei, (r.pdf || reportPdf(r)).toString('base64')]);
   const text = (x, r) => x.text || r.gruppenTexte[x.gruppe] || '';
   for (const [r, soll] of SOLL) {
     const { res, fehler } = await lesen(r); if (!ok(res && res.typ === r.typ, r.datei + ': gelesen als FMZ ' + (res ? res.typ : '– ' + fehler))) continue;
@@ -42,6 +42,11 @@ const SOLL = [
     ok(lo.length === k6.loopMelder.length && davor === lo.length && lo.every((x, i) => !i || lo[i - 1][1] < x[1] || (lo[i - 1][1] === x[1] && lo[i - 1][2] <= x[2])), 'FMZ 6000: Zeilen nach Gruppe und Melder');
   }
   const alt = await lesen(Z.ALTES_LAYOUT); ok(/keine Melder gefunden/.test(alt.fehler || ''), 'Älteres Layout: Fehlermeldung statt stiller Leer-Import: ' + (alt.fehler || '–').slice(0, 60));
+  ok(!/gedruckt/.test(alt.fehler || ''), 'Älteres Layout: nicht als gedruckt gemeldet');
+  for (const gedreht of [true, false]) {
+    const g = await lesen({ datei: 'gedruckt.pdf', pdf: gedruckterReport(gedreht) });
+    ok(/gedruckt/.test(g.fehler || '') && /exportieren/.test(g.fehler || ''), 'Gedruckter Report' + (gedreht ? ' (gedreht)' : '') + ': Meldung nennt Ursache und Lösung: ' + (g.fehler || '–').slice(0, 60));
+  }
   const unl = await lesen(Z.EINE_ZEILE_UNLESBAR); ok(unl.res && unl.res.loopMelder.length === 5 && /1 Zeile\(n\)/.test(unl.res.warnungen.join()), 'Unlesbare Zeile: Rest gelesen + Warnung');
   ok(!errs.length, 'keine Fehler im Browser ' + errs.join(' | '));
   await browser.close(); srv.close(); ende();

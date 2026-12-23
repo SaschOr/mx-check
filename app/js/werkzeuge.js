@@ -465,13 +465,13 @@ function lesenFenster(name, text, prozent) {
   $('.hinweis', el).textContent = name || ''; $('.updtext', el).textContent = text; $('.balken i', el).style.width = (prozent || 0) + '%';
 }
 async function pdfSeiten(file) {
-  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; let defekt = 0; const kaputt = [];
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; let defekt = 0, gedreht = 0; const kaputt = [];
   for (let i = 1; i <= doc.numPages; i++) {
     if (i === 1 || i % 10 === 0 || i === doc.numPages) { lesenFenster(file.name, 'Seite ' + i + ' von ' + doc.numPages, Math.round(i / doc.numPages * 100)); await new Promise(function (r) { setTimeout(r, 0); }); }
     // einzelne beschädigte Seiten (kommt bei Schaltplan-Seiten am Ende vor) überspringen statt den ganzen Import abzubrechen
-    try { const pg = await doc.getPage(i); pages.push(MXReport.itemsToLines((await pg.getTextContent()).items)); } catch (e) { pages.push([]); defekt++; kaputt.push(i); }
+    try { const items = (await (await doc.getPage(i)).getTextContent()).items; pages.push(MXReport.itemsToLines(items)); if (MXReport.seiteGedreht(items)) gedreht++; } catch (e) { pages.push([]); defekt++; kaputt.push(i); }
   }
-  pages.defekt = defekt; pages.kaputt = kaputt;
+  pages.defekt = defekt; pages.kaputt = kaputt; pages.gedreht = gedreht;
   return pages;
 }
 // Kaputte Seiten nur hinter den Schaltplänen (FMZ-6000-Reports enden damit) → kein Melder fehlt, nur milder Hinweis (1.3.1)
@@ -481,9 +481,10 @@ function nurSchaltplanAmEnde(pages) {
   const vorher = pages[erste - 2] || []; return vorher.some(function (l) { return /^Schaltplan\b/.test(String(l.text || '').trim()); });
 }
 async function reportLesen(file) {
-  let res;
-  try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); if (pages.defekt) { if (nurSchaltplanAmEnde(pages)) res.hinweis = pages.defekt + ' beschädigte Schaltplan-Seite(n) am Ende des PDFs übersprungen – Melderdaten vollständig.'; else res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); } }
+  let res, gedruckt = false;
+  try { const pages = await pdfSeiten(file); res = MXReport.parseReport(pages); gedruckt = MXReport.istGedruckt(pages); if (pages.defekt) { if (nurSchaltplanAmEnde(pages)) res.hinweis = pages.defekt + ' beschädigte Schaltplan-Seite(n) am Ende des PDFs übersprungen – Melderdaten vollständig.'; else res.warnungen.push(pages.defekt + ' Seite(n) des PDFs ließen sich nicht lesen und wurden übersprungen.'); } }
   finally { lesenFenster(); }
+  if (!res.loopMelder.length && gedruckt) throw new Error('Dieser Report wurde offenbar gedruckt, z. B. über PDFCreator. Dabei gehen die Melderdaten als Text verloren, MX Check kann sie nicht lesen. Bitte den Report direkt als PDF exportieren (nicht drucken) und diese Datei einlesen.');
   if (!res.loopMelder.length && !res.grenzwertLinien.length) throw new Error('Im PDF wurden keine Melder gefunden. Ist es eine Projektdokumentation einer FMZ 5000 oder FMZ 6000?' + (res.typ === '5000' && res.warnungen.length ? ' ' + res.warnungen.join(' ') : ''));
   return res;
 }
