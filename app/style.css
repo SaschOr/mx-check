@@ -1,10 +1,10 @@
 :root{--rot:#e30613;--dunkel:#2d2d2d;--grau:#f3f4f6;--rand:#d9dce1;--text:#1f2328;--text2:#4b515a;--text3:#5f656e;--rottext:#c00510;--blau:#2563eb;
 --info-bg:#fffbeb;--info-rand:#f5c542;--gelb:#f59e0b;--pruefen-bg:#ffe9a8;--pruefen-rand:#f0b400;--pruefen-titel:#8f3f08;
---dringend-bg:#fee2e2;--dringend-rand:#fca5a5;--dringend-balken:#dc2626;--dringend-titel:#b01717;--ok-bg:#dcfce7;--ok-rand:#86efac;--ok-titel:#166534;
+--dringend-bg:#fee2e2;--dringend-rand:#fca5a5;--dringend-balken:#dc2626;--dringend-titel:#b01717;--ok-bg:#dcfce7;--ok-rand:#86efac;--ok-titel:#166534;--ok-streifen:#16a34a;
 --gruppe:rgba(20,30,50,.045);--gruppenlinie:#8d949e}
 html.dunkel{--text2:#c6cad1;--text3:#aeb4bd;--rottext:#fb8585;--blau:#93c5fd;
 --info-bg:#332d16;--info-rand:#7a6420;--pruefen-bg:#4a3c10;--pruefen-rand:#b8860b;--pruefen-titel:#fdba74;
---dringend-bg:#3b1818;--dringend-rand:#7f1d1d;--dringend-balken:#ef4444;--dringend-titel:#fb8585;--ok-bg:#12301c;--ok-rand:#166534;--ok-titel:#4ade80;
+--dringend-bg:#3b1818;--dringend-rand:#7f1d1d;--dringend-balken:#ef4444;--dringend-titel:#fb8585;--ok-bg:#12301c;--ok-rand:#166534;--ok-titel:#4ade80;--ok-streifen:#22c55e;
 --gruppe:rgba(255,255,255,.055);--gruppenlinie:#7d8590}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.4 "Segoe UI",system-ui,Arial,sans-serif;color:var(--text);background:#fafafa}
@@ -200,7 +200,9 @@ details summary{cursor:pointer}
 dialog{width:480px}
 dialog h4{margin:14px 0 6px}
 dialog .feld input,dialog .feld select{width:100%}
-.liste.pruef tr.gruppeok td{background:#ececee;color:var(--text3)}
+/* Gruppe schon erledigt: grüner Streifen über alle Zeilen, die Schattierung jeder zweiten Gruppe bleibt */
+.liste.pruef tr.gruppeok:not(.erledigt) td{color:var(--text3)}
+.liste.pruef tr.gruppeok td:first-child{box-shadow:inset 4px 0 0 var(--ok-streifen)}
 .stundengitter th,.stundengitter td{white-space:nowrap}
 .stundengitter tr.summe td{font-weight:600;background:#f6f6f7}
 textarea{font:inherit;padding:5px 7px;border:1px solid var(--rand);border-radius:6px;background:#fff;color:var(--text);width:100%;resize:vertical;font-size:14px}
@@ -219,11 +221,11 @@ table.stdblatt th.tagk{background:#f3f3f3}
 table.stdblatt th.tagk.heute{background:#fde68a}
 table.stdblatt th.sub{font-weight:500;font-size:12px;background:#f7f7f7}
 table.stdblatt .t0{border-left:2px solid #b9b9b9}
-table.stdblatt .fix{position:sticky;background:#fff;z-index:2}
+table.stdblatt .fix{position:sticky;background:#fff;z-index:2;padding-left:10px;padding-right:10px}
 table.stdblatt thead .fix{background:#ececec;z-index:3;text-align:left}
-table.stdblatt .f1{left:0;min-width:92px}
-table.stdblatt .f2{left:var(--f2,92px);min-width:150px;max-width:190px;white-space:normal}
-table.stdblatt .f3{left:var(--f3,242px);min-width:64px;border-right:2px solid #999}
+table.stdblatt .f1{left:0;min-width:108px}
+table.stdblatt .f2{left:var(--f2,108px);min-width:166px;max-width:206px;white-space:normal}
+table.stdblatt .f3{left:var(--f3,274px);min-width:80px;border-right:2px solid #999}
 table.stdblatt .f2 small{color:var(--text3)}
 table.stdblatt td:not(.fix):not(.std){background:#fff4d6}
 table.stdblatt input.sv{width:46px;border:1px solid transparent;background:transparent;padding:3px 2px;text-align:center;font-size:13px;border-radius:3px}
@@ -331,7 +333,23 @@ details.weitere>summary{cursor:pointer;color:var(--text3);margin:6px 0}
 .dlgfuss{display:flex;margin-top:4px}
 /* Aufträge je Prüfung (1.2.0) */
 details.augruppe>summary{line-height:1.9}
-details.augruppe>summary a.klein{font-size:13px;margin-left:4px}
+details.augruppe,.augesamt{container-type:inline-size}
+.aukopf{display:inline-grid;width:calc(100% - 18px);vertical-align:top;grid-template-columns:minmax(150px,2.2fr) minmax(98px,1fr) 88px 78px minmax(116px,1fr) minmax(74px,.8fr) minmax(82px,.8fr) 112px;gap:0 8px;align-items:center;font-size:13px}
+.aukopf .auname{font-size:14px;overflow-wrap:anywhere;line-height:1.4}
+.aukopf .auname.breit{grid-column:span 2}
+.aukopf .auz{text-align:right;white-space:nowrap;color:var(--text2)}
+.aukopf .auz b{color:var(--text)}.aukopf .auz b.rot{color:var(--rottext)}
+.aukopf .aubalken{white-space:nowrap;padding-left:8px}.aukopf .aubalken .mini{width:50px}
+.aukopf .tag{margin:0}
+.augesamt .aukopf{margin-left:15px;line-height:1.9}
+@container (max-width:830px){.aukopf{grid-template-columns:minmax(0,1.6fr) minmax(98px,1fr) minmax(84px,1fr) minmax(84px,1fr)}.aukopf .auz{text-align:left}.aukopf .aubalken{padding-left:0}}
+.aualt>details.karte{margin:8px 0}
+.aualt>summary small{color:var(--text3)}
+tr.hwzeile td{border-top:0!important;padding-top:0}
+tr.hwzeile .hinweisbox{margin:0 0 4px}
+/* Anlegen-Knöpfe: alles mit „+“, das etwas Neues anlegt */
+.btn.anlegen{background:#eceef1;border:1.5px solid #8a919c}
+.btn.anlegen:hover{background:#dfe2e7}
 details.augruppe table.liste{margin-top:8px}
 .ausumme{margin-left:10px;font-size:13px;color:var(--text2);white-space:nowrap}
 .balken.mini{display:inline-block;width:60px;vertical-align:middle}
@@ -385,7 +403,8 @@ ul.umfang li{margin:2px 0}
 .matab th.mitte,.matab td.mitte{text-align:center;width:60px}
 .matab input.kz{width:90px}
 .matab tr.inaktiv input{color:var(--text3)}
-.matab tr.maneu td{background:#f6f7f9;border-top:2px solid var(--rand)}
+.matab tr.maneu td{background:#f6f7f9;border-bottom:2px solid var(--rand)}
+.matab tr.mainaktiv td{border-top:2px solid var(--rand)}
 .x.aus{opacity:.3;cursor:not-allowed}
 .tag.vorab{background:#fde68a}
 .hinweisbox.teamvorschlag{padding:8px 12px 2px}.hinweisbox.teamvorschlag .leiste{margin:8px 0 6px}.hinweisbox.teamvorschlag>.btn{margin-left:6px}
@@ -526,6 +545,8 @@ html.dunkel body .plan2 button.z.frei:hover{background:#232f42}
 html.dunkel body .plan2 thead th.heute{color:#fcd34d}
 html.dunkel body .plan2 button.z.zug{background:#1e3a66;border-color:#93c5fd}
 html.dunkel body .plan2 button.z.zugweg{background:none;border-color:#93c5fd;color:transparent}
+html.dunkel body table.stdblatt th.tagk.heute{background:#8a6a0c;color:#fff7d6}
+html.dunkel body .btn.abschluss.abschluss{color:var(--ok-titel)}
 html.dunkel body .stdplan{background:#1e3a66;color:#bfdbfe}
 html.dunkel body table.stdblatt td.kollision input.sv,html.dunkel body table.stdblatt td.kollision select.sv{background:#5a4510;color:#fed7aa;border-color:#f59e0b}
 /* 1.8.0: Suche in der Kopfzeile, Treffer im Hauptmenü, „Nur meine Kunden“, Hinweis „gerade auch geöffnet“, Stand beim Feedback */
@@ -686,7 +707,6 @@ html.dunkel .qkarte.leerq{background:#212121}
 html.dunkel .tag.offen{background:#4f451e}
 html.dunkel .belastung{background:#2b2b2b}
 html.dunkel .chip{background:#21272e}
-html.dunkel .liste.pruef tr.gruppeok td{background:#2b2b2d}
 html.dunkel .stundengitter tr.summe td{background:#232325}
 html.dunkel textarea{background:#1c1c1c}
 html.dunkel textarea:focus{outline:2px solid #275991;border-color:#285690}
@@ -735,6 +755,8 @@ html.dunkel .stundengitter tbody tr.summe td{background:#2b2f36;border-top:2px s
 html.dunkel .benutzerknopf{color:#eeeeee}
 html.dunkel .benutzerknopf:hover{color:#ffffff}
 html.dunkel .benutzerknopf.ohne{color:#bbbbbb}
+html.dunkel .btn.anlegen{background:#2f3339;border-color:#8a919c}
+html.dunkel .btn.anlegen:hover{background:#3b4048}
 html.dunkel .btn.abschluss{background:#1c1c1c}
 html.dunkel .btn.abschluss:hover{background:#17301f}
 html.dunkel .btn.loeschen{background:#1c1c1c}

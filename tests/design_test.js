@@ -180,6 +180,34 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
     });
     return { schlecht, groessen: [...groessen].sort((a, b) => a - b) };
   });
+  // ---- 1.8.0: Anlegen-Knöpfe, Auftragsköpfe, heute im Stundenblatt, erledigte Gruppen ----
+  const stil = (sel, was) => page.$eval(sel, (e, was) => was.map(w => getComputedStyle(e)[w]), was), hoch = sel => page.$eval(sel, e => Math.round(e.getBoundingClientRect().top)), kurzV = await page.evaluate(id => ['beginn', 'ende'].map(f => MXApp.daten.pruefungen.find(p => p.id === id)[f]), X.p);
+  for (const d of ['hell', 'dunkel']) {
+    await page.evaluate(d => designSetzen(d), d); await geh('#/kunde/' + X.k); await page.evaluate(() => { berOffenSetzen('kunde:zentralen', true); neuZeichnen(); });
+    const an = await stil('[data-bereich="kunde:auftraege"] .btn.anlegen', ['backgroundColor', 'borderTopColor']), no = await stil('[data-bereich="kunde:zentralen"] table .btn', ['backgroundColor', 'borderTopColor']);
+    ok(an[0] !== no[0] && an[1] !== no[1], d + ': Anlegen-Knöpfe heben sich von normalen Knöpfen ab (' + an + ' / ' + no + ')');
+    ok(await hoch('[data-bereich="kunde:auftraege"] .btn.anlegen') < await hoch('[data-bereich="kunde:auftraege"] details') && await hoch('[data-bereich="kunde:zentralen"] .btn.anlegen') < await hoch('[data-bereich="kunde:zentralen"] table'), d + ': Anlegen steht über der Liste');
+    await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(p => p.id === id); p.beginn = heute(); p.ende = planTagPlus(heute(), 6); }, X.p); await geh('#/stunden/' + X.p); await page.evaluate(() => { ui.stdWe = true; neuZeichnen(); }); await warte();
+    { const h = await stil('th.tagk.heute', ['backgroundColor']), n = await stil('th.tagk:not(.heute)', ['backgroundColor']); ok(h[0] !== n[0], d + ': heute hebt sich ab ' + h + ' / ' + n); }
+    await geh('#/pruefung/' + X.p); const ab = (await stil('.btn.abschluss', ['color']))[0].match(/\d+/g).map(Number); ok(ab[1] > ab[0] + 30 && ab[1] > ab[2] + 20, d + ': Abschließen in grüner Schrift ' + ab);
+  }
+  await page.evaluate(([id, w]) => { const p = MXApp.daten.pruefungen.find(p => p.id === id); p.beginn = w[0]; p.ende = w[1]; designSetzen('hell'); }, [X.p, kurzV]);
+  const kanten = () => page.$$eval('.aukopf', l => [...new Set(l.map(k => [...k.querySelectorAll('.auz, small')].map(e => Math.round(e.getBoundingClientRect().right)).join()))].length);
+  await geh('#/auftraege'); ok(await page.$$eval('.aukopf', l => l.length) > 1 && await kanten() <= 2, 'Offene Aufträge: Zahlen stehen untereinander');
+  // Hinweise der Zentralen in der Tabelle, nur ein roter Knopf
+  await page.evaluate(id => { MXApp.daten.anlagen.find(z => z.id === id).hinweise = 'Schlüssel beim Pförtner'; }, X.z); await geh('#/pruefung/' + X.p);
+  ok(/Schlüssel beim Pförtner/.test(await page.textContent('tr.hwzeile')) && await page.$$eval('#main .prtab .btn.primaer', l => l.length) === 1, 'Hinweis steht bei der Zentrale, nur die erste offene Prüfliste ist rot');
+  // Ältere Prüfungen: nur abgeschlossene, offene bleiben sichtbar
+  const altN = await page.evaluate(k => { const D = MXApp.daten, j = aktJahr(); ['abgeschlossen', 'offen'].forEach((st, i) => { D.pruefungen.push({ id: 'alt' + i, kundeId: k, jahr: j - 3 - i, quartal: 2, art: 'Inspektion', status: st, zentralen: [], mitarbeiter: [], geaendert: 1 }); D.auftraege.push({ id: 'aalt' + i, kundeId: k, pruefungId: 'alt' + i, nummer: '77' + i, typ: 'Inspektion', status: 'geplant', zeiten: [], geaendert: 1 }); }); return j; }, X.k);
+  await geh('#/menu'); await geh('#/kunde/' + X.k); const alt = await page.textContent('.aualt'); ok(alt.includes('Q2') && alt.includes(String(altN - 3)) && !alt.includes(String(altN - 4)) && (await page.textContent('[data-bereich="kunde:auftraege"]')).includes(String(altN - 4)), 'Ältere Prüfungen eingeklappt, offene ältere bleiben sichtbar');
+  await page.evaluate(() => { MXApp.daten.pruefungen = MXApp.daten.pruefungen.filter(p => !/^alt\d/.test(p.id)); MXApp.daten.auftraege = MXApp.daten.auftraege.filter(p => !/^aalt\d/.test(p.id)); });
+  // Stundenblatt: Wochenknöpfe passen zur Länge
+  const wochen = async n => { await page.evaluate(([id, n]) => { const p = MXApp.daten.pruefungen.find(p => p.id === id), d = new Date(p.beginn + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n * 7 - 3); p.ende = d.toISOString().slice(0, 10); ui.stdWochen = null; }, [X.p, n]); await geh('#/menu'); await geh('#/stunden/' + X.p); return page.$$eval('#main .btn', l => l.map(b => b.textContent.trim() + (b.classList.contains('aktivbtn') ? '*' : '')).filter(t => /^\d Wo/.test(t)).join(' ')); };
+  const w6 = await wochen(6), w2 = await wochen(2); ok(/6 Wo\./.test(w6) && (w6.match(/\*/g) || []).length === 1 && !/5 Wo/.test(w2) && (w2.match(/\*/g) || []).length === 1, 'Wochenknöpfe: ' + w6 + ' | ' + w2);
+  await page.evaluate(([id, w]) => { MXApp.daten.pruefungen.find(p => p.id === id).ende = w[1]; }, [X.p, kurzV]);
+  // Mitarbeiter: Inaktive eingeklappt, Anlegen oben
+  await page.evaluate(() => { MXApp.daten.mitarbeiter.push({ id: 'inak', vorname: 'Ingo', nachname: 'Inaktiv', name: 'Ingo Inaktiv', aktiv: false, geaendert: 1 }); ui.maInaktive = false; }); await geh('#/einstellungen/mitarbeiter');
+  ok(!(await page.$('[data-b^="ma:inak"]')) && /Inaktive \(1\)/.test(await page.textContent('#main')), 'Inaktive Mitarbeiter eingeklappt'); await page.click('[data-a="maInaktive"]'); await warte(); ok(!!(await page.$('[data-b^="ma:inak"]')), 'und ausklappbar');
   // Planung mit allem, was sie zeigen kann (geplant, Stunden, Besonderheit), und überschneidende Zeiten im Stundenblatt
   await page.evaluate(id => { const D = MXApp.daten, p = D.pruefungen.find(p => p.id === id), a = D.auftraege.filter(a => a.pruefungId === id && !a.geloescht && a.zeiten.length); a[1].zeiten[0].von = a[0].zeiten[0].von; a[1].zeiten[0].mitarbeiterId = a[0].zeiten[0].mitarbeiterId; a[1].zeiten[0].datum = a[0].zeiten[0].datum;
     D.planung.push({ id: 'd1', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: p.ende, kat: 'geplant', geaendert: 1 }, { id: 'd2', pruefungId: id, datum: p.beginn, kat: 'bes', was: 'Stillstand der Anlage', text: 'Test', geaendert: 1 }, { id: 'd3', pruefungId: id, mitarbeiterId: p.mitarbeiter[0], datum: planTagPlus(p.ende, 42), kat: 'geplant', geaendert: 1 }); }, X.p);

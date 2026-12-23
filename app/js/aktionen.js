@@ -365,7 +365,7 @@ async function datenExportAusfuehren() {
       download(blob, name); toast('Exportiert: ' + name + ' (Downloads)', 'ok'); // Dateiauswahl nach dem Namensfenster nicht erlaubt
     }
   } else { download(blob, name); toast('Exportiert: ' + name + ' (Downloads)', 'ok'); }
-  speichern(); exportBandZeigen(); neuZeichnen();
+  uebAustauschMerken(); speichern(); exportBandZeigen(); neuZeichnen();
 }
 AKT.dateiWechseln = async function () { try { await jetztSpeichern(); const [hd] = await window.showOpenFilePicker({ types: JSON_TYP }); if (await hd.requestPermission({ mode: 'readwrite' }) === 'granted') await dateiLaden(hd); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
 AKT.dateiSpeichernUnter = async function () { try { const hd = await window.showSaveFilePicker({ suggestedName: DATEINAME, types: JSON_TYP }); fileHandle = hd; modus = 'datei'; await kvSet(HANDLE_KEY, hd); await jetztSpeichern({ ersetzen: true }); neuZeichnen(); toast('Gespeichert als ' + hd.name, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
@@ -440,7 +440,7 @@ function pkKonflikte(k, r) {
 }
 AKT.wiederherstellen = function (b) {
   const k = b.dataset.k, r = finde(k, b.dataset.id); if (!r || !r.geloescht) return;
-  const fertig = function () { speichern(); neuZeichnen(); toast(pkTitel(k, r) + ' wiederhergestellt.', 'ok'); };
+  const fertig = function () { uebPapierkorbMerken(r); speichern(); neuZeichnen(); toast(pkTitel(k, r) + ' wiederhergestellt.', 'ok'); };
   if (k === 'mitarbeiter') { if (alle('mitarbeiter').some(function (m) { return normText(m.name) === normText(r.name); })) return toast('Es gibt schon einen Mitarbeiter „' + r.name + '“.', 'fehler'); wiederherstellen(k, r); return fertig(); }
   const konf = pkKonflikte(k, r);
   if (!konf.length) { wiederherstellen(k, r, true); return fertig(); }
@@ -860,7 +860,8 @@ document.addEventListener('change', async function (e) {
       const rec = coll && finde(coll, p[1]); if (!rec) return;
       setzePfad(rec, p[2], val);
       if (typ === 'anlage' && /^(rolleArt|rolleNr|kuerzel)$/.test(p[2])) { rolleSetzen(rec, rec.rolleArt, rec.rolleNr, rec.kuerzel); touch(rec); return neuZeichnen(); }
-      if (typ === 'ma') { if (/^(vorname|nachname|kuerzel)$/.test(p[2])) { rec[p[2]] = String(val).trim(); el.value = rec[p[2]]; rec.name = maNameAus(rec); } touch(rec); kopfBenutzer(); maKzMarkieren(); return; }
+      if (typ === 'ma') { if (/^(vorname|nachname|kuerzel)$/.test(p[2])) { rec[p[2]] = String(val).trim(); el.value = rec[p[2]]; rec.name = maNameAus(rec); } touch(rec); kopfBenutzer(); maKzMarkieren();
+        if (p[2] === 'aktiv') { neuZeichnen(); toast(rec.name + (val ? ' ist wieder aktiv.' : ' ist jetzt inaktiv und steht unten unter „Inaktive“.')); } return; }
       touch(rec);
       if (typ === 'kunde' && p[2] === 'name') $$('#main .kname').forEach(function (e) { e.textContent = rec.name; });
       if (typ === 'auftrag' || typ === 'pruefung') return neuZeichnen();

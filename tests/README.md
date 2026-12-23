@@ -16,8 +16,9 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
 | `update_test.js` | Update schreibt nur geänderte Dateien, mehrere gleichzeitig, vorbereitete Sicherung, Störungen |
+| `ordner_test.js` | Programmordner in den Einstellungen wechseln, derselbe Benutzer an zwei PCs, Willkommen-Fenster, Hinweis bei ausgeschalteter Sicherung |
 | `gemeinsam_test.js` | zwei PCs auf derselben Datendatei, Hinweis „gerade auch geöffnet“, Suche, „Nur meine Kunden“, Stand beim Feedback |
-| `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, alle fünf Aufgaben durchspielen, Zurücksetzen, keine Vermischung mit echten Daten |
+| `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, alle sechs Aufgaben durchspielen, Zurücksetzen, keine Vermischung mit echten Daten |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
 Von Hand (mit installiertem Google Chrome): `cd tests && npm ci`, dann `MXCHECK_BROWSER=chrome npm test`. Einzeln: `node start.js report stand`. Dauer etwa eine Minute.

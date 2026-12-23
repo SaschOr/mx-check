@@ -392,7 +392,9 @@ function feedbackKarte() {
   const dev = !!bEinst('entwickler'); // Entwicklermodus: alle Rückmeldungen, Stand setzen
   const liste = alle('feedback').filter(function (f) { return dev || fbMeins(f); }).sort(function (a, b) { return b.zeit.localeCompare(a.zeit); });
   const zahl = {}; liste.forEach(function (f) { const s = fbStand(f); zahl[s] = (zahl[s] || 0) + 1; });
-  const wahl = dev && zahl[ui.fbStand] ? ui.fbStand : '', fb = wahl ? liste.filter(function (f) { return fbStand(f) === wahl; }) : liste;
+  // 1.8.0: Vorauswahl „Offen“ (neu und geplant), damit Erledigtes nicht immer mit in der Liste steht
+  zahl.offen = (zahl.neu || 0) + (zahl.geplant || 0);
+  const wahl = !dev || ui.fbStand === '' ? '' : zahl[ui.fbStand] ? ui.fbStand : 'offen', fb = !wahl ? liste : liste.filter(function (f) { const s = fbStand(f); return wahl === 'offen' ? s === 'neu' || s === 'geplant' : s === wahl; });
   const knopf = function (v, t, n) { return '<button class="btn klein' + (v === wahl ? ' aktivbtn' : '') + '" data-a="fbFilter" data-v="' + v + '" aria-pressed="' + (v === wahl) + '"' + (n ? '' : ' disabled') + '>' + t + ' ' + n + '</button>'; };
   const stand = function (f) {
     const s = fbStand(f); if (!dev) return '<span class="tag fb-' + s + '">' + ICONS[FB_SYMBOL[s]] + h(fbStandText(f)) + '</span>';
@@ -400,10 +402,10 @@ function feedbackKarte() {
       (s === 'geplant' || s === 'erledigt' ? ' <input class="fbversion" data-b="feedback:' + f.id + ':standVersion" value="' + h(f.standVersion || '') + '" placeholder="Version" aria-label="Version" title="Version, zum Beispiel 1.9.0 (optional)">' : '');
   };
   return '<div class="karte" id="fbKarte"><h3>' + (dev ? 'Feedback von allen' : 'Mein Feedback') + ' <small>(' + liste.length + ')</small></h3>' +
-    (dev ? '<div class="leiste">' + knopf('', 'Alle', liste.length) + Object.keys(FB_STAENDE).map(function (k) { return knopf(k, FB_STAENDE[k], zahl[k] || 0); }).join('') + '<span class="hinweis">Entwicklermodus, abschalten unter <a href="#/einstellungen/benutzer">Einstellungen</a>.</span></div>' : '') +
+    (dev ? '<div class="leiste">' + knopf('offen', 'Offen', zahl.offen) + knopf('', 'Alle', liste.length) + Object.keys(FB_STAENDE).map(function (k) { return knopf(k, FB_STAENDE[k], zahl[k] || 0); }).join('') + '<span class="hinweis">Entwicklermodus, abschalten unter <a href="#/einstellungen/benutzer">Einstellungen</a>.</span></div>' : '') +
     (fb.length ? '<div class="breitwrap"><table class="liste"><thead><tr><th>Zeit</th>' + (dev ? '<th>Von</th>' : '') + '<th>Art</th><th>Seite</th><th>Text</th><th>Stand</th><th></th></tr></thead><tbody>' + fb.map(function (f) {
       return '<tr><td class="nowrap">' + h(f.zeitText) + '<br><small>' + h(f.version || '') + (dev && f.browser ? '<br>' + h(f.browser) : '') + '</small></td>' + (dev ? '<td>' + h(f.name || '–') + '</td>' : '') + '<td>' + h(f.art) + '</td><td>' + h(f.seite) + (dev && f.darstellung ? '<br><small>' + h(f.darstellung) + '</small>' : '') + '</td><td style="white-space:pre-wrap">' + h(f.text) + (f.bild ? '<br><small>Bild: ' + h(f.bild) + '</small>' : '') + '</td><td class="nowrap">' + stand(f) + '</td><td class="nowrap"><button class="btn klein" data-a="feedbackEml" data-id="' + f.id + '" title="Outlook-Entwurf an ' + FB_MAIL + ' (mit Bild als Anhang)">Outlook</button> <button class="btn klein dezent" data-a="feedbackMail" data-id="' + f.id + '" title="Per E-Mail-Link an ' + FB_MAIL + ' (Bild mit Strg+V einfügen)">E-Mail</button></td></tr>'; }).join('') + '</tbody></table></div>' :
-      '<p class="leer">' + (dev ? 'Noch kein Feedback.' : 'Noch kein Feedback von dir. Oben rechts auf „Feedback“ klicken.') + '</p>') +
+      '<p class="leer">' + (dev ? (liste.length ? 'Kein offenes Feedback.' : 'Noch kein Feedback.') : 'Noch kein Feedback von dir. Oben rechts auf „Feedback“ klicken.') + '</p>') +
     (dev ? '<div class="leiste"><button class="btn" data-a="feedbackDatei">Feedback-Datei speichern / neu wählen …</button><button class="btn dezent" data-a="feedbackDownload">Als Textdatei herunterladen</button></div>' : '') + '</div>';
 }
 AKT.feedback = function (b) {
@@ -470,13 +472,23 @@ AKT.feedbackMail = async function (b) {
 AKT.feedbackDatei = async function () { try { const n = await feedbackDateiSchreiben(true); toast('Gespeichert in ' + n, 'ok'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); } };
 AKT.ordnerVerbinden = async function () {
   try {
-    const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' });
-    if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return;
-    const dd = await dir.getDirectoryHandle('daten', { create: true }); await dir.getDirectoryHandle('feedback', { create: true });
-    const fh = await datendateiImOrdner(dd);
-    const vorher = ordnerHandle; ordnerHandle = dir; await kvSet(ORDNER_KEY, dir); await kvSet(ORDNER_GLOBAL, dir); if (vorher) await kvSet(ORDNER_GLOBAL + '_vorher', vorher);
-    if (fh && (await fh.getFile()).size > 0) { if (!confirm('Im Ordner „' + dir.name + '“ gibt es schon Daten. Zu diesen Daten wechseln? (Die aktuellen Daten bleiben an ihrem alten Ort erhalten.)')) { ordnerHandle = vorher; return; } await esAusOrdner(); await jetztSpeichern(); return dateiLaden(fh); }
-    await esAusOrdner(); await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); offenStarten(); neuZeichnen();
+    const dir = await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' }), p = await ordnerPruefen(dir);
+    if (p !== 'ok') return p ? AKT.ordnerVerbinden() : undefined;
+    if (ordnerHandle && modus === 'datei' && !dateiWegSeit && !VERB.weg && await ordnerHandle.isSameEntry(dir)) return toast('„' + dir.name + '“ ist schon dein Programmordner.');
+    const text = await ordnerDaten(dir), vorher = ordnerHandle; let dort = null;
+    if (text.trim()) {
+      try { dort = JSON.parse(text); } catch (e) { return toast('Die Datendatei im Ordner „' + dir.name + '“ ist beschädigt. Es wurde nichts geändert.', 'fehler'); }
+      const n = (dort.kunden || []).filter(function (k) { return !k.geloescht; }).length, lokal = modus === 'lokal' && alle('kunden').length > 0;
+      const w = await nachfragen('<h3>Zu den Daten in diesem Ordner wechseln?</h3><p>Im Ordner <b>„' + h(dir.name) + '“</b> gibt es schon Daten: ' + mehrzahl(n, 'Kunde', 'Kunden') + ((dort.meta || {}).gespeichert ? ', zuletzt gespeichert am ' + h(datumZeit(dort.meta.gespeichert)) : '') + '.</p><p>' +
+        (lokal ? 'Dein jetziger Stand aus dem Browser wird dort vorher als Sicherung abgelegt. Du findest ihn danach unter Einstellungen, „Sicherungen“.' : 'Deine jetzigen Daten bleiben an ihrem bisherigen Ort erhalten.') + '</p>' + dlgLeiste('Wechseln'));
+      if (w !== 'ok') return;
+      await jetztSpeichern();
+      if (lokal) { const stand = JSON.stringify(D); ordnerHandle = dir; if (!(await sicherungAnlegen(stand, 'vor-wiederherstellen'))) { ordnerHandle = vorher; return toast('Abgebrochen: Der jetzige Stand konnte nicht gesichert werden. Nichts wurde verändert.', 'fehler'); } }
+    }
+    if (!dort && istUebung() && !CFG('UEBUNG')) return toast('Hier sind gerade Übungsdaten geöffnet. Bitte MX Check neu laden (F5) und den Ordner dann im Startfenster wählen.', 'fehler');
+    await ordnerMerken(dir); const dd = await unterordner('daten'); await unterordner('feedback'); await esAusOrdner();
+    if (dort) return await dateiLaden(await datendateiImOrdner(dd));
+    await jetztSpeichern(); const neu = await dateiSchreiben(dd, DATEINAME, JSON.stringify(D)); fileHandle = neu; modus = 'datei'; await kvSet(HANDLE_KEY, neu); await jetztSpeichern(); offenStarten(); neuZeichnen();
     toast('Daten in „' + dir.name + '/daten“ übernommen. Ab jetzt wird dort gespeichert.', 'ok');
   } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'fehler'); }
 };
@@ -773,6 +785,7 @@ function benutzerGewechselt() { if (D && /^#\/(menu|daten|einstellungen|kunde|pr
 // Erstes Öffnen (auch nach dem Update auf 1.4.0): Name + Hinweis zur Datensicherung, danach „Was ist neu“
 function hinweisVerstanden() { const b = benutzer(); return b ? !!b.hinweisVerstanden : !!ES.verstandenOhneName; }
 function nachDemStart(vorherV) {
+  if (esEntdoppeln(ES)) esSpeichern(); // erst jetzt ist die Mitarbeiterliste bekannt
   kopfBenutzer();
   const weiter = function () { setTimeout(function () { wasIstNeu(vorherV); }, 30); };
   if ((benutzer() || ES.spaeter) && hinweisVerstanden()) return weiter();
@@ -783,7 +796,7 @@ function ersterStartDialog(danach) {
   const onOk = function (dlg, wert) {
     const jetzt = new Date().toISOString();
     if (wert === 'spaeter') { ES.spaeter = true; ES.verstandenOhneName = jetzt; esSpeichern(); }
-    else { const nb = b || benutzerSetzen(namensWahlLesen()); if (nb) { nb.hinweisVerstanden = jetzt; nb.geaendert = Date.now(); } else { ES.spaeter = true; ES.verstandenOhneName = jetzt; } esSpeichern(); kopfBenutzer(); }
+    else { const nb = b ? benutzer() : benutzerSetzen(namensWahlLesen()); if (nb) { nb.hinweisVerstanden = jetzt; nb.geaendert = Date.now(); } else { ES.spaeter = true; ES.verstandenOhneName = jetzt; } esSpeichern(); kopfBenutzer(); }
     if (danach) danach();
   };
   onOk.werte = ['spaeter'];
@@ -797,8 +810,15 @@ function ersterStartDialog(danach) {
   dlg.oncancel = function (e) { e.preventDefault(); }; // nur mit „Verstanden“ schließen
   dlg.onsubmit = function (e) {
     const wert = e.submitter ? e.submitter.value : 'ok';
-    if (!$('#esVerstanden').checked) { e.preventDefault(); $('.verstanden').classList.add('fehlt'); return toast('Bitte den Hinweis mit „Verstanden“ bestätigen.', 'fehler'); }
-    if (wert === 'ok' && !b && !namensWahlLesen()) { e.preventDefault(); return toast('Bitte einen Namen wählen oder „Name später angeben“.', 'fehler'); }
+    if (!$('#esVerstanden').checked) { e.preventDefault(); $('.verstanden').classList.add('fehlt'); meldung.haken = toast('Bitte den Hinweis mit „Verstanden“ bestätigen.', 'fehler'); return; }
+    if (wert === 'ok' && !b && !namensWahlLesen()) { e.preventDefault(); meldung.name = toast('Bitte einen Namen wählen oder „Name später angeben“.', 'fehler'); return; }
+    erledigt('haken'); erledigt('name');
+  };
+  // Ist das Fehlende nachgeholt, verschwindet die rote Meldung von selbst
+  const meldung = {}, erledigt = function (k) { if (meldung[k]) meldung[k].schliessen(); delete meldung[k]; };
+  dlg.firstChild.oninput = dlg.firstChild.onchange = function () {
+    if ($('#esVerstanden').checked) { erledigt('haken'); $('.verstanden').classList.remove('fehlt'); }
+    if (!b && namensWahlLesen()) erledigt('name');
   };
 }
 function benutzerWechselnDialog() {

@@ -41,19 +41,15 @@ function uebungMischt(fremd) {
   dialog('<h3>' + (hier ? 'Das sind keine Übungsdaten' : 'Das sind Übungsdaten') + '</h3><div class="hinweisbox dringend"><b>Nicht übernommen</b><p>' + (hier ? 'Im Übungsordner gibt es nur erfundene Kunden. Echte Daten importierst du in deinem normalen MX Check.' : 'Die Datei stammt aus einem Übungsordner. Damit sich erfundene und echte Kunden nicht mischen, nimmt MX Check sie hier nicht an.') + '</p></div><div class="leiste"><button class="btn primaer" value="ok">Verstanden</button></div>', function () {});
   return true;
 }
-// Startet jemand den Übungsordner und wählt dann einen anderen Ordner, würde er dort mit echten Daten „üben“
-async function uebungsordnerPruefen(dir) {
-  if (!CFG('UEBUNG')) return true; let t = '';
-  try { t = await (await (await (await dir.getDirectoryHandle('daten')).getFileHandle(DATEINAME)).getFile()).text(); } catch (e) { /* keine Datendatei */ }
-  return uebungsText(t);
-}
 // ---------- Aufgabenleiste ----------
-// Die fünf Aufgaben (Texte aus hilfetexte.js) stehen beim Arbeiten am rechten Rand, in schmalen Fenstern als Zeile unten. „Überprüfen“ nennt
+// Die sechs Aufgaben (Texte aus hilfetexte.js) stehen beim Arbeiten am rechten Rand, in schmalen Fenstern als Zeile unten. „Überprüfen“ nennt
 // immer nur den ersten Punkt, der noch fehlt. Aufgabe, Haken und auf/zu merkt sich nur der Browser, in den Daten steht davon nichts.
-const UEB_KEY = 'mxcheck-uebleiste' + PROFIL, UEB_NR = '123456789';
+const UEB_KEY = 'mxcheck-uebleiste' + PROFIL, UEB_NR = '123456789', UEB_BERND = 'Export von Bernd Muster.json', UEB_BERND_KUNDE = 'uebung-bernd-kunde'; // Datei und Kunde legt uebung/bauen.js an
 const UEB_AUFGABEN = (hilfeThema('uebung') || {}).aufgaben || [];
 let uebMeldung = null; // Ergebnis von „Überprüfen“: { ok, text }
-function uebStand() { let s = null; try { s = JSON.parse(lsLesen(UEB_KEY) || 'null'); } catch (e) { /* neu beginnen */ } s = s || {}; return { i: Math.min(UEB_AUFGABEN.length, Math.max(0, +s.i || 0)), ok: s.ok || {}, zu: s.zu, export: s.export || '', zurueck: !!s.zurueck }; }
+function uebStand() { let s = null; try { s = JSON.parse(lsLesen(UEB_KEY) || 'null'); } catch (e) { /* neu beginnen */ } s = s || {};
+  const ok = s.ok || {}; let i = +s.i || 0; if (s.v !== 2) { delete ok[4]; delete s.zurueck; i = Math.min(i, 4); } // bis vorab.3 war die fünfte Aufgabe eine andere
+  return { v: 2, i: Math.min(UEB_AUFGABEN.length, Math.max(0, i)), ok: ok, zu: s.zu, export: s.export || '', austausch: !!s.austausch, gesichert: !!s.gesichert, papierkorb: !!s.papierkorb, zurueck: !!s.zurueck }; }
 function uebMerken(neu) { lsSchreiben(UEB_KEY, JSON.stringify(Object.assign(uebStand(), neu))); }
 function uebOffen(s) { return UEB_AUFGABEN.map(function (a, i) { return i; }).filter(function (i) { return !s.ok[i]; }); }
 function uebSchmal() { const z = +getComputedStyle(document.documentElement).getPropertyValue('--zoom') || 1; return window.innerWidth / z < 1300; }
@@ -83,7 +79,7 @@ AKT.uebGehe = function (b) { uebGehe(+b.dataset.i); };
 AKT.uebWeiter = function () { uebGehe(uebStand().i + 1); };
 AKT.uebZurueck = function () { uebGehe(uebStand().i - 1); };
 AKT.uebKlappen = function (b) { uebMerken({ zu: b.getAttribute('aria-expanded') === 'true' }); uebLeisteZeigen(); window.dispatchEvent(new Event('resize')); };
-AKT.uebNeu = function () { uebMeldung = null; uebMerken({ i: 0, ok: {}, export: '', zurueck: false }); uebLeisteZeigen(); };
+AKT.uebNeu = function () { uebMeldung = null; uebMerken({ i: 0, ok: {}, export: '', austausch: false, gesichert: false, papierkorb: false, zurueck: false }); uebLeisteZeigen(); };
 AKT.uebPruefen = async function () {
   const i = uebStand().i, r = await UEB_PRUEFUNG[i](); if (uebStand().i !== i) return;
   if (r.ok) { const ok = uebStand().ok; ok[i] = true; uebMerken({ ok: ok }); }
@@ -129,9 +125,18 @@ const UEB_PRUEFUNG = [
     if (e === 'ordner' || e === 'zip') return uebGut('Der Export hat geklappt. Schau jetzt noch in ' + (e === 'zip' ? 'die ZIP-Datei' : 'den Ordner') + ' und öffne das PDF.');
     return uebFehlt(e ? 'Du hast nur eine einzelne Prüfliste heruntergeladen. Gefragt ist der Bereich „Prüflisten exportieren“ auf der Seite der Inspektion.' : 'Für das Kaufhaus Testlingen wurde noch nichts exportiert.');
   },
+  async function () {
+    if (!uebStand().austausch) return uebFehlt('Du hast deine Daten noch nicht exportiert. Der Knopf „Daten exportieren“ steht oben unter „Daten“.');
+    const k = alle('kunden').find(function (x) { return x.id === UEB_BERND_KUNDE; }); if (k) return uebGut('Exportiert und importiert. Bernds Kunde „' + k.name + '“ ist dazugekommen, deine Einträge sind noch da.');
+    if (ordnerHandle) try { await ordnerHandle.getFileHandle(UEB_BERND); } catch (e) { return uebFehlt('Die Datei „' + UEB_BERND + '“ fehlt in deinem Übungsordner. Vermutlich ist er älter als diese Aufgabe. Bitte lade ihn neu herunter.'); }
+    return uebFehlt('Bernds Datei ist noch nicht importiert. Klicke unter „Daten“ auf „Daten importieren …“ und wähle „' + UEB_BERND + '“ aus dem Übungsordner.');
+  },
   function () {
-    if (!uebStand().zurueck) return uebFehlt('Die Übung wurde noch nicht auf den Anfang zurückgesetzt. Der Knopf „Auf Anfang zurücksetzen …“ steht oben im blauen Band.');
-    return uebAuftrag() ? uebFehlt('Deine Inspektion bei der Grundschule ist noch da. Setze die Übung noch einmal zurück.') : uebGut('Alles steht wieder wie am Anfang.');
+    const name = 'Kaufhaus Testlingen', k = uebKunde(name), s = uebStand();
+    if (s.zurueck && k) return uebGut('Das Kaufhaus ist wieder da, zurückgeholt aus deiner Sicherung.');
+    if (!k) return uebFehlt(s.gesichert ? 'Das Kaufhaus ist gelöscht. Stelle jetzt unter Einstellungen, „Sicherungen“ deine Sicherung wieder her.' : 'Das Kaufhaus ist gelöscht, aber du hast vorher keine Sicherung angelegt. Hole es unter Einstellungen, „Papierkorb“ zurück und beginne dann mit „Jetzt sichern“.');
+    if (!s.gesichert) return uebFehlt('Es gibt noch keine eigene Sicherung. Klicke unter Einstellungen, „Sicherungen“ auf „Jetzt sichern“.');
+    return uebFehlt(s.papierkorb ? 'Das Kaufhaus kam aus dem Papierkorb zurück. Gefragt ist die Sicherung: Lösche es noch einmal und stelle dann deine Sicherung wieder her.' : 'Die Sicherung ist da. Lösche jetzt das Kaufhaus und stelle danach die Sicherung wieder her.');
   }
 ];
 function uebAuftrag() { return alle('auftraege').find(function (a) { return String(a.auftragsnummer || '').trim() === UEB_NR; }); }
@@ -141,11 +146,13 @@ function uebExportMerken(kundeId, art) {
   const k = istUebung() && finde('kunden', kundeId); if (!k || k.name.indexOf('Kaufhaus Testlingen') !== 0) return;
   if (art !== 'einzeln' || !uebStand().export) uebMerken({ export: art });
 }
-function uebZurueckgesetzt() {
-  const s = uebStand(); uebMeldung = null; uebMerken({ zurueck: true });
-  if (s.i === 4) { s.ok[4] = true; uebMerken({ ok: s.ok, i: uebOffen(s).length ? 4 : 5 }); uebMeldung = uebGut('Alles steht wieder wie am Anfang.'); }
-  uebLeisteZeigen();
-}
+// Dasselbe für Export der eigenen Daten, „Jetzt sichern“, Papierkorb und Wiederherstellen einer Sicherung. war: Stand der Daten davor
+function uebAustauschMerken() { if (istUebung()) uebMerken({ austausch: true }); }
+function uebGesichertMerken() { if (istUebung() && uebKunde('Kaufhaus Testlingen')) uebMerken({ gesichert: true }); }
+function uebPapierkorbMerken(r) { if (istUebung() && /^Kaufhaus Testlingen/.test(r.name || '')) uebMerken({ papierkorb: true }); }
+function uebHatKaufhaus(d) { return (d.kunden || []).some(function (k) { return !k.geloescht && k.name.indexOf('Kaufhaus Testlingen') === 0; }); }
+function uebWiederhergestellt(war) { if (istUebung() && !uebHatKaufhaus(war) && uebHatKaufhaus(D)) { uebMerken({ gesichert: true, zurueck: true }); } }
+function uebZurueckgesetzt() { uebMeldung = null; uebMerken({ gesichert: false, papierkorb: false, zurueck: false }); uebLeisteZeigen(); }
 
 // Was in der Hilfe über den Übungsaufgaben steht
 function uebungHilfeHtml() {

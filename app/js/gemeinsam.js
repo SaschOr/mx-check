@@ -119,22 +119,26 @@ async function offenBlick() {
 }
 async function umschau() { if (await verbindungPruefen()) await offenBlick(); }
 function offenStarten() { if (!OFFEN.uhr) OFFEN.uhr = setInterval(umschau, OFFEN_ZEIT.blick); return umschau(); }
-// Wer hat die Daten gerade noch offen? „Bernd Muster“, „Bernd Muster und Carla Probe“, ohne Namen „Jemand an einem anderen PC“
+// Wer hat die Daten gerade noch offen? „Bernd Muster“, „Bernd Muster und Carla Probe“, ohne Namen „Jemand an einem anderen PC“.
+// Der eigene Name an einem anderen PC zählt hier nicht mit, dafür gibt es einen eigenen Satz (offenText).
 const OFFEN_TEXT = 'Eure Änderungen werden zusammengeführt. Ändert ihr denselben Eintrag, gilt der neuere.';
 function offenWer() {
-  const b = benutzer(), ich = b ? benutzerName(b) : '';
-  const l = OFFEN.andere.map(function (a) { return a.name; }).filter(function (n, i, x) { return n && n !== ich && x.indexOf(n) === i; });
-  if (OFFEN.andere.some(function (a) { return !a.name || a.name === ich; })) l.push(l.length ? 'jemand an einem anderen PC' : 'Jemand an einem anderen PC');
+  const l = OFFEN.andere.map(function (a) { return a.name; }).filter(function (n, i, x) { return n && !offenIch(n) && x.indexOf(n) === i; });
+  if (OFFEN.andere.some(function (a) { return !a.name; })) l.push(l.length ? 'jemand an einem anderen PC' : 'Jemand an einem anderen PC');
   return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || '';
 }
+function offenIch(name) { const b = benutzer(); return !!b && !!name && normText(name) === normText(benutzerName(b)); }
+function offenText() {
+  const wer = offenWer(), ich = OFFEN.andere.some(function (a) { return offenIch(a.name); }), t = wer ? wer + (/ und /.test(wer) ? ' haben' : ' hat') + ' diese Daten gerade auch geöffnet' : '';
+  return ich ? (t ? t + '. ' : '') + 'Unter deinem Namen ist noch ein anderer PC angemeldet' : t;
+}
 function offenBandZeigen() {
-  let band = document.getElementById('offenBand'); const wer = offenWer(), wen = OFFEN.andere.map(function (a) { return a.datei; }).join('|');
-  if (!wer) OFFEN.weg = '';
-  const text = wer + (/ und /.test(wer) ? ' haben' : ' hat') + ' diese Daten gerade auch geöffnet';
+  let band = document.getElementById('offenBand'); const text = offenText(), wen = OFFEN.andere.map(function (a) { return a.datei; }).join('|');
+  if (!text) OFFEN.weg = '';
   // ausgeblendet bleibt es, bis noch jemand dazukommt
-  const zu = !!wer && !!OFFEN.weg && OFFEN.andere.every(function (a) { return OFFEN.weg.indexOf(a.datei) >= 0; });
+  const zu = !!text && !!OFFEN.weg && OFFEN.andere.every(function (a) { return OFFEN.weg.indexOf(a.datei) >= 0; });
   offenZeichen(zu ? text : '');
-  if (!wer || zu) { if (band) { band.remove(); bandMessen(); } return; }
+  if (!text || zu) { if (band) { band.remove(); bandMessen(); } return; }
   if (!band) { band = bandAnlegen('offenBand'); band.className = 'noprint'; band.setAttribute('role', 'status'); }
   if (band.dataset.text === text) { band.dataset.wen = wen; return; }
   band.dataset.text = text; band.dataset.wen = wen;
@@ -178,6 +182,7 @@ async function verbindungPruefen() {
 window.addEventListener('pagehide', function () { clearInterval(OFFEN.uhr); OFFEN.uhr = null; offenAbmelden(); });
 window.addEventListener('pageshow', function (e) { if (e.persisted && D) offenStarten(); });
 // Arbeitet der in den Einstellungen zuletzt eingetragene Benutzer gerade an einem anderen PC?
-async function offenArbeitet(id) {
-  try { const l = await offenLesen(await (await unterordner('daten')).getDirectoryHandle('offen')); return l.some(function (v) { return v.benutzer === id && v.geraet !== geraet(); }); } catch (e) { return false; }
+async function offenArbeitet(b) {
+  const name = normText(benutzerName(b)); // die id kann je PC noch verschieden sein
+  try { const l = await offenLesen(await (await unterordner('daten')).getDirectoryHandle('offen')); return l.some(function (v) { return (v.benutzer === b.id || !!name && normText(v.name) === name) && v.geraet !== geraet(); }); } catch (e) { return false; }
 }

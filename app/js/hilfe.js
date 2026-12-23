@@ -52,7 +52,7 @@ function hilfeFenster() {
   d = document.createElement('dialog'); d.id = 'hilfeDialog'; d.setAttribute('aria-labelledby', 'hilfeTitel'); document.body.appendChild(d);
   d.innerHTML = '<div class="hkopf"><h3 id="hilfeTitel">Hilfe</h3><input type="search" id="hilfeSuche" placeholder="In der Hilfe suchen …" aria-label="In der Hilfe suchen"><button type="button" class="btn klein" data-a="feedback">Feedback</button><button type="button" class="btn klein" data-a="hilfeZu">Schließen</button></div>' +
     '<div class="hmitte"><nav class="hlinks" aria-label="Themen"></nav><article class="hrechts" tabindex="-1"></article></div>' +
-    '<div class="hfuss"><a href="' + HILFE_LINKS.anleitung + '" target="_blank" rel="noopener">Ausführliche Anleitung (PDF)</a><a href="' + HILFE_LINKS.spickzettel + '" target="_blank" rel="noopener">Spickzettel (PDF, 1 Seite)</a><span class="hinweis">Die PDF-Dateien brauchen Internet.</span></div>';
+    '<div class="hfuss"><a href="' + HILFE_LINKS.anleitung + '" target="_blank" rel="noopener">Ausführliche Anleitung (PDF)</a><a href="' + HILFE_LINKS.spickzettel + '" target="_blank" rel="noopener">Spickzettel (PDF, 1 Seite)</a><span class="hinweis">Zum Herunterladen ist eine Internetverbindung nötig.</span></div>';
   d.querySelector('#hilfeSuche').oninput = function () { hilfeListe(); };
   d.querySelector('#hilfeSuche').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); const a = d.querySelector('.hlinks button'); if (a) hilfeZeigen(a.dataset.id); } };
   d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('a[href^="#/"]')) d.close(); });
