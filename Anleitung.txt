@@ -35,6 +35,8 @@ Ablauf
    FMZ 6000 (LogicManager): "Datei", "Berichte". Bei "Soll der Report alle Schaltpläne enthalten?"
    reicht "Nein" für MX Check und geht viel schneller, mit "Ja" funktioniert es auch. Dann
    Disketten-Symbol, "Acrobat (PDF) file", "Speichern". Nicht das Drucker-Symbol nehmen.
+   FMZ 5000 (MxSysCon): "Extras", "Projekt Report", im Vorschaufenster das Disketten-Symbol.
+   Wichtig: Dateityp von "Crystal Reports (*.rpt)" auf "PDF (*.pdf)" umstellen, dann "Speichern".
    Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
    Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
