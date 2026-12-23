@@ -30,7 +30,8 @@ Ablauf
    hast oder eingeplant bist. Die Suche findet trotzdem immer alle.
    Beim Anlegen kann direkt der Projektreport (PDF) eingelesen werden
    (FMZ 5000 und FMZ 6000, der Typ wird automatisch erkannt).
-   Den Report dafür direkt als PDF exportieren, nicht über einen PDF-Drucker drucken.
+   Den Report dafür direkt in der Software der Zentrale als PDF speichern, nicht über einen
+   PDF-Drucker wie PDFCreator: Sonst sind die Melderdaten nur Bilder und nicht lesbar.
    Der Streifen links auf der Karte zeigt den Stand im laufenden Quartal: grau = keine Prüfung
    angelegt, blau = angelegt, gelb = begonnen (erster Haken oder erste Zeit), grün = abgeschlossen.
    Vielleicht doppelt angelegte Kunden (gleicher Technischer Platz oder Name und Ort fast gleich)
