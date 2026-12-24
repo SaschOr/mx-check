@@ -45,7 +45,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   ok(await bereiche() === 'team listen stunden planung export', 'Prüfung: Reihenfolge ' + await bereiche());
   ok(await page.$('[data-bereich="pruefung:planung"] [data-a="planAnlegen"]') !== null, 'Prüfung ohne Planung: Frage „Planung anlegen?“');
   ok(await page.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y('[data-a="exportZip"]') < y('[data-a="pruefungAbschliessen"]') && y('[data-a="pruefungAbschliessen"]') < y('[data-a="pruefungLoeschen"]'); }), 'Export, Abschließen, Löschen stehen am Ende');
-  const rot = await page.$$eval('#main .btn.primaer', l => [...new Set(l.map(b => b.textContent.trim()))].join('|')); ok(rot === 'Prüfliste bearbeiten', 'Prüfung: rot ist nur „Prüfliste bearbeiten“ (' + rot + ')');
+  const rot = await page.$$eval('#main .btn.primaer', l => [...new Set(l.map(b => b.textContent.trim()))].join('|')); ok(rot === '', 'Prüfung: kein Knopf ist rot gefüllt (' + rot + ')');
   await geh('#/kunde/' + X.k); ok(await bereiche() === 'pruefungen auftraege zentralen daten', 'Kundenblatt: Reihenfolge ' + await bereiche());
   await page.click('[data-bereich="kunde:auftraege"] [data-a="bereichHoch"]'); await warte();
   ok(await bereiche() === 'auftraege pruefungen zentralen daten', 'Bereich nach oben: ' + await bereiche());
@@ -194,9 +194,35 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   await page.evaluate(([id, w]) => { const p = MXApp.daten.pruefungen.find(p => p.id === id); p.beginn = w[0]; p.ende = w[1]; designSetzen('hell'); }, [X.p, kurzV]);
   const kanten = () => page.$$eval('.aukopf', l => [...new Set(l.map(k => [...k.querySelectorAll('.auz, small')].map(e => Math.round(e.getBoundingClientRect().right)).join()))].length);
   await geh('#/auftraege'); ok(await page.$$eval('.aukopf', l => l.length) > 1 && await kanten() <= 2, 'Offene Aufträge: Zahlen stehen untereinander');
-  // Hinweise der Zentralen in der Tabelle, nur ein roter Knopf
+  // Richtzeit, Ist und Rest der Kopfzeile stehen genau über den Spalten der Tabelle (rechte Kanten)
+  const versatz = () => page.$$eval('details.augruppe[open]', l => Math.max(...l.filter(g => g.querySelector('tfoot')).map(g => { const k = [...g.querySelectorAll('.aukopf .auz b')], t = [...g.querySelectorAll('tfoot td.r b')], r = e => e.getBoundingClientRect().right; return k.length === 3 && t.length === 3 ? Math.max(...k.map((e, i) => Math.abs(r(e) - r(t[i])))) : 99; })));
+  const breit = page.viewportSize();
+  for (const [seite, name] of [['#/auftraege', 'Offene Aufträge'], ['#/kunde/' + X.k, 'Kundenblatt']]) for (const b of [1100, 1400, 1900]) { await page.setViewportSize({ width: b, height: 900 }); await geh(seite); await page.evaluate(() => document.querySelectorAll('details.augruppe').forEach(d => { d.open = true; })); await warte(); const v = await versatz(); ok(v < 1.5, name + ' bei ' + b + ' px: Kopfzeile genau über der Tabelle (' + v.toFixed(1) + ')'); }
+  await page.setViewportSize(breit);
+  // Hinweise der Zentralen in der Tabelle; hervorgehoben sind alle Zentralen, bei denen noch etwas offen ist
   await page.evaluate(id => { MXApp.daten.anlagen.find(z => z.id === id).hinweise = 'Schlüssel beim Pförtner'; }, X.z); await geh('#/pruefung/' + X.p);
-  ok(/Schlüssel beim Pförtner/.test(await page.textContent('tr.hwzeile')) && await page.$$eval('#main .prtab .btn.primaer', l => l.length) === 1, 'Hinweis steht bei der Zentrale, nur die erste offene Prüfliste ist rot');
+  ok(/Schlüssel beim Pförtner/.test(await page.textContent('tr.hwzeile')) && !await page.$('#main .prtab .btn.primaer'), 'Hinweis steht bei der Zentrale, keine Prüfliste ist rot');
+  const pl = () => page.evaluate(id => { const p = MXApp.daten.pruefungen.find(p => p.id === id); return pruefungZentralen(p).map(z => { const s = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art), b = document.querySelector('[data-a="prueflisteOeffnen"][data-z="' + z.id + '"]'), t = b.closest('tr').querySelector('td:nth-child(3)').textContent; return { offen: Math.max(0, s.soll - s.ist), hervor: b.classList.contains('anlegen'), text: (t.match(/· (\d+) offen/) || [])[1], roh: t.trim() }; }); }, X.p);
+  const l1 = await pl(); ok(l1.some(z => z.offen) && l1.every(z => z.hervor === z.offen > 0 && (z.offen ? +z.text === z.offen : z.text === undefined)), 'Prüflisten: offene hervorgehoben, mit Anzahl: ' + l1.map(z => z.roh).join(' | '));
+  const fall = await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(p => p.id === id), v = JSON.stringify([p.art, p.status, p.stand]); p.art = p.art === 'Wartung' ? 'Inspektion' : 'Wartung'; neuZeichnen(); return v; }, X.p);
+  const l2 = await pl(); ok(l2.every(z => z.hervor === z.offen > 0) && l2[0].roh !== l1[0].roh, 'Andere Art zählt Gruppen statt Melder: ' + l2.map(z => z.roh).join(' | '));
+  await page.evaluate(([id, v]) => { const p = MXApp.daten.pruefungen.find(p => p.id === id); [p.art] = JSON.parse(v); p.stand = standErzeugen(MXApp.daten, p); p.status = 'abgeschlossen'; neuZeichnen(); }, [X.p, fall]);
+  const l3 = await pl(); ok(l3.some(z => z.offen && z.text) && l3.every(z => !z.hervor), 'Abgeschlossen: „n offen“ bleibt, „Prüfliste ansehen“ ist ein normaler Knopf');
+  await page.evaluate(([id, v]) => { const p = MXApp.daten.pruefungen.find(p => p.id === id), a = JSON.parse(v); p.art = a[0]; p.status = a[1]; if (a[2]) p.stand = a[2]; else delete p.stand; neuZeichnen(); }, [X.p, fall]);
+  const aktJahr = await page.evaluate(id => finde('pruefungen', id).jahr, X.p);
+  // Prüfliste und Zentrale: Die Linie am Beginn einer Meldegruppe ist in beiden Designs kräftiger
+  for (const d of ['hell', 'dunkel']) for (const s of ['#/pruefliste/' + X.z + '/' + aktJahr + '/' + X.p, '#/zentrale/' + X.z + '/bearbeiten']) {
+    await page.evaluate(d => designSetzen(d), d); await geh(s); const li = await page.evaluate(() => { const f = q => { const e = document.querySelector('#main table.pruef tbody ' + q + ' td, #main table.kompakt tbody ' + q + ' td, #main table.eingabe tbody ' + q + ' td'); if (!e) return null; const c = getComputedStyle(e); return c.borderTopWidth + ' ' + c.borderTopColor; }; return [f('tr.gstart:not(:first-child)'), f('tr:not(.gstart)')]; });
+    ok(li[0] && li[1] && parseFloat(li[0]) > parseFloat(li[1]) && li[0].slice(4) !== li[1].slice(4), d + ': Gruppenlinie ist kräftiger ' + s.split('/')[1] + ' ' + li.join(' / '));
+  }
+  await page.evaluate(() => designSetzen('hell'));
+  // Löschen: Name groß im Fenster, bestätigt wird mit dem Wort „löschen“
+  for (const [a, id] of [['kundeLoeschen', X.k], ['zentraleLoeschen', X.z]]) {
+    await page.evaluate(([a, id]) => AKT[a]({ dataset: { id } }), [a, id]); const zu = () => page.$eval('#dLoeschOk', b => b.disabled), nameK = await page.evaluate(([a, id]) => a === 'kundeLoeschen' ? finde('kunden', id).name : zKurztitel(finde('anlagen', id)), [a, id]);
+    ok(await page.textContent('.loeschname b') === nameK && parseFloat((await stil('.loeschname b', ['fontSize']))[0]) >= 20 && await zu(), a + ': Name steht groß im Fenster, Löschen ist gesperrt');
+    const r = []; for (const w of [nameK, 'lösche', ' LÖSCHEN ', 'loeschen', 'x', 'Löschen']) { await page.fill('#dLoeschWort', w); r.push(await zu()); } ok(r.join() === 'true,true,false,false,true,false', a + ': nur „löschen“ gibt den Knopf frei ' + r);
+    await page.click('#dialog button[value="abbr"]'); await warte();
+  }
   // Ältere Prüfungen: nur abgeschlossene, offene bleiben sichtbar
   const altN = await page.evaluate(k => { const D = MXApp.daten, j = aktJahr(); ['abgeschlossen', 'offen'].forEach((st, i) => { D.pruefungen.push({ id: 'alt' + i, kundeId: k, jahr: j - 3 - i, quartal: 2, art: 'Inspektion', status: st, zentralen: [], mitarbeiter: [], geaendert: 1 }); D.auftraege.push({ id: 'aalt' + i, kundeId: k, pruefungId: 'alt' + i, nummer: '77' + i, typ: 'Inspektion', status: 'geplant', zeiten: [], geaendert: 1 }); }); return j; }, X.k);
   await geh('#/menu'); await geh('#/kunde/' + X.k); const alt = await page.textContent('.aualt'); ok(alt.includes('Q2') && alt.includes(String(altN - 3)) && !alt.includes(String(altN - 4)) && (await page.textContent('[data-bereich="kunde:auftraege"]')).includes(String(altN - 4)), 'Ältere Prüfungen eingeklappt, offene ältere bleiben sichtbar');

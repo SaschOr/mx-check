@@ -28,7 +28,7 @@ Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Stre
 4. **Umschalter** `btn`, der gewählte zusätzlich `aktivbtn`.
 5. **Löschen** `btn loeschen`: rot umrandet, unten und abgesetzt.
 6. **Abschließen** `btn abschluss`: grün umrandet mit Haken, nur für „Prüfung abschließen …“.
-7. **Anlegen** `btn anlegen`: alle Knöpfe mit „+“, die etwas Neues anlegen. Kräftigerer Rahmen und leicht getönte Fläche, direkt unter der Überschrift des Bereichs statt unter der Liste. Rot (`primaer`) nur dort, wo das Anlegen selbst die Hauptaktion ist.
+7. **Hervorgehoben** `btn anlegen`: kräftigerer Rahmen und leicht getönte Fläche. Für alle Knöpfe mit „+“, die etwas Neues anlegen (direkt unter der Überschrift des Bereichs statt unter der Liste), und für Knöpfe, bei denen noch etwas zu tun ist, zum Beispiel „Prüfliste bearbeiten“ mit offenen Meldern. Rot (`primaer`) nur dort, wo das Anlegen selbst die Hauptaktion ist.
 8. **Kurz erklärt** `frage('thema')`: kleines rundes „?“ neben einem Knopf, dessen Folgen nicht offensichtlich sind. Sparsam, höchstens eins je Bereich.
 
 `klein` und `gross` ändern nur die Größe.

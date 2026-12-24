@@ -332,17 +332,27 @@ details.weitere>summary{cursor:pointer;color:var(--text3);margin:6px 0}
 .btn.dlgfb{margin-left:auto}
 .dlgfuss{display:flex;margin-top:4px}
 /* Aufträge je Prüfung (1.2.0) */
-details.augruppe>summary{line-height:1.9}
-details.augruppe,.augesamt{container-type:inline-size}
-.aukopf{display:inline-grid;width:calc(100% - 18px);vertical-align:top;grid-template-columns:minmax(150px,2.2fr) minmax(98px,1fr) 88px 78px minmax(116px,1fr) minmax(74px,.8fr) minmax(82px,.8fr) 112px;gap:0 8px;align-items:center;font-size:13px}
+details.augruppe>summary{line-height:1.9;padding-left:18px;position:relative;list-style:none}
+details.augruppe>summary::-webkit-details-marker{display:none}
+details.augruppe>summary::before{content:"";position:absolute;left:1px;top:calc(50% - 5px);width:8px;height:10px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+details.augruppe[open]>summary::before{transform:rotate(90deg)}
+details.augruppe,.augesamt{container-type:inline-size;--au-rz:128px;--au-ist:88px;--au-rest:98px;--au-bel:124px;--au-st:138px}
+/* Kopfzeile und Tabelle teilen sich die Breiten: rechte Kanten der Zahlen stehen genau untereinander (8px = Innenabstand der Zellen) */
+table.liste.autab{table-layout:fixed}
+.autab td{overflow-wrap:anywhere}
+.autab .au-nr{width:16%}.autab .au-art{width:92px}.autab .au-zr{width:112px}
+.autab .au-rz{width:var(--au-rz)}.autab .au-ist{width:var(--au-ist)}.autab .au-rest{width:var(--au-rest)}.autab .au-bel{width:var(--au-bel)}.autab .au-st{width:var(--au-st)}
+.autab tfoot .balken{width:auto;max-width:150px}
+.aukopf{display:inline-grid;width:100%;vertical-align:top;grid-template-columns:minmax(120px,1fr) 126px 88px 74px var(--au-rz) var(--au-ist) var(--au-rest) var(--au-bel);padding-right:var(--au-st);align-items:center;font-size:13px}
 .aukopf .auname{font-size:14px;overflow-wrap:anywhere;line-height:1.4}
 .aukopf .auname.breit{grid-column:span 2}
-.aukopf .auz{text-align:right;white-space:nowrap;color:var(--text2)}
+.aukopf .auz{text-align:right;padding-right:8px;white-space:nowrap;color:var(--text2)}
 .aukopf .auz b{color:var(--text)}.aukopf .auz b.rot{color:var(--rottext)}
 .aukopf .aubalken{white-space:nowrap;padding-left:8px}.aukopf .aubalken .mini{width:50px}
 .aukopf .tag{margin:0}
-.augesamt .aukopf{margin-left:15px;line-height:1.9}
-@container (max-width:830px){.aukopf{grid-template-columns:minmax(0,1.6fr) minmax(98px,1fr) minmax(84px,1fr) minmax(84px,1fr)}.aukopf .auz{text-align:left}.aukopf .aubalken{padding-left:0}}
+.augesamt{padding-left:34px}.augesamt .aukopf{line-height:1.9}
+/* schmal: Kopfzeile in zwei Zeilen, die Tabelle richtet sich wieder nach dem Inhalt */
+@container (max-width:1000px){table.liste.autab{table-layout:auto}.autab col{width:auto!important}.autab td{overflow-wrap:normal}.aukopf{padding-right:0;gap:0 8px;grid-template-columns:minmax(0,1.6fr) minmax(98px,1fr) minmax(84px,1fr) minmax(84px,1fr)}.aukopf .auz{text-align:left}.aukopf .aubalken{padding-left:0}}
 .aualt>details.karte{margin:8px 0}
 .aualt>summary small{color:var(--text3)}
 tr.hwzeile td{border-top:0!important;padding-top:0}
@@ -396,6 +406,7 @@ dialog h4{margin:16px 0 6px}
 .btn.loeschen{color:var(--rottext);border:1.5px solid var(--rot);background:#fff}
 .btn.loeschen:hover{background:#fff1f2}
 .btn.loeschen:disabled{opacity:.45;cursor:not-allowed}
+.loeschname{margin:4px 0 12px}.loeschname b{display:block;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.loeschname span{color:var(--text2)}
 ul.umfang{margin:4px 0 10px;padding-left:20px}
 ul.umfang li{margin:2px 0}
 .matab{max-width:760px}
@@ -670,6 +681,7 @@ html.dunkel .leiste.klein{background:#3c3417}
 html.dunkel table.liste{background:#1c1c1c}
 html.dunkel .liste th{color:#ffffff}
 html.dunkel .liste td{border-top:1px solid #51555c}
+html.dunkel .liste tr.gstart td{border-top:2px solid var(--gruppenlinie)}
 html.dunkel .liste tr.klick:hover td{background:#2f1212}
 html.dunkel .tag{background:#2b2b2b}
 html.dunkel .tag.geplant{background:#17263d}

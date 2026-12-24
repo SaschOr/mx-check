@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.8.0 – Kollegenstart – Vorabversion 4, 23.12.2026
+## Version 1.8.0 – Kollegenstart – Vorabversion 5, 24.12.2026
 
 **Neu:**
 
@@ -25,13 +25,16 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Offene Aufträge: nach Kunde geordnet, mit Suche und "Nur meine Kunden".
 - Übungsordner: neue Aufgaben "Daten mit Kollegen austauschen" mit einer Datei zum Üben und "Sicherung wiederherstellen". Dafür den Übungsordner neu herunterladen.
 - Stundenblatt: Dauert eine Prüfung länger als vier Wochen, gibt es auch "5 Wo." und "6 Wo.".
+- Stundenblatt: Läuft die Prüfung gerade, öffnet es beim heutigen Tag, der Tag davor ist noch zu sehen. Beim Wechsel des Mitarbeiters bleibt die Ansicht stehen. Der Knopf "Heute" bringt dich zurück.
 - Ist die tägliche Sicherung ausgeschaltet, steht das gelb im Reiter "Sicherungen".
 
 **Geändert:**
 
 - Knöpfe, die etwas Neues anlegen (alle mit "+"), sind kräftiger und stehen oben im Bereich statt unter der Liste.
-- Kundenblatt, Aufträge: Status, Anzahl und Stunden stehen untereinander. Abgeschlossene Prüfungen aus früheren Jahren stehen zusammengeklappt unter "Ältere Prüfungen".
-- Prüfung: Hinweise zu einer Zentrale stehen direkt bei ihr. Nur die erste Zentrale, bei der noch etwas offen ist, hat einen roten Knopf.
+- Kundenblatt und "Offene Aufträge": Richtzeit, Ist und Rest der Kopfzeile stehen genau über den Spalten der Tabelle.
+- Kundenblatt, Aufträge: Abgeschlossene Prüfungen aus früheren Jahren stehen zusammengeklappt unter "Ältere Prüfungen".
+- Prüfung: Hinweise zu einer Zentrale stehen direkt bei ihr. Neben dem Prüfstand steht, wie viel noch offen ist, und bei diesen Zentralen ist "Prüfliste bearbeiten" hervorgehoben.
+- Kunden und Zentralen löschen: Statt des Namens tippst du "löschen" ein. Der Name steht groß im Fenster.
 - Prüfliste einer Inspektion: Ein grüner Streifen links zeigt, welche Gruppen erledigt sind.
 - Mitarbeiter: Die Zeile zum Anlegen steht oben, Inaktive sind unten eingeklappt.
 - Stundenblatt: mehr Abstand in den Spalten "Zentrale", "Auftrag" und "Gesamt".
@@ -50,7 +53,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 - "Anderen Programmordner wählen ..." übernahm jeden Ordner ohne Nachfrage. Jetzt prüft MX Check den Ordner zuerst. "Abbrechen" lässt alles, wie es war.
 - Benutzer standen doppelt in der Auswahl, wenn derselbe Name an zwei PCs gewählt wurde. Vorhandene Doppelte räumt MX Check selbst auf.
-- Dunkles Design: Der heutige Tag ist im Stundenblatt wieder gelb, die Schrift bei "Prüfung abschließen ..." grün.
+- Dunkles Design: Der heutige Tag ist im Stundenblatt wieder gelb, die Schrift bei "Prüfung abschließen ..." grün. In der Prüfliste ist die kräftige Linie zwischen den Meldegruppen wieder zu sehen.
 - Willkommen-Fenster: Rote Meldungen verschwinden, sobald das Fehlende nachgeholt ist.
 - Stundenblatt: Eine halb eingetragene Zeit (nur "Von" oder nur "Bis") verschwand, wenn ein Kollege speicherte oder man die Wochenauswahl änderte. Jetzt bleibt sie stehen, und das fehlende Feld ist gelb. Ebenso bleibt stehen, was du bei "Mitarbeiter anlegen" und "Für alle Zeilen setzen" schon getippt hast.
 - Stundenblatt: "Reparatur" und "Erweiterung" sind in der ersten Spalte nicht mehr abgeschnitten.
