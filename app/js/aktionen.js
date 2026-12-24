@@ -284,7 +284,7 @@ AKT.nichtMoeglich = function (b) {
   const vorschl = ['nicht zugänglich', 'Raum verschlossen', 'Hubsteiger / Leiter nötig', 'Bereich in Betrieb', 'Melder demontiert', 'auf Betreiberwunsch nicht möglich'];
   dialog('<h3>Prüfen nicht möglich ' + frage('abhaken') + '</h3><p class="hinweis">Gruppe ' + h(r.gruppe || r.stgrp || '') + ' / Melder ' + h(r.melder || '') + ' · ' + h(r.ort || '') + ' · ' + q + '. Quartal</p>' +
     feld('Begründung (optional)', '<input id="nmGrund" placeholder="z. B. nicht zugänglich">') +
-    '<div class="leiste">' + vorschl.map(function (v) { return '<button type="button" class="btn klein dezent" onclick="document.getElementById(\'nmGrund\').value=this.textContent">' + h(v) + '</button>'; }).join('') + '</div>' +
+    '<div class="leiste besschnell" role="group" aria-label="Schnellauswahl">' + vorschl.map(function (v) { return '<button type="button" class="btn klein" onclick="document.getElementById(\'nmGrund\').value=this.textContent">' + h(v) + '</button>'; }).join('') + '</div>' +
     dlgLeiste('Als „nicht möglich“ markieren'), function () {
     hakenSetzen(ziel, rid, q, 'nm', $('#nmGrund').value.trim()); plFertig(ziel); neuZeichnen();
   });
@@ -788,7 +788,7 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
     feld('Zusammenführen mit (dieser Kunde bleibt)', '<select id="kzZiel"><option value="">– bitte wählen –</option>' + (vorschlag.length ? '<optgroup label="Vielleicht derselbe">' + vorschlag.map(opt).join('') + '</optgroup>' : '') +
       '<optgroup label="Alle Kunden">' + andere.filter(function (k) { return vorschlag.indexOf(k) < 0; }).map(opt).join('') + '</optgroup></select>') +
     (ziel ? '<div class="leiste"><button type="button" class="btn klein" id="kzTausch">⇄ Andersherum (den doppelten behalten)</button></div>' : '') + inhalt +
-    '<div class="kzfuss">' + danach + '<div class="leiste"><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button></div></div>', async function (dlg) {
+    '<div class="kzfuss">' + danach + '<div class="leiste"><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button></div></div>', async function (dlg) {
     if (!ziel) return;
     const w = antworten(dlg);
     const gesichert = await standSichern('vor-zusammenfuehren'); if (!gesichert) return;

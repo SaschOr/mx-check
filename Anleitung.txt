@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.8.0, Stand 24.12.2026)
+MX Check – Anleitung (Version 1.8.1, Stand 24.12.2026)
 =======================================================
 
 Hier steht nur das Nötigste zum Loslegen. Alles Weitere:
@@ -22,6 +22,7 @@ Start
 4. Namen wählen oder eintippen (optional) und den Hinweis zur Datensicherung bestätigen.
 Danach reicht beim Start ein Klick auf "Starten". Internet ist nicht nötig.
 Wurde der Ordner umbenannt oder verschoben, beim Start einfach neu wählen.
+Dauert der Start lange, zeigt das Startfenster, woran es liegt und was du tun kannst.
 
 MX Check legt im Programmordner an:
   daten\              die Datendatei (alle Kunden, Prüflisten, Zeiten) und die Einstellungen

@@ -49,6 +49,7 @@ function normalisieren(d, o) {
       }
     }
     a.mitarbeiter = a.mitarbeiter || []; a.zeiten = a.zeiten || [];
+    a.zeiten.forEach(function (z) { if (z.std && z.von && z.bis && !zeitGueltig(z)) z.std = 0; }); // 1.8.1: unmögliche Uhrzeiten (99:99) zählen nicht mit
     neu.push(a);
   });
   d.auftraege = neu;

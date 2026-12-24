@@ -21,7 +21,7 @@ const { ok, ende } = H.zaehler();
   const oeffnen = async () => { await geh('#/menu'); await geh('#/stunden/' + X.p); };
   const stelle = () => page.evaluate(() => { const s = stdStelle(); return s.tag + (Math.abs(s.x) > 1.5 ? ' ' + Math.round(s.x) : ''); });
   const sichtbar = t => page.evaluate(t => { const w = document.querySelector('.stdwrap').getBoundingClientRect(), k = document.querySelector('th[data-tag="' + t + '"]'); if (!k) return false; const r = k.getBoundingClientRect(); return r.left >= document.querySelector('th.f3').getBoundingClientRect().right - 2 && r.right <= w.right + 2; }, t);
-  const knopf = t => page.locator('#main .leiste .btn', { hasText: new RegExp('^' + t + '$') });
+  const knopf = t => page.locator('#main .stdsteuer .btn', { hasText: new RegExp('^' + t + '$') });
 
   await zeitraum('2026-12-07', '2027-01-29'); await oeffnen();
   ok(await stelle() === '2026-12-15' && await sichtbar('2026-12-16'), 'Öffnen am Mittwoch: links steht der Dienstag, heute ist zu sehen (' + await stelle() + ')');

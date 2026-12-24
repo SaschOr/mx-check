@@ -50,8 +50,10 @@ function tauschHinweis(melder) {
 }
 function kundeOrt(k) { return [k.plz, k.ort].filter(Boolean).join(' '); }
 function plzOrt(t) { const m = String(t || '').trim().match(/^(\d{4,5})\s+(.+)$/); return m ? { plz: m[1], ort: m[2] } : { plz: '', ort: String(t || '').trim() }; }
+function datumDe(t) { const d = new Date(t); return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear(); } // Zeitpunkt als 05.01.2026
 function zahl(v) { return (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function minuten(s) { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+// 1.8.1: Uhrzeiten, die es nicht gibt (99:99), zählen nirgends mit. 24:00 aus alten Einträgen bleibt Mitternacht
+function minuten(s) { const m = String(s || '').match(/^(\d{1,2}):(\d{2})/), n = m ? +m[1] * 60 + +m[2] : null; return n == null || +m[2] > 59 || n > 1440 ? null : n; }
 // 1.7.0: Minuten, in denen sich zwei Zeiteinträge überschneiden (über Mitternacht zählt „bis“ zum nächsten Tag); 12:00 auf 12:00 = 0
 function minutenDoppelt(x, y) {
   const spanne = function (z) { const v = minuten(z.von), b = minuten(z.bis); return v == null || b == null ? null : [v, b <= v ? b + 1440 : b]; };
@@ -168,7 +170,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.8.0';
+const VERSION = '1.8.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -198,22 +200,48 @@ function esNormalisieren(e) {
 let ES = (function () { let t = null; try { t = JSON.parse(lsLesen(ES_KEY) || 'null'); } catch (e) { /* egal */ } return esNormalisieren(t); })();
 let esTimer = null;
 function esSpeichern() {
-  ES.geaendert = Date.now();
+  ES.geaendert = Date.now(); esVersuche = 0;
   lsSchreiben(ES_KEY, JSON.stringify(ES));
   clearTimeout(esTimer); esTimer = setTimeout(esInOrdner, 300);
 }
-async function esInOrdner() {
-  if (!ordnerHandle) return;
+// 1.8.1: Einstellungsdatei lesen. Schreibt ein anderer PC sie gerade, kurz warten und noch einmal lesen: Bis 1.8.0 galt jeder Fehler als
+// „noch keine Datei“, und die Einstellungen der Kollegen wurden überschrieben. Ergebnis null = es gibt wirklich keine (oder sie ist leer).
+// Bleibt sie unlesbar, kommt der Fehler nach oben und es wird nichts geschrieben. Bleibt der Inhalt unbrauchbar, wird sie beiseitegelegt.
+const ES_PAUSEN = [150, 300, 600, 1200, 2500];
+async function esDateiLesen(dd) {
+  for (let i = 0; ; i++) {
+    let text = null;
+    try {
+      text = await mitFrist((async function () { return (await (await dd.getFileHandle(ES_DATEI)).getFile()).text(); })(), 15000, 'Zeitüberschreitung beim Lesen der Einstellungen');
+      return esNormalisieren(JSON.parse(text));
+    } catch (e) {
+      const fehlt = e.name === 'NotFoundError'; // auch für einen Augenblick, während ein anderer PC die Datei austauscht
+      if (i < (fehlt ? 2 : e.name === 'TimeoutError' ? 0 : ES_PAUSEN.length)) { await warten(ES_PAUSEN[i]); continue; }
+      if (fehlt || text != null && !text.trim()) return null;
+      if (text == null) throw e;
+      const n = 'einstellungen_beschaedigt_' + zeitstempel() + '.json'; await dateiSchreiben(dd, n, text);
+      toast('Die Einstellungsdatei im Programmordner war beschädigt und wird neu angelegt. Die alte liegt im Ordner „daten“ als „' + n + '“. Deine Kundendaten sind nicht betroffen.', 'hinweis');
+      return null;
+    }
+  }
+}
+let esKette = Promise.resolve(), esVersuche = 0;
+function esInOrdner() { esKette = esKette.then(esSchreiben); return esKette; } // nacheinander, nie zwei zugleich
+async function esSchreiben() {
+  const ordner = ordnerHandle; if (!ordner) return;
   try {
     const dd = await unterordner('daten');
     // 1.8.0: Arbeiten mehrere PCs im selben Ordner, erst die Einstellungen der anderen Benutzer dazunehmen
-    try {
-      const f = esNormalisieren(JSON.parse(await (await (await dd.getFileHandle(ES_DATEI)).getFile()).text())); esBenutzerDazu(ES, f); if ((f.ordner.geaendert || 0) > (ES.ordner.geaendert || 0)) ES.ordner = f.ordner;
+    const f = await esDateiLesen(dd); if (ordnerHandle !== ordner) return;
+    if (f) {
+      esBenutzerDazu(ES, f); if ((f.ordner.geaendert || 0) > (ES.ordner.geaendert || 0)) ES.ordner = f.ordner;
       if (esEntdoppeln(ES)) { lsSchreiben(ES_KEY, JSON.stringify(ES)); kopfBenutzer(); }
-    } catch (e) { /* noch keine Datei */ }
-    await dateiSchreiben(dd, ES_DATEI, JSON.stringify(ES, null, 1));
-  } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); }
+    }
+    await dateiSchreiben(dd, ES_DATEI, JSON.stringify(ES, null, 1)); esVersuche = 0;
+  } catch (e) { console.warn('Einstellungen nicht im Programmordner gespeichert', e); esSpaeter(); }
 }
+// Bis dahin stehen sie im Browser. Nach zehn Versuchen erst wieder bei der nächsten Änderung oder beim nächsten Start
+function esSpaeter() { if (esVersuche++ < 10) { clearTimeout(esTimer); esTimer = setTimeout(esInOrdner, 30000); } }
 // je Benutzer gewinnt der neuere Stand
 function esBenutzerDazu(ziel, quelle) { quelle.benutzer.forEach(function (b) { const i = ziel.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) ziel.benutzer.push(b); else if ((b.geaendert || 0) > (ziel.benutzer[i].geaendert || 0)) ziel.benutzer[i] = b; }); }
 // 1.8.0: Jeder Browser vergibt eigene ids. Wählen zwei PCs denselben Namen, stand er bisher doppelt in der Datei. Gleicher Mitarbeiter
@@ -240,8 +268,8 @@ function esEntdoppeln(e) {
 // Programmordner gewählt: Datei lesen und mit dem Stand im Browser zusammenführen (je Benutzer gewinnt der neuere Stand)
 async function esAusOrdner() {
   if (!ordnerHandle) return;
-  let f = null;
-  try { const fh = await (await unterordner('daten')).getFileHandle(ES_DATEI); f = esNormalisieren(JSON.parse(await (await fh.getFile()).text())); } catch (e) { f = null; }
+  let f = null, lesbar = true;
+  try { f = await esDateiLesen(await unterordner('daten')); } catch (e) { console.warn('Einstellungen im Programmordner nicht lesbar', e); lesbar = false; }
   if (f) {
     const lokal = ES; const erg = esNormalisieren(kopie(f));
     esBenutzerDazu(erg, lokal);
@@ -261,7 +289,8 @@ async function esAusOrdner() {
     esEntdoppeln(erg); ES = esNormalisieren(erg);
   }
   lsSchreiben(ES_KEY, JSON.stringify(ES));
-  await esInOrdner(); designAnwenden(); kopfBenutzer();
+  if (lesbar) await esInOrdner(); else esSpaeter(); // unlesbar: nicht überschreiben, später noch einmal
+  designAnwenden(); kopfBenutzer();
 }
 function benutzer() { return ES.benutzer.find(function (b) { return b.id === ES.aktuell; }) || null; }
 // Benutzer-Einstellung (Gast = ohne Namen); Programmordner-Einstellung
@@ -301,6 +330,9 @@ function designAnwenden() {
 }
 // Schriftgröße (1.6.0): vergrößert die ganze Oberfläche, je Benutzer. Strg + Mausrad des Browsers geht weiterhin zusätzlich.
 const SCHRIFTEN = { normal: { t: 'Normal', f: 1 }, gross: { t: 'Größer', f: 1.15 }, sehrgross: { t: 'Sehr groß', f: 1.3 } };
+// 1.8.1: Jeder Ausdruck (auch Strg+P) ist hell, sonst stünde blasse Schrift auf weißem Papier
+window.addEventListener('beforeprint', function () { document.documentElement.classList.remove('dunkel'); });
+window.addEventListener('afterprint', designAnwenden);
 function schriftWahl() { const v = bEinst('schrift'); return SCHRIFTEN[v] ? v : 'normal'; }
 function schriftAnwenden() { const f = SCHRIFTEN[schriftWahl()].f; document.documentElement.style.zoom = f === 1 ? '' : f; document.documentElement.style.setProperty('--zoom', f); kopfAnpassen(); }
 // Kopfzeile: Reicht der Platz nicht (kleines Fenster, große Schrift), wird sie in Stufen schmaler – zuerst der Speicherstand nur als Symbol
@@ -474,13 +506,15 @@ function zeitstempel() { const d = new Date(); return iso(d) + '_' + zwei(d.getH
 async function unterordner(name) { return ordnerHandle.getDirectoryHandle(name, { create: true }); }
 async function dateiSchreiben(dirHd, name, text) { const fh = await dirHd.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(text); await w.close(); return fh; }
 async function dateiLaden(handle) {
+  startSchritt(3);
   const datei = await handle.getFile(), txt = await datei.text();
   let roh = null; try { roh = txt.trim() ? JSON.parse(txt) : null; } catch (e) { throw new Error('Die Datei „' + handle.name + '“ ist keine gültige MX-Check-Datendatei.'); }
   if (CFG('UEBUNG') && !uebungsDaten(roh)) throw new Error('„' + handle.name + '“ enthält keine Übungsdaten. Echte Daten öffnest du in deinem normalen MX Check.');
   // Datendatei aus einer anderen Programmversion: vor der Umstellung eine Sicherungskopie anlegen
   // 1.4.1: Sicherungen älterer Versionen in Unterordner einsortieren und alte aufräumen (vor der neuen Sicherung)
   const fensterDa = !!document.getElementById('startFenster'); // 1.8.0: Ordnerwechsel im laufenden Programm: nur der normale Start schließt das Fenster selbst
-  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster('Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } if (!fensterDa) startFenster(); }
+  startSchritt(4);
+  let sort = null; if (ordnerHandle) { try { sort = await sicherungenEinsortieren(function (i, n) { startFenster((startLaeuft ? 'Schritt 4 von 5: ' : '') + 'Sicherungen werden neu geordnet (' + i + ' von ' + n + ') …', Math.round(i / n * 100)); }); } catch (e) { console.warn('Sicherungen nicht einsortiert', e); } if (!fensterDa) startFenster(); }
   let sich = null;
   // 1.7.0: auch, solange noch alte Planungseinträge zu löschen sind (Krank, Urlaub, Schulung). Ohne Sicherung bleiben sie bis zum nächsten Öffnen.
   const persoenlich = planPersoenlich(roh);
@@ -493,6 +527,7 @@ async function dateiLaden(handle) {
     if (await kvGet(IDB_UNGESP)) { const t = await kvGet(IDB_DATEN); if (t) nachgeholt = zusammenfuehren(JSON.parse(t)); await kvSet(IDB_UNGESP, null); }
   } catch (e) { console.warn('Browser-Stand nicht übernommen', e); }
   if (nachgeholt && (nachgeholt.neu || nachgeholt.aktualisiert)) setTimeout(function () { toast('Nicht gespeicherte Änderungen vom letzten Mal aus dem Browser übernommen (' + nachgeholt.neu + ' neu, ' + nachgeholt.aktualisiert + ' geändert).', 'ok', { bleibt: true }); }, 500);
+  startSchritt(5);
   await kvSet(HANDLE_KEY, handle);
   await jetztSpeichern();
   $('#start').hidden = true; route(); toast('Datendatei „' + handle.name + '“ verbunden' + (sich ? ' (Sicherung der alten Version angelegt)' : ''));
@@ -516,6 +551,7 @@ function nachfragen(html) { return new Promise(function (res) { dialog(html, nul
 // Ergebnis: 'ok', 'anderer' (gleich einen anderen wählen) oder '' (abgelehnt oder abgebrochen)
 async function ordnerPruefen(dir) {
   if (!(await zugriffErlaubt(dir, 'readwrite'))) { toast('Zugriff auf den Ordner wurde nicht erlaubt.', 'fehler'); return ''; }
+  startSchritt(1, 'pruefen');
   const ueb = !!CFG('UEBUNG'), leiste = function (mehr) { return '<div class="leiste"><button class="btn primaer" value="anderer">Anderen Ordner wählen …</button>' + (mehr || '') + '<button class="btn dezent" value="abbr">Abbrechen</button></div>'; };
   const inUebung = uebungsText(await ordnerDaten(dir));
   if (ueb && !inUebung) { toast('„' + dir.name + '“ ist nicht der Übungsordner. Bitte den Ordner wählen, aus dem du dieses MX Check gestartet hast.', 'fehler'); return ''; }
@@ -538,6 +574,7 @@ async function ordnerMerken(dir) {
 }
 async function ordnerOeffnen(dir) {
   const p = await ordnerPruefen(dir); if (p !== 'ok') return p ? ordnerWaehlen() : undefined;
+  startSchritt(2);
   await ordnerMerken(dir);
   // 1.4.1: zweiter Sicherungsort – Zugriff beim Start nur fragen, wenn heute noch keine Kopie dorthin ging (Edge merkt sich den Zugriff nicht)
   if (!sich2HeuteKopiert()) await sich2Zugriff(true);
@@ -585,13 +622,46 @@ async function ordnerOeffnen(dir) {
 async function ordnerWaehlen() { return ordnerOeffnen(await window.showDirectoryPicker({ id: 'mxflow-programm', mode: 'readwrite' })); }
 // 1.4.1: Startfenster – sofort sichtbar nach „Starten“, sperrt weitere Klicks (sonst lief der Start bei Doppelklick zweimal)
 let startLaeuft = false;
+// Startfenster zeigen (text), mit Balken (prozent) oder schließen (ohne Angaben)
 function startFenster(text, prozent) {
   let el = document.getElementById('startFenster');
-  if (text === undefined) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'startFenster'; el.className = 'updfenster'; el.innerHTML = '<div class="updbox"><h3>MX Check startet …</h3><div class="hinweisbox pruefen updwarn"></div><div class="balken breit"><i></i></div><p class="updtext"></p></div>'; document.body.appendChild(el); }
-  el.querySelector('.updwarn').textContent = 'Bitte den Browser nicht schließen, bis MX Check gestartet ist.'; el.querySelector('.updwarn').hidden = prozent == null;
+  if (text === undefined) { clearInterval(START.uhr); START.uhr = null; START.hilfe = null; if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'startFenster'; el.className = 'updfenster';
+    el.innerHTML = '<div class="updbox startschritte"><h3>MX Check startet …</h3><div class="schritt"><span class="updtext" role="status"></span><span class="zeit"></span></div><div class="balken breit" hidden><i></i></div><div class="hinweisbox pruefen" role="alert" hidden></div></div>';
+    document.body.appendChild(el);
+  }
   el.querySelector('.updtext').textContent = text;
   el.querySelector('.balken').hidden = prozent == null; if (prozent != null) el.querySelector('.balken i').style.width = prozent + '%';
+  if (!START.uhr) startHinweis(prozent == null ? null : ['Bitte den Browser nicht schließen, bis MX Check gestartet ist.']);
+}
+// 1.8.1: Das Startfenster nennt den laufenden Schritt. Dauert einer länger als 10 Sekunden, kommen die Sekunden und ein Rat dazu.
+// So zeigt ein Bildschirmfoto, woran es hängt. „Neu laden“ nur, solange an der Datendatei noch nichts geschrieben wird (Schritt 1 bis 3).
+const START = { seit: 0, uhr: null, hilfe: null, geduld: 10000 };
+const START_LADEN = 'Liegt MX Check auf einem Stick oder Netzlaufwerk, prüfe, ob es erreichbar ist. Hilft „Neu laden“ nicht, schließe alle Fenster des Browsers und starte MX Check neu. An deinen Daten wurde noch nichts geändert.';
+const START_WARTEN = 'Bitte lass den Browser offen und warte noch einen Moment. Beim Zugriff auf externe Speicherorte wie Stick oder Netzlaufwerk kann das vorkommen.';
+const startErlaubnis = function (worauf) { return ['Der Browser wartet auf deine Erlaubnis', 'Schau nach, ob oben im Fenster oder hinter einem anderen Fenster nach dem Zugriff auf ' + worauf + ' gefragt wird, und erlaube ihn. Ist nichts zu sehen, hilft „Neu laden“.', true]; };
+const START_SCHRITTE = { // Text, dann Überschrift und Text des Rats, zuletzt: mit „Neu laden“
+  '1': ['Zugriff auf den Programmordner'].concat(startErlaubnis('„MX Check“')), '1datei': ['Zugriff auf die Datendatei'].concat(startErlaubnis('die Datendatei')),
+  '1pruefen': ['Programmordner wird geprüft …', 'Der Programmordner antwortet nicht', START_LADEN, true],
+  '2': ['Einstellungen und zweiter Sicherungsort …', 'Einstellungen oder zweiter Sicherungsort antworten nicht', 'Fragt der Browser nach dem Zugriff auf den zweiten Sicherungsort, erlaube ihn. ' + START_LADEN, true],
+  '3': ['Datendatei wird gelesen …', 'Die Datendatei antwortet nicht', START_LADEN, true],
+  '4': ['Sicherungen werden geprüft …', 'Das Prüfen der Sicherungen dauert länger als sonst', START_WARTEN], '5': ['Daten werden gespeichert …', 'Das Speichern dauert länger als sonst', START_WARTEN]
+};
+function startSchritt(nr, art) {
+  if (!startLaeuft) return; // Ordnerwechsel im laufenden Programm
+  const s = START_SCHRITTE[nr + (art || '')]; clearInterval(START.uhr); START.seit = Date.now(); START.hilfe = s.slice(1); START.uhr = setInterval(startUhr, 500);
+  startFenster('Schritt ' + nr + ' von 5: ' + s[0]); startHinweis(null);
+}
+function startUhr() {
+  const el = document.getElementById('startFenster'), ms = Date.now() - START.seit; if (!el || ms < START.geduld) return;
+  el.querySelector('.zeit').textContent = 'seit ' + Math.floor(ms / 1000) + ' Sekunden'; if (START.hilfe) { startHinweis(START.hilfe); START.hilfe = null; }
+}
+function startHinweis(x) {
+  const el = document.getElementById('startFenster'), box = el && el.querySelector('.hinweisbox'); if (!box) return;
+  box.hidden = !x; if (!x) { el.querySelector('.zeit').textContent = ''; box.innerHTML = ''; return; }
+  box.innerHTML = '<b>' + h(x[0]) + '</b>' + (x[1] ? '<p>' + h(x[1]) + '</p>' : '') + (x[2] ? '<div class="leiste"><button type="button" class="btn">Neu laden</button></div>' : '');
+  if (x[2]) box.querySelector('button').onclick = function () { location.reload(); };
 }
 async function startDialog() {
   const box = $('#start'); box.hidden = false;
@@ -613,7 +683,7 @@ async function startDialog() {
     (CFG('UEBUNG') ? '' : '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button>') + '</details></div>';
   box.onclick = async function (e) {
     const b = e.target.closest('[data-s]'); if (!b || startLaeuft) return;
-    startLaeuft = true; if (b.dataset.s === 'ordner' || b.dataset.s === 'letzte' || b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
+    startLaeuft = true; if (b.dataset.s === 'ordner') startSchritt(1); else if (b.dataset.s === 'letzte') startSchritt(1, 'datei'); else if (b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
     try {
       if (b.dataset.s === 'ordner') { await ordnerOeffnen(ordner); }
       else if (b.dataset.s === 'ordnerNeu') { await ordnerWaehlen(); }
@@ -878,7 +948,7 @@ async function sich2KennungPruefen() {
   if (ist === soll) return true;
   if (sich2Abgelehnt) return false;
   const w = await sich2Frage('<h3>Anderer Sicherungsort?</h3><div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Der Ordner „' + h(sich2Handle.name) + '“ ist nicht der bisherige zweite Sicherungsort' + (ist ? ' (er gehört zu einem anderen Sicherungsort)' : ' (die Kennung fehlt)') + '. Ist vielleicht ein anderer Stick eingesteckt?</div><p>Soll die Sicherung trotzdem hier abgelegt werden? Der Ordner gilt dann ab jetzt als zweiter Sicherungsort.</p>' +
-    '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="hier">Hier sichern</button></div>');
+    '<div class="leiste"><button class="btn primaer" value="hier">Hier sichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>');
   if (w !== 'hier') { sich2Abgelehnt = true; sich2InfoSetzen({ fehler: 'Anderer Ordner/Stick als bisher – Kopie abgebrochen. Mit dem Knopf hier darunter erneut versuchen.', fehlerZeit: Date.now() }); return false; }
   await sich2KennungSchreiben(soll); return true;
 }

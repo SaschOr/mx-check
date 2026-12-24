@@ -31,7 +31,9 @@ Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Stre
 7. **Hervorgehoben** `btn anlegen`: kräftigerer Rahmen und leicht getönte Fläche. Für alle Knöpfe mit „+“, die etwas Neues anlegen (direkt unter der Überschrift des Bereichs statt unter der Liste), und für Knöpfe, bei denen noch etwas zu tun ist, zum Beispiel „Prüfliste bearbeiten“ mit offenen Meldern. Rot (`primaer`) nur dort, wo das Anlegen selbst die Hauptaktion ist.
 8. **Kurz erklärt** `frage('thema')`: kleines rundes „?“ neben einem Knopf, dessen Folgen nicht offensichtlich sind. Sparsam, höchstens eins je Bereich.
 
-`klein` und `gross` ändern nur die Größe.
+`klein` und `gross` ändern nur die Größe. In Fenstern steht die Hauptaktion links, „Abbrechen“ rechts daneben.
+
+Mehrere Umschalter und Blätter-Knöpfe über einer Tabelle stehen in Gruppen mit leicht getönter Fläche (`.stdsteuer` im Stundenblatt).
 
 ## Hinweis-Kästen
 
@@ -59,4 +61,6 @@ Meldungen unten: Rote bleiben stehen, bis man sie bestätigt. Gelbe bleiben etwa
 ## Technik
 
 - Farben mit fester Bedeutung sind CSS-Variablen in `app/style.css`, mit je einem Wert für hell und dunkel.
-- Der Block ab `DUNKEL-START` ist erzeugt (`.github/scripts/darkgen.py`). Änderungen gehören in den Teil darüber.
+- Der Block ab `DUNKEL-START` wird von Hand gepflegt. `.github/scripts/darkgen.py` liefert nur einen ersten Vorschlag für neue Teile, nie den ganzen Block ersetzen.
+- Dunkles Design: Seite `#121316`, Karten heller, darüberliegende Fenster und Listen `#23262d` mit Rand `#4a4f58`.
+- Gedruckt wird immer im hellen Design.

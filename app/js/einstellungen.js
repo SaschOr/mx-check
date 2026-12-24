@@ -111,12 +111,12 @@ function papierkorbSeite() {
   };
   return '<div class="karte"><h3>Papierkorb <small>(' + l.length + ')</small></h3><p class="hinweis">Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und Mitarbeiter bleiben ' + PAPIERKORB_TAGE + ' Tage ab dem Löschen wiederherstellbar (die Frist reist mit jedem Export mit). Danach wird der Inhalt endgültig entfernt; nur ein Lösch-Vermerk bleibt, damit ein alter Export eines Kollegen den Eintrag nicht zurückholt.</p>' +
     (l.length ? '<table class="liste"><thead><tr><th>Was</th><th>Details</th><th>Gelöscht am</th><th>Endgültig weg ab</th><th></th></tr></thead><tbody>' + l.map(function (x) {
-      return '<tr><td><b>' + h(pkTitel(x.k, x.r)) + '</b></td><td><small>' + h(detail(x.k, x.r)) + '</small></td><td>' + h(new Date(x.r.geloeschtAm).toLocaleDateString('de-DE')) + '</td><td>' + h(pkAblauf(x.r).toLocaleDateString('de-DE')) + '</td><td class="r"><button class="btn klein" data-a="wiederherstellen" data-k="' + x.k + '" data-id="' + x.r.id + '">Wiederherstellen</button></td></tr>';
+      return '<tr><td><b>' + h(pkTitel(x.k, x.r)) + '</b></td><td><small>' + h(detail(x.k, x.r)) + '</small></td><td>' + h(datumDe(x.r.geloeschtAm)) + '</td><td>' + h(datumDe(pkAblauf(x.r))) + '</td><td class="r"><button class="btn klein" data-a="wiederherstellen" data-k="' + x.k + '" data-id="' + x.r.id + '">Wiederherstellen</button></td></tr>';
     }).join('') + '</tbody></table>' : '<p class="leer">Der Papierkorb ist leer.</p>') + '</div>';
 }
 // ---------- Einstellungen → Sicherungen (1.4.1) ----------
 function mbText(b) { return b >= 1048576 ? zahl(b / 1048576).replace(/0$/, '') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-function datumZeit(t) { const d = new Date(t); return d.toLocaleDateString('de-DE') + ', ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); }
+function datumZeit(t) { const d = new Date(t); return datumDe(d) + ', ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); }
 function sicherungSeite() {
   const lsBox = SICH_STATUS.lsZuGross ? (modus === 'datei' ? '<div class="hinweisbox"><b>Info:</b> Die Zusatzkopie im Browser ließ sich nicht speichern. Das ist kein Problem: die Datendatei und die Sicherungen im Programmordner sind vollständig.</div>' : '<div class="hinweisbox dringend"><b>Dringend:</b> Speichern im Browser nicht möglich. Ohne Datendatei ist das der einzige Speicherort – bitte jetzt unter <a href="#/einstellungen/ordner">Programmordner</a> eine Datendatei anlegen oder unter <a href="#/daten">Daten</a> exportieren.</div>') : '';
   const fehlerBox = SICH_STATUS.fehler ? '<div class="hinweisbox dringend"><b>Dringend:</b> Die letzte Sicherung ist fehlgeschlagen (' + h(datumZeit(SICH_STATUS.fehler.zeit)) + '): ' + h(SICH_STATUS.fehler.text) + '. Ist der Stick voll oder schreibgeschützt? Mit „Jetzt sichern“ erneut versuchen.</div>' : '';
@@ -224,7 +224,7 @@ async function sichWiederherstellenDialog(txt, titel) {
       const anders = String(x[1]) !== String(j[i][1]); return '<tr' + (anders ? ' class="anders"' : '') + '><td>' + h(x[0]) + '</td><td class="r">' + h(x[1]) + '</td><td class="r">' + h(j[i][1]) + '</td></tr>';
     }).join('') + '</tbody></table>' +
     '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Alles, was nach dieser Sicherung eingetragen wurde, ist danach nicht mehr in den Daten. Der jetzige Stand wird vorher gesichert (Art „Vor Wiederherstellen“) und lässt sich genauso zurückholen.' + (altV && altV !== VERSION ? ' Die Sicherung stammt aus Version ' + h(altV) + ' und wird automatisch umgestellt.' : '') + ' ' + (offenText() ? '<b>' + h(offenText()) + '.</b> Dort zuerst MX Check schließen, sonst kommen die neueren Einträge von dort wieder dazu.' : 'Andere offene MX-Check-Fenster vorher schließen.') + '</div>' +
-    '<div class="leiste"><button class="btn dezent" value="abbr">Abbrechen</button><button class="btn primaer" value="ok">Wiederherstellen</button></div>', async function () {
+    '<div class="leiste"><button class="btn primaer" value="ok">Wiederherstellen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', async function () {
     const gesichert = await standSichern('vor-wiederherstellen'); if (!gesichert) return;
     const letzterExport = D.meta.letzterExport;
     const war = D; D = neu; D.meta.appVersion = VERSION; uebWiederhergestellt(war);
@@ -378,7 +378,7 @@ function maZusammenDialog(wegId, zielId, wahl) {
           '<td><label class="chk"><input type="radio" name="' + nm + '" value="ziel" required' + (an === 'ziel' ? ' checked' : '') + '> ' + h(zeitKurz(k.ziel)) + '</label></td>' +
           '<td><label class="chk"><input type="radio" name="' + nm + '" value="weg" required' + (an === 'weg' ? ' checked' : '') + '> ' + h(zeitKurz(k.weg)) + '</label></td></tr>';
       }).join('') + '</tbody></table></div>' : '') +
-    '<div class="leiste"><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button></div>', async function (dlg) {
+    '<div class="leiste"><button class="btn primaer" value="ok"' + (ziel ? '' : ' disabled') + '>Zusammenführen</button><button class="btn dezent" value="abbr" formnovalidate>Abbrechen</button></div>', async function (dlg) {
     const z2 = finde('mitarbeiter', ($('#mzZiel', dlg) || {}).value); if (!z2 || z2.id !== (ziel && ziel.id)) return;
     const w = {}; konf.forEach(function (k, i) { const r = dlg.querySelector('input[name="mzK' + i + '"]:checked'); w[i] = r ? r.value : ''; });
     if (konf.some(function (k, i) { return !w[i]; })) { toast('Bitte für jeden doppelten Tag wählen, welcher Eintrag gilt.', 'fehler'); return maZusammenDialog(weg.id, ziel.id, w); }
