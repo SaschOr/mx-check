@@ -45,7 +45,9 @@ jobs:
       - name: Tests
         env:
           MXCHECK_BROWSER: ${{ matrix.browser }}
-        run: node tests/start.js
+        run: |
+          node -e "require('./tests/hilfe.js').browserStarten().then(b => { console.log(process.env.MXCHECK_BROWSER, b.version()); return b.close(); })"
+          node tests/start.js
 
       - name: Bilder und Ausgaben bei Fehlern aufheben
         if: failure()

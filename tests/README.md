@@ -1,6 +1,8 @@
 # Automatische Tests
 
-Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht Teil des Programm-Zips.
+Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`), in Chrome und auf Windows mit Edge, und sind nicht Teil des Programm-Zips. Auf `main` startet sie der Release-Workflow: Erst wenn alles grün ist, entsteht eine Version.
+
+Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann, steht er mit ⚠️ als „wackelig“ in der Übersicht des Laufs. Er hält das Release nicht auf, die Ursache gehört aber behoben.
 
 **Alle Testdaten sind frei erfunden:** Firmen, Personen, Orte, Postleitzahlen, Technische Plätze, Auftragsnummern, Geräte und Meldertexte. Echte Reports, Exporte oder Prüflisten gehören nie in dieses Repo. Es liegen deshalb auch keine fertigen Dateien hier: Reports und Testdaten werden bei jedem Lauf aus `daten/zentralen.js` neu gebaut.
 
@@ -22,3 +24,5 @@ Laufen bei jedem Push auf GitHub (`.github/workflows/tests.yml`) und sind nicht 
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
 Von Hand (mit installiertem Google Chrome): `cd tests && npm ci`, dann `MXCHECK_BROWSER=chrome npm test`. Einzeln: `node start.js report stand`. Dauer etwa eine Minute.
+
+Vor dem Verschicken einer Testliste: `node tests/testliste.js <Testliste.md>` nennt alle Beschriftungen in „…“, die es im Programm nicht gibt. Ob ein Knopf im richtigen Fenster steht, zeigt nur das Durchklicken.
