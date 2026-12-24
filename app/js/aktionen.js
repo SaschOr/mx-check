@@ -4,7 +4,8 @@
 'use strict';
 
 // ---------- Aktionen ----------
-AKT.stdWoche = function (b) { const p = finde('pruefungen', b.dataset.id) || finde('auftraege', b.dataset.id); const v = +b.dataset.v; if (!v) delete ui.stdStart[p.id]; else { const d = new Date(ui.stdStart[p.id] || montag(p.beginn ? parseIso(p.beginn) : new Date())); d.setDate(d.getDate() + v); ui.stdStart[p.id] = d; } neuZeichnen(); };
+AKT.stdWoche = function (b) { const p = finde('pruefungen', b.dataset.id) || finde('auftraege', b.dataset.id); const v = +b.dataset.v; if (!v) { delete ui.stdStart[p.id]; ui.stdSprung = stdBeginn(p.id) ? 'beginn' : 'heute'; } else { const d = new Date(stdStartTag(p.id)); d.setDate(d.getDate() + v); ui.stdStart[p.id] = d; } neuZeichnen(); };
+AKT.stdHeute = function (b) { stdAufHeute(b.dataset.id, +b.dataset.w); ui.stdSprung = 'heute'; neuZeichnen(); };
 AKT.stdWochen = function (b) { ui.stdWochen = +b.dataset.v; neuZeichnen(); };
 AKT.stdVortag = function (b) {
   const tb = $('table.stdblatt'); const d = b.dataset.d; const maId = tb.dataset.ma;
@@ -44,25 +45,26 @@ AKT.zentraleNeuDialog = function (b) {
   }));
 };
 // ---------- Löschen mit Rückfrage und Papierkorb (1.4.0) ----------
-// Kunde und Zentrale nur nach Eintippen des Namens; die Rückfrage zeigt, was alles mit verschwindet.
+// Kunde und Zentrale nur nach Eintippen von „löschen“ (Namen sind oft lang); der Name steht groß im Fenster, dazu, was alles mit verschwindet.
 // Alles Gelöschte liegt 30 Tage im Papierkorb (Einstellungen → Papierkorb).
 function inPapierkorb(rec, mitId) { rec.geloescht = true; rec.geloeschtAm = new Date().toISOString(); if (mitId) rec.geloeschtMit = mitId; else delete rec.geloeschtMit; rec.geaendert = Date.now(); }
 function stdKurz(n) { return zahl(n) + ' Std.'; }
-function loeschDialog(titel, umfang, tippen, onOk) {
-  dialog('<h3>' + h(titel) + '</h3>' + (umfang.length ? '<p>Damit wird gelöscht:</p><ul class="umfang">' + umfang.map(function (u) { return '<li>' + u + '</li>'; }).join('') + '</ul>' : '') +
-    (tippen ? feld('Zum Bestätigen bitte <b>' + h(tippen) + '</b> eintippen', '<input id="dLoeschName" autocomplete="off" spellcheck="false">') : '') +
+// was = null (ohne Eintippen) oder [Name, Zusatz]
+function loeschDialog(titel, umfang, was, onOk) {
+  dialog('<h3>' + h(titel) + '</h3>' + (was ? '<p class="loeschname"><b>' + h(was[0]) + '</b>' + (was[1] ? '<span>' + h(was[1]) + '</span>' : '') + '</p>' : '') + (umfang.length ? '<p>Damit wird gelöscht:</p><ul class="umfang">' + umfang.map(function (u) { return '<li>' + u + '</li>'; }).join('') + '</ul>' : '') +
+    (was ? feld('Zum Bestätigen bitte <b>löschen</b> eintippen', '<input id="dLoeschWort" autocomplete="off" autocapitalize="off" spellcheck="false">') : '') +
     '<p class="hinweis">Gelöschtes bleibt ' + PAPIERKORB_TAGE + ' Tage im Papierkorb (Einstellungen → Papierkorb) und lässt sich dort wiederherstellen.</p>' +
-    '<div class="leiste"><button class="btn loeschen" value="ok" id="dLoeschOk"' + (tippen ? ' disabled' : '') + '>Löschen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', onOk);
-  if (tippen) {
-    const i = $('#dLoeschName'), b = $('#dLoeschOk');
-    i.oninput = function () { b.disabled = normText(i.value) !== normText(tippen); };
+    '<div class="leiste"><button class="btn loeschen" value="ok" id="dLoeschOk"' + (was ? ' disabled' : '') + '>Löschen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>', onOk);
+  if (was) {
+    const i = $('#dLoeschWort'), b = $('#dLoeschOk');
+    i.oninput = function () { b.disabled = ['löschen', 'loeschen'].indexOf(normText(i.value)) < 0; };
   }
 }
 AKT.kundeLoeschen = function (b) {
   const id = b.dataset.id; const k = finde('kunden', id);
   const zs = zentralenVon(id), pr = vonKunde('pruefungen', id), au = vonKunde('auftraege', id);
   const melder = zs.reduce(function (t, z) { return t + z.melder.length; }, 0);
-  loeschDialog('Kunde „' + k.name + '“ löschen?', [mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (melder ? ' mit ' + melder + ' Meldern/Elementen und allen Prüflisten' : ''), mehrzahl(pr.length, 'Prüfung', 'Prüfungen'), mehrzahl(au.length, 'Auftrag', 'Aufträge') + ' mit ' + stdKurz(summen(au).ist) + ' erfasster Zeit'], k.name, function () {
+  loeschDialog('Kunde löschen?', [mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (melder ? ' mit ' + melder + ' Meldern/Elementen und allen Prüflisten' : ''), mehrzahl(pr.length, 'Prüfung', 'Prüfungen'), mehrzahl(au.length, 'Auftrag', 'Aufträge') + ' mit ' + stdKurz(summen(au).ist) + ' erfasster Zeit'], [k.name, [k.plz, k.ort].filter(Boolean).join(' ')], function () {
     inPapierkorb(k);
     ['anlagen', 'pruefungen', 'auftraege'].forEach(function (c) { D[c].forEach(function (x) { if (x.kundeId === id && !x.geloescht) inPapierkorb(x, id); }); });
     speichern(); toast('Kunde „' + k.name + '“ in den Papierkorb verschoben.', 'ok'); location.hash = '#/menu';
@@ -71,7 +73,7 @@ AKT.kundeLoeschen = function (b) {
 AKT.zentraleLoeschen = function (b) {
   const z = finde('anlagen', b.dataset.id); const au = alle('auftraege').filter(function (a) { return a.zentraleId === z.id; });
   const jahre = Object.keys(z.pruefjahre || {}).filter(function (j) { return Object.keys((z.pruefjahre[j] || {}).haken || {}).length; }).sort();
-  loeschDialog('Zentrale „' + zKurztitel(z) + '“ löschen?', [mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + ' im Aufbau', jahre.length ? 'Prüflisten ' + jahre.join(', ') + ' mit allen Haken' : 'keine ausgefüllten Prüflisten'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'Auftrag', 'Aufträge') + ' dieser Zentrale (' + stdKurz(summen(au).ist) + ')'] : []), String(z.name || '').trim() || zKuerzel(z), function () {
+  loeschDialog('Zentrale löschen?', [mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + ' im Aufbau', jahre.length ? 'Prüflisten ' + jahre.join(', ') + ' mit allen Haken' : 'keine ausgefüllten Prüflisten'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'Auftrag', 'Aufträge') + ' dieser Zentrale (' + stdKurz(summen(au).ist) + ')'] : []), [zKurztitel(z), kundeName(z.kundeId) + (z.tp ? ' · ' + z.tp : '')], function () {
     inPapierkorb(z); speichern(); toast('Zentrale „' + zKurztitel(z) + '“ in den Papierkorb verschoben.', 'ok'); location.hash = '#/kunde/' + z.kundeId;
   });
 };
@@ -110,7 +112,7 @@ AKT.teamPasst = function (b) { const p = finde('pruefungen', b.dataset.id); dele
 AKT.teamLeeren = function (b) { const p = finde('pruefungen', b.dataset.id); p.mitarbeiter = []; delete p.teamVorschlag; touch(p); neuZeichnen(); };
 AKT.pruefungLoeschen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const au = auftraegeDerPruefung(p).alle;
-  loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten']), '', function () {
+  loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten']), null, function () {
     // „Geprüft durch“ kommt aus den Aufträgen der Prüfung und bliebe ohne sie leer
     if (!eingefroren(p)) zentralenVon(p.kundeId).forEach(function (z) { if ((z.pruefjahre || {})[p.jahr]) geprueftFestschreiben(D, z, z.pruefjahre[p.jahr], p.jahr, p.quartal); });
     inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId;
@@ -327,7 +329,7 @@ AKT.exportStunden = async function (b) { const a = finde('auftraege', b.dataset.
 AKT.abschliessen = function (b) { const a = finde('auftraege', b.dataset.id); a.status = 'abgeschlossen'; touch(a); neuZeichnen(); };
 AKT.auftragLoeschen = function (b) {
   const a = finde('auftraege', b.dataset.id);
-  loeschDialog('Auftrag ' + (a.auftragsnummer || '(ohne Nummer)') + ' löschen?', [a.zeiten.length ? mehrzahl(a.zeiten.length, 'Zeiteintrag', 'Zeiteinträge') + ' mit ' + stdKurz(ist(a)) : 'keine erfassten Zeiten'], '', function () {
+  loeschDialog('Auftrag ' + (a.auftragsnummer || '(ohne Nummer)') + ' löschen?', [a.zeiten.length ? mehrzahl(a.zeiten.length, 'Zeiteintrag', 'Zeiteinträge') + ' mit ' + stdKurz(ist(a)) : 'keine erfassten Zeiten'], null, function () {
     inPapierkorb(a); speichern(); location.hash = '#/kunde/' + a.kundeId;
   });
 };

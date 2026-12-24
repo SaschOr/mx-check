@@ -295,15 +295,17 @@ function auftraegeSortieren(list) {
   });
 }
 function zZelle(z) { return z ? '<b>' + h(zKuerzel(z)) + '</b>' + (z.name ? ' · ' + h(z.name) : '') + (z.tp ? '<br><small>' + h(z.tp) + '</small>' : '') : '<small>ohne Zentrale</small>'; }
-function auftragsTabelle(list, ohneKunde) {
+// Spaltenbreiten stehen in style.css (--au-…) und gelten auch für auftragsKopf: Richtzeit, Ist, Rest und Belastung stehen genau untereinander
+const AU_COLS = '<colgroup>' + ['nr', 'ze', 'art', 'zr', 'rz', 'ist', 'rest', 'bel', 'st'].map(function (c) { return '<col class="au-' + c + '">'; }).join('') + '</colgroup>';
+function auftragsTabelle(list) {
   if (!list.length) return '<p class="leer">Keine Aufträge vorhanden.</p>';
-  return '<div class="breitwrap"><table class="liste"><thead><tr><th>Auftragsnr.</th>' + (ohneKunde ? '' : '<th>Kunde</th>') + '<th>Zentrale</th><th>Art</th><th>Zeitraum</th><th class="r">Richtzeit</th><th class="r">Ist</th><th class="r">Rest</th><th>Belastung</th><th>Status</th></tr></thead><tbody>' +
+  return '<div class="breitwrap"><table class="liste autab">' + AU_COLS + '<thead><tr><th>Auftragsnr.</th><th>Zentrale</th><th>Art</th><th>Zeitraum</th><th class="r">Richtzeit</th><th class="r">Ist</th><th class="r">Rest</th><th>Belastung</th><th>Status</th></tr></thead><tbody>' +
     list.map(function (a) {
       const i = ist(a), r = Number(a.richtzeit) || 0;
-      return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><a class="zeilenlink" href="#/auftrag/' + a.id + '">' + h(auftragNr(a)) + '</a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td>' + (ohneKunde ? '' : '<td>' + h(kundeName(a.kundeId)) + '</td>') + '<td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td style="min-width:110px">' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
+      return '<tr class="klick" data-go="#/auftrag/' + a.id + '"><td><a class="zeilenlink" href="#/auftrag/' + a.id + '">' + h(auftragNr(a)) + '</a>' + (a.beschreibung ? '<br><small class="beschr">' + h(a.beschreibung) + '</small>' : '') + '</td><td>' + zZelle(finde('anlagen', a.zentraleId)) + '</td><td>' + h(a.art) + '</td><td>' + de(a.beginn) + (a.ende ? ' – ' + de(a.ende) : '') + '</td><td class="r">' + zahl(r) + '</td><td class="r">' + zahl(i) + '</td><td class="r ' + (r - i < 0 ? 'rot' : '') + '">' + zahl(r - i) + '</td><td>' + belastungsBalken(a) + '</td><td>' + STATUS_TAG(a.status) + '</td></tr>';
     }).join('') + '</tbody>' + (function () {
       const S = summen(list), RZ = S.rz, I = S.ist;
-      return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + mehrzahl(list.length, 'Auftrag', 'Aufträge') + ')</small></td>' + (ohneKunde ? '' : '<td></td>') + '<td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></div><small>' + S.prozent + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
+      return '<tfoot><tr class="summe"><td><b>Gesamt</b> <small>(' + mehrzahl(list.length, 'Auftrag', 'Aufträge') + ')</small></td><td></td><td></td><td></td><td class="r"><b>' + zahl(RZ) + '</b></td><td class="r"><b>' + zahl(I) + '</b></td><td class="r ' + (RZ - I < 0 ? 'rot' : '') + '"><b>' + zahl(RZ - I) + '</b></td><td>' + (RZ ? '<div class="balken ' + belastungKlasse(S.prozent) + '"><i style="width:' + Math.min(100, S.prozent) + '%"></i></div><small>' + S.prozent + ' %</small>' : '') + '</td><td></td></tr></tfoot>';
     })() + '</table></div>';
 }
 
@@ -379,7 +381,7 @@ function vorschlagHtml(v) {
 }
 function auftragsBlock(schluessel, titel, status, link, list, offenStd, inhaltVorn) {
   const offen = ui.auOffen[schluessel] !== undefined ? ui.auOffen[schluessel] : offenStd;
-  return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + schluessel + '" data-std="' + (offenStd ? 1 : 0) + '"><summary>' + auftragsKopf(titel, status, link, list) + '</summary>' + (inhaltVorn || '') + auftragsTabelle(list, true) + '</details>';
+  return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + schluessel + '" data-std="' + (offenStd ? 1 : 0) + '"><summary>' + auftragsKopf(titel, status, link, list) + '</summary>' + (inhaltVorn || '') + auftragsTabelle(list) + '</details>';
 }
 function kundenAuftraege(kid, au) {
   const lauf = laufendePruefung(kid), alt = [];
@@ -557,16 +559,14 @@ VIEWS.pruefung = function (id) {
           '<div class="leiste">' + chips + wahl + '</div>' + (tv ? '</div>' : '') + '</div>';
       } },
       { id: 'listen', titel: 'Prüflisten', klein: h(stand.text), inhalt: function () {
-        // nur ein roter Knopf: die erste Zentrale, bei der noch etwas offen ist
-        const naechste = zu ? null : zs.find(function (z) { const s = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art); return s.ist < s.soll; });
         return zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand' + (p.stand ? ' <small>(Stand ' + de(String(p.stand.am).slice(0, 10)) + ')</small>' : '') + '</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
           const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, p.art);
           const a = au.filter(function (x) { return x.zentraleId === z.id; }); // nach dem Zusammenführen von Kunden können es zwei sein
-          const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0;
+          const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0, offen = Math.max(0, st.soll - st.ist); // hervorgehoben sind alle Zentralen, bei denen noch etwas zu tun ist
           return '<tr><td>' + prZentrale(z) + '</td>' +
             '<td>' + (a.length ? a.map(prAuftrag).join('<br>') : '<button class="btn klein anlegen" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
-            '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + '</small></td>' +
-            '<td class="r"><button class="btn' + (z === naechste ? ' primaer' : '') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>' +
+            '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (offen ? ' · ' + offen + ' offen' : '') + '</small></td>' +
+            '<td class="r"><button class="btn' + (offen && !zu ? ' anlegen' : '') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>' +
             (String(z.hinweise || '').trim() ? '<tr class="hwzeile"><td colspan="4">' + hinweisAnzeige([{ rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) + '</td></tr>' : '');
         }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>';
       } },
@@ -751,9 +751,13 @@ VIEWS.stunden = function (pid, maId) {
   if (!team.length) return html + '<p class="leer">Noch kein Mitarbeiter ausgewählt. Wer war dabei?</p><div class="leiste">' + maZu + '</div>';
   if (!alleA.length) return html + '<p class="leer">Noch keine Aufträge. Lege in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> je Zentrale einen Auftrag an.</p>';
   // Zeitraum
-  const startD = ui.stdStart[pid] || montag(p.beginn ? parseIso(p.beginn) : (rows.haupt[0] && rows.haupt[0].beginn ? parseIso(rows.haupt[0].beginn) : new Date()));
   const lang = p.beginn && p.ende ? wochenFuer(p) : 0, meist = Math.max(4, lang); // „5 Wo.“ und „6 Wo.“ nur, wenn die Prüfung so lange dauert
   const wochen = Math.min(meist, ui.stdWochen || lang || 2);
+  // 1.8.0: Beim Öffnen auf heute springen, beim Wechsel des Mitarbeiters bleibt dieselbe Stelle stehen. Hier steht noch die vorige Seite.
+  const vorher = $('table.stdblatt');
+  if (!vorher || vorher.dataset.id !== pid) { if (!ui.stdZiel) { ui.stdSprung = stdHeuteDrin(pid) ? 'heute' : 'beginn'; delete ui.stdStart[pid]; if (ui.stdSprung === 'heute') stdAufHeute(pid, wochen); } }
+  else if (vorher.dataset.ma !== ma.id && !ui.stdZiel) ui.stdSprung = stdStelle();
+  const startD = stdStartTag(pid);
   const tage = [];
   for (let i = 0; i < wochen * 7; i++) { const d = new Date(startD); d.setDate(d.getDate() + i); const t = iso(d); const we = d.getDay() === 0 || d.getDay() === 6;
     if (!we || ui.stdWE || alleA.some(function (a) { return a.zeiten.some(function (z) { return z.datum === t && z.mitarbeiterId === ma.id; }); })) tage.push(t); }
@@ -762,14 +766,14 @@ VIEWS.stunden = function (pid, maId) {
     const mitZeit = alleA.some(function (a) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m.id; }); });
     return '<span class="mareit"><a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" data-ma="' + m.id + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>' +
       (mitZeit ? '' : '<button type="button" class="x" data-a="stdMaWeg" data-id="' + pid + '" data-m="' + m.id + '" title="' + h(m.name) + ' entfernen (noch keine Zeiten gebucht)" aria-label="' + h(m.name) + ' entfernen">×</button>') + '</span>'; }).join('') + maZu + '</div>' +
-    '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (p.beginn ? 'Beginn' : 'Heute') + '</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
+    '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (stdBeginn(pid) ? 'Beginn' : 'Heute') + '</button>' + (stdBeginn(pid) && stdHeuteDrin(pid) ? '<button class="btn" data-a="stdHeute" data-id="' + pid + '" data-w="' + wochen + '">Heute</button>' : '') + '<button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
     wochenKnoepfe([1, 2, 3, 4, 5, 6].slice(0, meist), wochen, 'stdWochen') +
     '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
     klappe('stunden:hilfe', true, 'So trägst du ein', '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist beim ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0. Eingaben werden sofort gespeichert. „Wie Vortag“ übernimmt die Zeiten vom letzten Tag davor, an dem der Mitarbeiter hier Zeiten hat.</p>', 'hilfeklappe');
   // Wochen-Gruppen
   const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
   const fixK = '<th class="fix f1" rowspan="3">Zentrale</th><th class="fix f2" rowspan="3">Auftrag</th><th class="fix f3 r" rowspan="3">Gesamt</th>';
-  html += '<div id="ueberBox" data-id="' + pid + '"></div><div class="tabwrap stdwrap"><table class="stdblatt" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
+  html += '<div id="ueberBox" data-id="' + pid + '"></div><div class="tabwrap stdwrap"><table class="stdblatt" data-id="' + pid + '" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function (t) { const d = parseIso(t); return '<th class="tagk' + (t === heute() ? ' heute' : '') + '" data-tag="' + t + '" colspan="4">' + WT[d.getDay()] + ' ' + de(t).slice(0, 6) + ' <button class="btn mini" data-a="stdVortag" data-d="' + t + '" title="Zeiten vom vorherigen Tag übernehmen">← wie Vortag</button></th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function () { return '<th class="sub t0">Von</th><th class="sub">Bis</th><th class="sub">Pause</th><th class="sub std">Std.</th>'; }).join('') + '</tr></thead><tbody>';
   const zeile = function (a, label) {
@@ -905,8 +909,34 @@ AKT.ueberOk = function (b) {
 AKT.ueberZeigen = function (b) { const id = $('#ueberBox').dataset.id; stundenblattZeigen(id, b.dataset.ma, b.dataset.d); };
 // Tag aus dem Link in den sichtbaren Teil holen und dort das erste „Von“ anwählen
 function stdZielZeigen() {
-  const d = ui.stdZiel, w = $('.stdwrap'); ui.stdZiel = ''; const k = d && w && $('th[data-tag="' + d + '"]', w); if (!k) return;
-  w.scrollLeft = k.offsetLeft - $('th.f3', w).offsetLeft - $('th.f3', w).offsetWidth; const f = $('.sv[data-d="' + d + '"]', w); if (f) { f.focus({ preventScroll: true }); w.scrollIntoView({ block: 'nearest' }); }
+  const d = ui.stdZiel, s = ui.stdSprung, w = $('.stdwrap'); ui.stdZiel = ui.stdSprung = ''; if (!w) return;
+  if (!d) return s && stdSpringen(w, s);
+  const k = $('th[data-tag="' + d + '"]', w); if (!k) return;
+  stdSchieben(w, k, 0); const f = $('.sv[data-d="' + d + '"]', w); if (f) { f.focus({ preventScroll: true }); w.scrollIntoView({ block: 'nearest' }); }
+}
+// Den Tag k so weit nach links holen, dass er x Pixel hinter den festen Spalten beginnt
+function stdAbstand(w, k) { return (k.getBoundingClientRect().left - $('th.f3', w).getBoundingClientRect().right) / (w.getBoundingClientRect().width / w.offsetWidth); } // geteilt durch die Schriftgröße (zoom)
+function stdSchieben(w, k, x) { w.scrollLeft += stdAbstand(w, k) - x; }
+// Welcher Tag steht gerade ganz links, und wie weit ist er schon verdeckt?
+function stdStelle() {
+  const w = $('.stdwrap'), l = $$('th[data-tag]', w);
+  const k = l.find(function (t) { return stdAbstand(w, t) + t.offsetWidth > 1; }) || l[0]; return k ? { tag: k.dataset.tag, x: stdAbstand(w, k), y: window.scrollY } : '';
+}
+// s = 'heute' (der letzte sichtbare Tag davor bleibt links stehen), 'beginn' oder eine Stelle aus stdStelle
+function stdSpringen(w, s) {
+  const l = $$('th[data-tag]', w); if (!l.length) return; if (s === 'beginn') { w.scrollLeft = 0; return; }
+  const bis = function (d) { return Math.max(0, l.filter(function (t) { return t.dataset.tag <= d; }).length - 1); };
+  if (s === 'heute') return stdSchieben(w, l[Math.max(0, bis(heute()) - 1)], 0);
+  const k = l[bis(s.tag)]; stdSchieben(w, k, k.dataset.tag === s.tag ? s.x : 0); window.scrollTo(0, s.y);
+}
+// Zeitraum eines Stundenblatts (Prüfung oder einzelner Auftrag)
+function stdBeginn(id) { const p = finde('pruefungen', id); if (!p) return (finde('auftraege', id) || {}).beginn || ''; const a = auftraegeDerPruefung(p).haupt[0]; return p.beginn || (a && a.beginn) || ''; }
+function stdHeuteDrin(id) { const x = finde('pruefungen', id) || finde('auftraege', id), h = heute(); return h >= stdBeginn(id) && (x.ende ? h <= x.ende : x.status !== 'abgeschlossen'); }
+function stdStartTag(id) { const b = stdBeginn(id); return ui.stdStart[id] || montag(b ? parseIso(b) : new Date()); }
+// Gezeigte Wochen so wählen, dass heute darin liegt. Montags beginnen sie eine Woche früher, sonst fehlte der Tag davor.
+function stdAufHeute(id, wochen) {
+  delete ui.stdStart[id]; const h = parseIso(heute()), ende = new Date(stdStartTag(id)); ende.setDate(ende.getDate() + wochen * 7);
+  if (h < ende) return; const m = montag(h); if (h.getDay() === 1 && wochen > 1) m.setDate(m.getDate() - 7); ui.stdStart[id] = m;
 }
 // Kleines blaues „geplant“ am Tag, solange der gewählte Mitarbeiter eingeplant ist und dort noch keine Zeiten hat (nur Anzeige, nicht in Druck und Excel)
 function stdGeplant() {

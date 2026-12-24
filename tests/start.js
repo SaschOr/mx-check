@@ -10,6 +10,7 @@ const TESTS = [
   ['geprueft', '„Geprüft durch“ aus den gebuchten Stunden, Kürzel im Export', 'geprueft_test.js'],
   ['kunden', 'Kunden zusammenführen, Warnung beim Abschließen', 'kunden_test.js'],
   ['planung', 'Planung, alte Einträge umstellen, überschneidende Zeiten', 'planung_test.js'],
+  ['stunden', 'Stundenblatt: öffnet bei heute, Wechsel des Mitarbeiters', 'stunden_test.js'],
   ['sich', 'Sicherungen und Update einspielen', 'sich_test.js'],
   ['update', 'Update: nur Geändertes, gleichzeitig, vorbereitete Sicherung', 'update_test.js'],
   ['design', 'Bedienung: Bereiche, Tastatur, Sortieren, Breiten', 'design_test.js'],

@@ -25,8 +25,8 @@ function hilfeInhalt(t, mehrAuf) {
     (t.fragen || []).map(function (q) { return '<h4>' + h(q[0]) + '</h4><p>' + hilfeText(q[1]) + '</p>' + hilfeTeil({ liste: q[2], nach: q[3] }); }).join('') +
     (t.aufgaben || []).map(function (a, i) { return '<div class="aufgabe"><b class="anr">' + (i + 1) + '</b><div><h4>' + h(a[0]) + '</h4><p>' + hilfeText(a[1]) + '</p><p class="ziel">Geschafft, wenn: ' + hilfeText(a[2]) + '</p></div></div>'; }).join('') +
     (t.warn ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + hilfeText(t.warn) + '</div>' : '') + (t.gut ? '<div class="hinweisbox">' + hilfeText(t.gut) + '</div>' : '') +
-    (t.bild ? '<figure class="hbild" data-bild="' + t.bild + '" hidden><img alt="' + h(t.bildText || t.titel) + '"><figcaption>' + h(t.bildText || '') + '</figcaption></figure>' : '') +
-    (t.mehr ? '<details class="hmehr"' + (mehrAuf ? ' open' : '') + '><summary>Gut zu wissen</summary>' + t.mehr.map(function (a) { return '<p>' + hilfeText(a) + '</p>'; }).join('') + '</details>' : '');
+    (t.mehr ? '<details class="hmehr"' + (mehrAuf ? ' open' : '') + '><summary>Gut zu wissen</summary>' + t.mehr.map(function (a) { return '<p>' + hilfeText(a) + '</p>'; }).join('') + '</details>' : '') + // vor dem Bild, darunter ging es unter
+    (t.bild ? '<figure class="hbild" data-bild="' + t.bild + '" hidden><img alt="' + h(t.bildText || t.titel) + '"><figcaption>' + h(t.bildText || '') + '</figcaption></figure>' : '');
 }
 // Die Bilder werden erst beim ersten Öffnen geladen, damit der Start schnell bleibt. Sie stehen als Text in einer Datei, sonst
 // ließe sich kein Bild der Seite für das Feedback machen (der Browser sperrt fremde Bilddateien bei file://).
