@@ -30,5 +30,5 @@ fs.writeFileSync(path.join(DIR, 'ZUERST LESEN.txt'), ['MX Check – Übungsordne
 // Windows kennt „zip“ nicht, das eingebaute tar schreibt dort ebenfalls Zip-Dateien (nicht das tar von Git, das kann es nicht)
 if (process.platform === 'win32') lauf(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', ZIP, NAME], { cwd: ZIEL });
 else lauf('zip', ['-r', '-q', ZIP, NAME], { cwd: ZIEL });
- fs.rmSync(tmp, { recursive: true, force: true });
+fs.rmSync(tmp, { recursive: true, force: true });
 console.log('Übungsordner fertig: ' + ZIP + ' (' + Math.round(fs.statSync(ZIP).size / 1024) + ' KB, ' + daten.kunden.length + ' Kunden, Stichtag ' + TAG + ')');

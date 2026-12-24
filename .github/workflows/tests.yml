@@ -28,7 +28,6 @@ jobs:
           - { name: Windows mit Edge, os: windows-latest, browser: msedge }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    continue-on-error: ${{ matrix.browser == 'msedge' }}
     steps:
       - uses: actions/checkout@v5
 
