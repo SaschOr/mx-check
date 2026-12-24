@@ -70,6 +70,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   await wechsel(ichId); ok(await bereiche() === folge0, 'Zurück zum ersten Benutzer: seine Anordnung');
   // Stick: Datei im Programmordner ist neuer (dort dunkel), kennt aber noch keine Anordnung → beides gilt
   const stick = await page.evaluate(async () => {
+    clearTimeout(esTimer); // der Benutzerwechsel eben speichert 300 ms später und schriebe sonst mitten in diese Prüfung
     const vorher = ordnerHandle, dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('stick', { create: true }), daten = await dir.getDirectoryHandle('daten', { create: true });
     const f = JSON.parse(JSON.stringify(ES)), b = f.benutzer.find(x => x.id === f.aktuell); delete b.bereiche; b.design = 'dunkel'; b.geaendert = Date.now() + 1000;
     const lesen = async () => JSON.parse(await (await (await daten.getFileHandle('einstellungen.json')).getFile()).text()), w = await (await daten.getFileHandle('einstellungen.json', { create: true })).createWritable(); await w.write(JSON.stringify(f)); await w.close();

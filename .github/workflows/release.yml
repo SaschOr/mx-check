@@ -11,6 +11,8 @@ name: Release erstellen
 # einen eigenen, festen Download (Tag "uebung", bei Vorabversionen "uebung-vorab"),
 # nie das Versions-Release: Die Update-Prüfung im Programm nimmt dort das erste Zip.
 #
+# Vorher laufen alle automatischen Tests (tests.yml). Ohne grüne Tests entsteht keine Version.
+#
 # Vorabversion / Freigabe (ab 18.12.2026):
 # Eine neue Version erscheint zuerst als VORABVERSION (GitHub "Pre-release").
 # Die Update-Prüfung im Programm fragt /releases/latest ab und sieht
@@ -39,7 +41,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Erst alle Tests, dann das Release: Schlägt einer fehl, wird der Rest übersprungen.
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   release:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

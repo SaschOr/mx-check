@@ -27,5 +27,8 @@ fs.writeFileSync(path.join(DIR, 'mitarbeiter.js'), '// Kennzeichen für den Übu
 fs.writeFileSync(path.join(DIR, 'ZUERST LESEN.txt'), ['MX Check – Übungsordner', '=======================', '', 'Hier ist alles erfunden: Kunden, Orte, Namen und Nummern. Du kannst nichts kaputt machen.', '',
   '1. Diesen Ordner ganz entpacken, zum Beispiel nach D:\\Meine Tools. Nicht im Ordner Downloads', '   lassen, dort wird schnell mal aufgeräumt.', '2. "MX Check starten.html" mit Chrome oder Edge öffnen.', '3. "Programmordner wählen ..." anklicken und genau diesen Ordner "' + NAME + '" wählen.', '   Fragt der Browser nach dem Zugriff: erlauben.', '4. Rechts am Rand stehen sechs kleine Aufgaben, in schmalen Fenstern unten. "Überprüfen" sagt dir,', '   ob eine Aufgabe geschafft ist oder was noch fehlt. Das Ergebnis siehst nur du.', '',
   'Du arbeitest als Anna Beispiel. "Auf Anfang zurücksetzen ..." im blauen Band stellt alles wieder', 'so her, wie es am Anfang war.', '', 'Dein normales MX Check mit deinen echten Kunden bleibt davon unberührt. Übungsdaten lassen sich', 'dort nicht importieren und echte Daten nicht hier.', ''].join('\r\n'));
-lauf('zip', ['-r', '-q', ZIP, NAME], { cwd: ZIEL }); fs.rmSync(tmp, { recursive: true, force: true });
+// Windows kennt „zip“ nicht, das eingebaute tar schreibt dort ebenfalls Zip-Dateien (nicht das tar von Git, das kann es nicht)
+if (process.platform === 'win32') lauf(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', ZIP, NAME], { cwd: ZIEL });
+else lauf('zip', ['-r', '-q', ZIP, NAME], { cwd: ZIEL });
+fs.rmSync(tmp, { recursive: true, force: true });
 console.log('Übungsordner fertig: ' + ZIP + ' (' + Math.round(fs.statSync(ZIP).size / 1024) + ' KB, ' + daten.kunden.length + ' Kunden, Stichtag ' + TAG + ')');

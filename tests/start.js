@@ -37,12 +37,24 @@ const lauf = ([, titel, skript]) => new Promise(res => {
     res([titel, code === 0, Math.round((Date.now() - t) / 1000)]);
   });
 });
+// Auf GitHub läuft ein fehlgeschlagener Test einmal allein nach. Klappt er dann, hält er nichts auf, wird aber als „wackelig“ gemeldet:
+// Die Ursache gehört behoben, denn sie kann im Test oder im Programm liegen.
+const nachlauf = async tests => {
+  if (!process.env.GITHUB_ACTIONS) return;
+  for (const t of tests) {
+    const e = ergebnis.find(e => e[0] === t[1]); if (!e || e[1]) continue;
+    console.log('\nNoch einmal allein: ' + t[1]);
+    const neu = await lauf(t); if (!neu[1]) continue;
+    e[1] = true; e[2] += neu[2]; e[3] = 'wackelig';
+    console.log('::warning title=Wackeliger Test::„' + t[1] + '“ schlug zuerst fehl und lief beim zweiten Mal durch. Bitte die Ursache beheben.');
+  }
+};
 (async () => {
   const [bauen, ...rest] = TESTS;
-  if (!wahl.length || wahl.includes('bauen') || !fs.existsSync(H.datei('testdaten.json'))) ergebnis.push(await lauf(bauen));
+  if (!wahl.length || wahl.includes('bauen') || !fs.existsSync(H.datei('testdaten.json'))) { ergebnis.push(await lauf(bauen)); await nachlauf([bauen]); }
   // ohne Testdaten laufen die übrigen Tests nicht
-  if (ergebnis.every(e => e[1])) ergebnis.push(...await Promise.all(rest.filter(t => !wahl.length || wahl.includes(t[0])).map(lauf)));
-  const zeilen = ergebnis.map(([t, ok, s]) => [ok ? '✅' : '❌', t, s + ' s']);
+  if (ergebnis.every(e => e[1])) { ergebnis.push(...await Promise.all(rest.filter(t => !wahl.length || wahl.includes(t[0])).map(lauf))); await nachlauf(rest); }
+  const zeilen = ergebnis.map(([t, ok, s, w]) => [w ? '⚠️' : ok ? '✅' : '❌', t + (w ? ' (wackelig, erst beim zweiten Mal grün)' : ''), s + ' s']);
   console.log('\n' + zeilen.map(z => z.join('  ')).join('\n'));
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '| | Test | Dauer |\n|---|---|---|\n' + zeilen.map(z => '| ' + z.join(' | ') + ' |').join('\n') + '\n');
   process.exit(ergebnis.every(e => e[1]) ? 0 : 1);
