@@ -671,11 +671,13 @@ function prueflistenDaten(z, jahr) {
   return { info: { objekt: z.objekt || kundeName(z.kundeId), tp: tpTeile(z.tp), tpText: z.tp, installationsort: z.installationsort, zentrale: z.zentrale }, quartale: quartale, zeilen: zeilen };
 }
 function stundenDaten(auftraege, titel) {
-  const a0 = auftraege[0] || {};
-  const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: istHauptauftrag(a) ? (z.name || a.art || '') : (a.art || '') + (z.name ? ' – ' + z.name : ''), anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
+  const a0 = auftraege[0] || {}, wo = function (z) { return !z.id ? '' : Array.from(new Set([zKuerzel(z), z.name].filter(Boolean))).join(' · '); }; // „UZ1 · Rollenlager“
+  const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: istHauptauftrag(a) ? (wo(z) || a.art || '') : (a.art || '') + (wo(z) ? ' – ' + wo(z) : ''), anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
   const zeiten = []; auftraege.forEach(function (a) { a.zeiten.forEach(function (z) { zeiten.push(Object.assign({}, z, { positionId: a.id })); }); });
   const maIds = []; zeiten.forEach(function (z) { if (maIds.indexOf(z.mitarbeiterId) < 0) maIds.push(z.mitarbeiterId); });
-  const mas = alle('mitarbeiter').filter(function (m) { return maIds.indexOf(m.id) >= 0; }).map(function (m) { return { id: m.id, name: m.name }; });
+  // auch gelöschte Mitarbeiter, sonst fehlten ihre Stunden in den Summen
+  const mas = D.mitarbeiter.filter(function (m) { return maIds.indexOf(m.id) >= 0; }).map(function (m) { return { id: m.id, name: m.name || 'Unbekannt' }; });
+  maIds.forEach(function (id) { if (!mas.some(function (m) { return m.id === id; })) mas.push({ id: id, name: 'Unbekannt' }); });
   const beginn = auftraege.map(function (a) { return a.beginn; }).filter(Boolean).sort()[0] || '';
   const ende = auftraege.map(function (a) { return a.ende || a.beginn; }).filter(Boolean).sort().slice(-1)[0] || beginn;
   const tage = arbeitstage(beginn, ende); zeiten.forEach(function (z) { if (tage.indexOf(z.datum) < 0) tage.push(z.datum); }); tage.sort();

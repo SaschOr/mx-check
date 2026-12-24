@@ -1,6 +1,35 @@
 MX Check – Changelog
 ====================
 
+Version 1.8.1 – Feinschliff – 24.12.2026
+----------------------------------------
+Neu:
+- Startfenster: Es zeigt jetzt, welcher Schritt gerade läuft. Dauert einer länger
+  als zehn Sekunden, steht darunter, woran es liegen kann und was du tun kannst.
+- Stundenberechnung (Excel): neu gestaltet, mit drei Blättern. "Übersicht" zeigt
+  Richtzeit, gebuchte Stunden und Rest je Zentrale, "Tage" die Stunden je Tag und
+  Mitarbeiter, "Einzelzeiten" jeden Eintrag. Vor dem Namen der Zentrale steht das
+  Kürzel, z. B. "UZ1".
+Geändert:
+- Stundenblatt: Die Knöpfe über der Tabelle sind geordnet, links zum Blättern,
+  rechts für die Zahl der Wochen.
+- Dunkles Design: Seite, Karten und Fenster heben sich besser voneinander ab. Der
+  Feedback-Knopf ist wieder weiß mit roter Schrift, "geplant" ist besser lesbar.
+- Fenster: Der rote Hauptknopf steht jetzt überall links, "Abbrechen" rechts
+  daneben.
+- "Prüfen nicht möglich": Die Schnellauswahl sieht jetzt aus wie Knöpfe.
+- Hauptmenü: Die Zahl der offenen Aufträge steht nicht mehr in Rot.
+- Datumsangaben sind überall zweistellig, z. B. 05.01.2026.
+Behoben:
+- Uhrzeiten, die es nicht gibt (z. B. 99:99), ließen sich mit Doppelpunkt
+  eintragen und zählten mit. Jetzt wird das Feld rot. Schon gespeicherte bleiben
+  sichtbar, zählen aber nicht mehr mit, bis du sie berichtigst.
+- Speicherten zwei PCs im selben Moment ihre Einstellungen, konnten die der
+  Kollegen verloren gehen. Kundendaten waren nicht betroffen.
+- "Wiederherstellen": Die Spalte "Jetzt" war bei vielen Prüfungen abgeschnitten.
+- Strg+P druckte im dunklen Design blasse Schrift. Gedruckt wird jetzt immer hell.
+- Stundenberechnung (Excel): Stunden gelöschter Mitarbeiter fehlten in den Summen.
+
 Version 1.8.0 – Kollegenstart – 24.12.2026
 ------------------------------------------
 Neu:

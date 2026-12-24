@@ -173,9 +173,9 @@ function summen(list) {
   return { rz: rz, ist: i, prozent: rz ? Math.round(i / rz * 100) : 0 };
 }
 function belastungKlasse(p) { return p > 100 ? 'ueber' : p > 85 ? 'knapp' : ''; } // gleiche Farben für Auftrag und Summen (1.2.1)
-function belastungsBalken(a) {
+function belastungsBalken(a, ohneZahl) {
   const r = Number(a.richtzeit) || 0, i = ist(a); const p = r ? Math.round(i / r * 100) : 0;
-  return '<div class="belastung ' + belastungKlasse(p) + '"><i style="width:' + Math.min(100, p) + '%"></i></div><small>' + (r ? (p > 100 ? ICONS.warnung : '') + p + ' %' : 'keine Richtzeit') + '</small>';
+  return '<div class="belastung ' + belastungKlasse(p) + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' + (r && ohneZahl ? '' : '<small>' + (r ? (p > 100 ? ICONS.warnung : '') + p + ' %' : 'keine Richtzeit') + '</small>');
 }
 // Status als Marke: Symbol + Text, nie nur die Farbe
 const STATUS_SYMBOL = { offen: 'kreis', geplant: 'uhr', 'in Arbeit': 'halb', abgeschlossen: 'haken' };
@@ -225,7 +225,7 @@ VIEWS.menu = function () {
       return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b title="' + h(k.name) + '">' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
         '<small>' + mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
         '<small title="' + qs.hinweis + '">' + h(qs.text) + '</small>' + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
-        (of ? '<small><span class="rot">' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</span></small>' : '') + '</a>';
+        (of ? '<small>' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</small>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : meine && weg ? 'Für dich ist seit Beginn des letzten Jahres kein Kunde geplant oder gebucht.' : kw === 'offen' && weg ? 'Kein Kunde hat gerade offene Aufträge.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>') +
     (treffer.length ? '<div class="karte suchtreffer">' + suchGruppenHtml(treffer, f) + '</div>' : '');
 };
@@ -524,7 +524,7 @@ function prAuftrag(a) {
     : '<a href="#/auftrag/' + a.id + '"><b>' + nr + '</b></a><br><small>' + std + '</small>';
 }
 // 1.5.0: Abschließen / Wieder öffnen
-function standDatum(p) { return p.stand && p.stand.am ? new Date(p.stand.am).toLocaleDateString('de-DE') : ''; }
+function standDatum(p) { return p.stand && p.stand.am ? datumDe(p.stand.am) : ''; }
 function standText(p) { return p.stand.migriert ? 'beim Update auf 1.5.0' : 'am ' + standDatum(p); }
 function standBlock(p) {
   if (eingefroren(p)) return '<div class="hinweisbox ok standbox"><b>Abgeschlossen – Stand ' + standText(p) + ' eingefroren</b>' +
@@ -686,7 +686,7 @@ VIEWS.auftrag = function (id) {
   const prf = a.pruefungId && finde('pruefungen', a.pruefungId);
   return pfadZeile(a.kundeId, [['#/kunde/' + a.kundeId, 'Kundenblatt']].concat(prf ? [['#/pruefung/' + prf.id, pruefungKurz(prf)]] : [])) +
     '<h2>Auftrag ' + h(a.auftragsnummer || '(ohne Nummer)') + ' <small>' + h(a.art) + ' · ' + h(zName(finde('anlagen', a.zentraleId))) + '</small></h2>' + (a.beschreibung ? '<p class="beschrKopf">' + h(a.beschreibung) + '</p>' : '') + auftragDoppeltHtml(a.auftragsnummer, a.id, true) +
-    '<div class="kennzahlen"><div><b>' + zahl(r) + '</b>Richtzeit (Std.)</div><div><b>' + zahl(i) + '</b>verbraucht</div><div class="' + (r - i < 0 ? 'rot' : '') + '"><b>' + zahl(r - i) + '</b>noch übrig</div><div style="min-width:220px"><b>' + (r ? Math.round(i / r * 100) + ' %' : '–') + '</b>Belastung' + belastungsBalken(a) + '</div></div>' +
+    '<div class="kennzahlen"><div><b>' + zahl(r) + '</b>Richtzeit (Std.)</div><div><b>' + zahl(i) + '</b>verbraucht</div><div class="' + (r - i < 0 ? 'rot' : '') + '"><b>' + zahl(r - i) + '</b>noch übrig</div><div style="min-width:220px"><b>' + (r ? (Math.round(i / r * 100) > 100 ? ICONS.warnung : '') + Math.round(i / r * 100) + ' %' : '–') + '</b>Belastung' + belastungsBalken(a, true) + '</div></div>' +
     '<div class="karte"><div class="raster">' +
     feld('Auftragsnummer', inp(B + 'auftragsnummer', a.auftragsnummer, 'text', 'placeholder="z. B. 991234567"')) + feld('Beschreibung (was steckt hinter der Nummer?)', '<textarea rows="2" data-b="' + B + 'beschreibung" placeholder="z. B. Wartung BMA Halle 3, Austausch Melder Gruppe 12 …">' + h(a.beschreibung || '') + '</textarea>', 'breit') + feld('Art', sel(B + 'art', a.art, AUFTRAGSARTEN)) +
     feld('Zentrale', sel(B + 'zentraleId', a.zentraleId, zs.map(function (z) { return { v: z.id, t: zAuswahlName(z) }; }), '– ohne Zentrale –')) +
@@ -725,15 +725,26 @@ function maAuswahl(a, prf) {
 // ---------- Stundenblatt (wie Stundenvorlage) ----------
 function zeitNorm(v) {
   v = String(v || '').trim().replace(/[.,;h ]/g, ':'); if (!v) return '';
-  let m = v.match(/^(\d{1,2}):(\d{1,2})$/); if (m) return zwei(m[1]) + ':' + zwei(m[2]);
-  m = v.match(/^(\d{1,4})$/); if (!m) return null;
-  const d = m[1]; let hh, mm;
-  if (d.length <= 2) { hh = +d; mm = 0; } else { hh = +d.slice(0, d.length - 2); mm = +d.slice(-2); }
-  if (hh > 23 || mm > 59) return null; return zwei(hh) + ':' + zwei(mm);
+  let m = v.match(/^(\d{1,2}):(\d{1,2})$/), hh, mm;
+  if (m) { hh = +m[1]; mm = +m[2]; } else {
+    m = v.match(/^(\d{1,4})$/); if (!m) return null; const d = m[1];
+    if (d.length <= 2) { hh = +d; mm = 0; } else { hh = +d.slice(0, d.length - 2); mm = +d.slice(-2); }
+  }
+  if (hh === 24 && !mm) hh = 0; // 24:00 = Mitternacht
+  if (hh > 23 || mm > 59) return null; // 1.8.1: auch mit Doppelpunkt (99:99)
+  return zwei(hh) + ':' + zwei(mm);
 }
 // Wochenauswahl im Stundenblatt; ohne eigene Wahl so viele Wochen, wie der Zeitraum der Prüfung braucht (höchstens 6)
 function wochenFuer(p) { return Math.min(6, Math.max(1, Math.ceil((parseIso(p.ende) - montag(parseIso(p.beginn))) / 864e5 / 7 + 0.01))); }
-function wochenKnoepfe(auswahl, akt, aktion) { return auswahl.map(function (n) { return '<button class="btn ' + (akt === n ? 'aktivbtn' : '') + '" data-a="' + aktion + '" data-v="' + n + '">' + n + ' Wo.</button>'; }).join(''); }
+// 1.8.1: Steuerleiste in zwei Gruppen: links blättern, rechts die Ansicht wählen
+function stdSteuerung(id, wochen, meist) {
+  const k = function (a, v, t, mehr) { return '<button class="btn" data-a="' + a + '" data-id="' + id + '"' + (v == null ? '' : ' data-v="' + v + '"') + (mehr || '') + '>' + t + '</button>'; }, beginn = stdBeginn(id);
+  const wahl = []; for (let n = 1; n <= meist; n++) { const t = mehrzahl(n, 'Woche', 'Wochen') + ' zeigen'; wahl.push('<button class="btn' + (n === wochen ? ' aktivbtn' : '') + '" data-a="stdWochen" data-v="' + n + '" title="' + t + '" aria-label="' + t + '" aria-pressed="' + (n === wochen) + '">' + n + '</button>'); }
+  return '<div class="stdsteuer noprint"><div class="sgr" role="group" aria-label="Blättern">' + (beginn ? k('stdWoche', 0, 'Beginn') : '') + '<span class="verb">' + k('stdWoche', -7, '← Woche') +
+    (!beginn ? k('stdWoche', 0, 'Heute') : stdHeuteDrin(id) ? k('stdHeute', null, 'Heute', ' data-w="' + wochen + '"') : '') + k('stdWoche', 7, 'Woche →') + '</span></div>' +
+    '<div class="sgr" role="group" aria-label="Ansicht"><span class="wgr"><span class="wtext">Wochen:</span><span class="verb zahl">' + wahl.join('') + '</span></span>' +
+    '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div></div>';
+}
 VIEWS.stunden = function (pid, maId) {
   let p = finde('pruefungen', pid); let au = null;
   if (!p || p.geloescht) { au = finde('auftraege', pid); if (!au || au.geloescht) return '<p>Nicht gefunden.</p>'; }
@@ -751,7 +762,7 @@ VIEWS.stunden = function (pid, maId) {
   if (!team.length) return html + '<p class="leer">Noch kein Mitarbeiter ausgewählt. Wer war dabei?</p><div class="leiste">' + maZu + '</div>';
   if (!alleA.length) return html + '<p class="leer">Noch keine Aufträge. Lege in der <a href="#/pruefung/' + p.id + '">' + h(p.art) + '</a> je Zentrale einen Auftrag an.</p>';
   // Zeitraum
-  const lang = p.beginn && p.ende ? wochenFuer(p) : 0, meist = Math.max(4, lang); // „5 Wo.“ und „6 Wo.“ nur, wenn die Prüfung so lange dauert
+  const lang = p.beginn && p.ende ? wochenFuer(p) : 0, meist = Math.max(4, lang); // 5 und 6 nur, wenn die Prüfung so lange dauert
   const wochen = Math.min(meist, ui.stdWochen || lang || 2);
   // 1.8.0: Beim Öffnen auf heute springen, beim Wechsel des Mitarbeiters bleibt dieselbe Stelle stehen. Hier steht noch die vorige Seite.
   const vorher = $('table.stdblatt');
@@ -766,9 +777,7 @@ VIEWS.stunden = function (pid, maId) {
     const mitZeit = alleA.some(function (a) { return a.zeiten.some(function (z) { return z.mitarbeiterId === m.id; }); });
     return '<span class="mareit"><a class="btn ' + (m.id === ma.id ? 'aktivbtn' : '') + '" data-ma="' + m.id + '" href="#/stunden/' + pid + '/' + m.id + '">' + h(m.name) + ' <small>' + zahl(s) + ' h</small></a>' +
       (mitZeit ? '' : '<button type="button" class="x" data-a="stdMaWeg" data-id="' + pid + '" data-m="' + m.id + '" title="' + h(m.name) + ' entfernen (noch keine Zeiten gebucht)" aria-label="' + h(m.name) + ' entfernen">×</button>') + '</span>'; }).join('') + maZu + '</div>' +
-    '<div class="leiste noprint"><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="-7">← Woche</button><button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="0">' + (stdBeginn(pid) ? 'Beginn' : 'Heute') + '</button>' + (stdBeginn(pid) && stdHeuteDrin(pid) ? '<button class="btn" data-a="stdHeute" data-id="' + pid + '" data-w="' + wochen + '">Heute</button>' : '') + '<button class="btn" data-a="stdWoche" data-id="' + pid + '" data-v="7">Woche →</button>' +
-    wochenKnoepfe([1, 2, 3, 4, 5, 6].slice(0, meist), wochen, 'stdWochen') +
-    '<label class="chk"><input type="checkbox" data-filterchk="stdWE"' + (ui.stdWE ? ' checked' : '') + '> Sa/So zeigen</label></div>' +
+    stdSteuerung(pid, wochen, meist) +
     klappe('stunden:hilfe', true, 'So trägst du ein', '<p class="hinweis">Spalte „Gesamt“: oben die Stunden des gewählten Mitarbeiters, darunter „alle“ = Auftrag gesamt (alle Mitarbeiter). Uhrzeit kurz tippen: <b>7</b> = 07:00, <b>730</b> = 07:30, <b>16.15</b> = 16:15. Mit Tab zum nächsten Feld. Pause ist beim ersten Auftrag des Tages mit 30 min vorbelegt, bei weiteren mit 0. Eingaben werden sofort gespeichert. „Wie Vortag“ übernimmt die Zeiten vom letzten Tag davor, an dem der Mitarbeiter hier Zeiten hat.</p>', 'hilfeklappe');
   // Wochen-Gruppen
   const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
@@ -783,10 +792,10 @@ VIEWS.stunden = function (pid, maId) {
       tage.map(function (t) {
         const e = a.zeiten.find(function (x) { return x.datum === t && x.mitarbeiterId === ma.id; });
         const hk = halbSchluessel(a.id, ma.id, t), w = e || stdHalb()[hk] || {}; if (e) delete stdHalb()[hk];
-        const f = function (n) { return '<input class="sv' + (e ? '' : halbKlasse(w, n)) + '" data-d="' + t + '" data-f="' + n + '" value="' + h(w[n] || '') + '">'; };
+        const f = function (n) { return '<input class="sv' + (e ? (zeitNorm(w[n]) === null ? ' fehlerfeld' : '') : halbKlasse(w, n)) + '" data-d="' + t + '" data-f="' + n + '" value="' + h(w[n] || '') + '">'; };
         return '<td class="t0">' + f('von') + '</td><td>' + f('bis') + '</td>' +
           '<td><select class="sv" data-d="' + t + '" data-f="pause">' + ['', 0, 15, 30, 45, 60, 75, 90].map(function (v) { return '<option value="' + v + '"' + ((e ? String(e.pauseMin) : w.pause || '') === String(v) ? ' selected' : '') + '>' + (v === '' ? '' : v) + '</option>'; }).join('') + '</select></td>' +
-          '<td class="std" data-std="' + t + '">' + (e ? zahl(e.std) : '') + '</td>';
+          '<td class="std" data-std="' + t + '">' + (e && zeitGueltig(e) ? zahl(e.std) : '') + '</td>';
       }).join('') + '</tr>';
   };
   html += rows.haupt.map(function (a) { return zeile(a, zKuerzel(finde('anlagen', a.zentraleId)) || a.art); }).join('');
@@ -815,6 +824,7 @@ const halbeZeiten = new WeakMap();
 function stdHalb() { if (!halbeZeiten.has(D)) halbeZeiten.set(D, {}); return halbeZeiten.get(D); }
 function halbSchluessel(aid, maId, d) { return aid + '|' + maId + '|' + d; }
 // fehlende Hälfte gelb, Vertipptes rot
+function zeitGueltig(z) { return minuten(z.von) != null && minuten(z.bis) != null; }
 function halbKlasse(w, n) { return zeitNorm(w[n]) === null ? ' fehlerfeld' : !w[n] && (w.von || w.bis) ? ' unvollst' : ''; }
 AKT.stdMaWeg = function (b) {
   const id = b.dataset.id, m = b.dataset.m, p = finde('pruefungen', id), au = p && !p.geloescht ? auftraegeDerPruefung(p).alle : [finde('auftraege', id)];
@@ -838,6 +848,9 @@ function stdZelleSpeichern(tr, d, maId) {
   const i = a.zeiten.findIndex(function (z) { return z.datum === d && z.mitarbeiterId === maId; });
   const stdTd = $('td[data-std="' + d + '"]', tr);
   const hk = halbSchluessel(a.id, maId, d), halb = { von: vonEl.value, bis: bisEl.value, pause: pEl.value };
+  // 1.8.1: Steht eine unmögliche Uhrzeit schon in den Daten (bis 1.8.0 möglich), bleibt der Eintrag stehen, bis genau sie korrigiert ist
+  const alt = a.zeiten[i], falsch = !!alt && !zeitGueltig(alt) && halb.von && halb.bis && [[vonEl, von, alt.von], [bisEl, bis, alt.bis]].every(function (x) { return x[1] || x[0].value === x[2]; }) && !(von && bis);
+  if (falsch) { zeitSetzen(a, i, Object.assign({}, alt, { von: halb.von, bis: halb.bis, pauseMin: Number(pEl.value) || 0, std: 0 })); stdTd.textContent = ''; touch(a); stdSummen(); ueberAnzeigen(); stdGeplant(); return; }
   if (!(von && bis) && (halb.von || halb.bis)) { stdHalb()[hk] = halb; [vonEl, bisEl].forEach(function (el) { if (!el.value.trim()) el.classList.add('unvollst'); }); } else delete stdHalb()[hk];
   if (von && bis) {
     // 1.7.0: Pause nur beim ersten Auftrag des Tages vorbelegt, sonst zählte sie bei jedem weiteren noch einmal
@@ -970,5 +983,5 @@ VIEWS.daten = function () {
     '<div class="karte"><h3>Abgleich zwischen PCs</h3><p><b>Exportieren</b> erzeugt eine Kopie aller Daten (Dateiname mit Datum und Uhrzeit, Ort frei wählbar). <b>Importieren</b> führt eine solche Kopie mit den Daten hier zusammen: Neue Einträge kommen dazu, bei gleichen Einträgen gewinnt der zuletzt geänderte.</p><p class="hinweis">' + exportText() + (D.meta.letzterExport ? ' (' + new Date(D.meta.letzterExport).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ')' : '') + '</p>' +
     '<div class="leiste"><button class="btn primaer" data-a="datenExport">Daten exportieren</button><label class="btn">Daten importieren …<input type="file" accept=".json" hidden data-datenimport></label>' + frage('import') + '</div></div>' +
     feedbackKarte() +
-    '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? new Date(D.meta.gespeichert).toLocaleString('de-DE') : '–') + '</p></div>';
+    '<div class="karte"><h3>Statistik</h3><p>' + alle('kunden').length + ' Kunden · ' + alle('anlagen').length + ' Zentralen · ' + alle('pruefungen').length + ' Prüfungen · ' + alle('auftraege').length + ' Aufträge · ' + alle('mitarbeiter').length + ' Mitarbeiter · zuletzt gespeichert ' + (D.meta.gespeichert ? datumZeit(D.meta.gespeichert) : '–') + '</p></div>';
 };

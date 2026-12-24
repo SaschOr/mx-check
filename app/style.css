@@ -42,6 +42,7 @@ input:focus,select:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
 .btn.aktivbtn{background:var(--dunkel);color:#fff;border-color:var(--dunkel)}
 .btn.gross{display:block;width:100%;padding:14px;font-size:14px;margin:8px 0;text-align:center}
 .btn small{opacity:.8}
+.btn.primaer small{opacity:1}
 .leiste{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .leiste.klein{font-size:13px;background:#fff8e1;padding:8px;border-radius:6px}
 .suche{min-width:260px}
@@ -261,7 +262,8 @@ table.pruef td.q{white-space:nowrap}
 .startbox details.weitere{margin-top:14px;text-align:left}
 .startbox details.weitere summary{cursor:pointer;color:var(--text3);margin-bottom:8px}
 .startbox details.weitere .btn{display:block;width:100%;margin:6px 0}
-label.blockchk{display:block;margin:6px 0}
+label.blockchk{display:block;margin:6px 0;padding-left:22px;text-indent:-22px}
+label.blockchk input{margin:0 5px 0 0;vertical-align:-2px}
 
 /* Feedback: Bildschirmfoto */
 .fbbildbereich{border:1px solid var(--rand);border-radius:8px;padding:8px 10px;margin:8px 0}
@@ -436,9 +438,9 @@ html.dunkel .tag.vorab.vorab{background:#4f451e}
 .sichinfo{margin:4px 0 10px;padding:8px 12px;background:var(--grau);border-radius:8px}
 .sichinfo:empty{display:none}
 .tabwrap.sichwrap{max-height:340px}
-.sichvergleich{margin:8px 0 10px;min-width:360px}
+.sichvergleich{margin:8px 0 10px}
 .sichvergleich tr.anders td{font-weight:600}
-.sichvergleich td.r{white-space:nowrap}
+.sichvergleich td.r{overflow-wrap:anywhere}
 
 /* 1.4.3: Hinweis-Stufe Dringend (Fehler, Daten in Gefahr) und Band „nur im Browser“ */
 #lokalBand{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 16px;font-size:14px;background:#fee2e2;border-bottom:1px solid #fca5a5;border-left:6px solid #dc2626;color:#7f1d1d}
@@ -657,19 +659,39 @@ html.uebunten body{padding-bottom:48px}
 html.uebunten:not(.uebzu) body{padding-bottom:50vh}
 html.uebunten #toastStapel{bottom:60px}
 }
-/* DUNKEL-START: automatisch erzeugt aus den Farben oben (.github/scripts/darkgen.py) */
+/* 1.8.1: Steuerleiste im Stundenblatt (blättern | Ansicht), Startfenster mit Schritten */
+.stdsteuer{display:flex;gap:8px 28px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.stdsteuer .sgr{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;background:#eceef1;border:1px solid var(--rand);border-radius:8px;padding:6px 10px}
+.stdsteuer .btn{border-color:#c3c8d0}
+.stdsteuer .verb{display:inline-flex}
+.stdsteuer .verb .btn{border-radius:0;margin-left:-1px;position:relative}
+.stdsteuer .verb .btn:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.stdsteuer .verb .btn:last-child{border-radius:0 6px 6px 0}
+.stdsteuer .verb .btn:focus-visible,.stdsteuer .aktivbtn{z-index:1}
+.stdsteuer .verb.zahl .btn{min-width:36px;text-align:center;padding-left:8px;padding-right:8px}
+.stdsteuer .wgr{display:inline-flex;gap:8px;align-items:center}
+.stdsteuer .wtext{color:var(--text2)}
+.updbox.startschritte{width:520px;max-width:calc(94vw / var(--zoom,1))}
+.startschritte h3{margin-top:4px}
+.startschritte .schritt{display:flex;justify-content:space-between;gap:16px;margin:10px 0 4px}
+.startschritte .zeit{color:var(--text2);white-space:nowrap}
+.startschritte .hinweisbox{margin:12px 0 0}
+.startschritte .hinweisbox .leiste{margin:10px 0 2px}
+/* Blaue Links auf kräftigem Gelb: dunkler, sonst zu wenig Kontrast */
+html:not(.dunkel) .hinweisbox.pruefen a:not(.btn),html:not(.dunkel) #exportBand.stufe2 a:not(.btn){color:#1d4ed8}
+/* DUNKEL-START: Farben für das dunkle Design. Von Hand gepflegt: .github/scripts/darkgen.py liefert nur einen ersten Vorschlag, nie den ganzen Block ersetzen */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
-html.dunkel body{background:#16181c;color:var(--text)}
+html.dunkel body{background:#121316;color:var(--text)}
 html.dunkel input,html.dunkel select,html.dunkel textarea{background:#1f2329;color:var(--text);border-color:#3a3f47}
 html.dunkel dialog{background:#1e2126;color:var(--text)}
-html.dunkel header a,html.dunkel nav a{color:inherit}
+html.dunkel header a{color:inherit}
+html.dunkel nav a:not(.aktiv):not(:hover){color:#ddd}
 html.dunkel .btn{color:var(--text)}
 html.dunkel .btn.primaer{color:#fff}
 html.dunkel .liste th{background:#0f1115}
 html.dunkel .liste.pruef th{background:#9b0009}
 html.dunkel .liste.pruef th.q.akt{background:#6d0006}
-html.dunkel body{background:#212121}
 html.dunkel .karte{background:#1c1c1c}
 html.dunkel input,html.dunkel select{background:#1c1c1c}
 html.dunkel input:focus,html.dunkel select:focus{outline:2px solid #275991;border-color:#285690}
@@ -684,7 +706,7 @@ html.dunkel .liste td{border-top:1px solid #51555c}
 html.dunkel .liste tr.gstart td{border-top:2px solid var(--gruppenlinie)}
 html.dunkel .liste tr.klick:hover td{background:#2f1212}
 html.dunkel .tag{background:#2b2b2b}
-html.dunkel .tag.geplant{background:#17263d}
+html.dunkel .tag.geplant{background:#1e3a66;color:#bfdbfe}
 html.dunkel .tag.inArbeit{background:#4f451e}
 html.dunkel .tag.abgeschlossen{background:#1c3e28}
 html.dunkel .kennzahlen>div{background:#1c1c1c}
@@ -711,11 +733,10 @@ html.dunkel .plan2 button.z.frei:hover{background:#132133}
 html.dunkel .plan2 button.z.zug,html.dunkel .plan2 button.z.zug:hover{background:#1a2a40}
 html.dunkel table.stdblatt td.kollision input.sv,html.dunkel table.stdblatt td.kollision select.sv{background:#615225;color:#f7a974}
 html.dunkel .stdplan{background:#1a2a40;color:#7f99e3}
-html.dunkel .startbox{background:#1c1c1c}
-html.dunkel body{background:#1c1c1c}
+html.dunkel .startbox{background:#23262d;border:1px solid #4a4f58}
 html.dunkel .kundenkarte{background:#1c1c1c}
 html.dunkel .qkarte{background:#1c1c1c}
-html.dunkel .qkarte.leerq{background:#212121}
+html.dunkel .qkarte.leerq{background:#16171a}
 html.dunkel .tag.offen{background:#4f451e}
 html.dunkel .belastung{background:#2b2b2b}
 html.dunkel .chip{background:#21272e}
@@ -754,7 +775,7 @@ html.dunkel .haken.fix{background:#262626;border-color:#616161}
 html.dunkel .haken.fix.an{background:#233328;border-color:#477154}
 html.dunkel .qkopf td.nurlesen input{background:#262626;border-color:#5e5e5e}
 html.dunkel .hinweisbox textarea{background:#1c1c1c}
-html.dunkel .updbox{background:#1c1c1c}
+html.dunkel .updbox{background:#23262d;border:1px solid #4a4f58}
 html.dunkel .kopficon{color:#dddddd}
 html.dunkel .kopficon:hover{color:#ffffff}
 html.dunkel .kopficon.aktiv{color:#ffffff}
@@ -767,6 +788,12 @@ html.dunkel .stundengitter tbody tr.summe td{background:#2b2f36;border-top:2px s
 html.dunkel .benutzerknopf{color:#eeeeee}
 html.dunkel .benutzerknopf:hover{color:#ffffff}
 html.dunkel .benutzerknopf.ohne{color:#bbbbbb}
+html.dunkel header .btn.fb{background:#fff;color:#c8102e;border-color:#fff}
+html.dunkel header .btn.fb:hover{background:#ffe4e6}
+html.dunkel #status.verbweg{background:var(--dringend-bg);color:#fecaca;box-shadow:0 0 0 1px #7f1d1d}
+html.dunkel #status.verbweg .sym.schlecht{color:var(--dringend-titel)}
+html.dunkel .stdsteuer .sgr{background:#23272e}
+html.dunkel .stdsteuer .btn:not(.aktivbtn){border-color:#555b65}
 html.dunkel .btn.anlegen{background:#2f3339;border-color:#8a919c}
 html.dunkel .btn.anlegen:hover{background:#3b4048}
 html.dunkel .btn.abschluss{background:#1c1c1c}
@@ -776,20 +803,20 @@ html.dunkel .btn.loeschen:hover{background:#321315}
 html.dunkel .matab tr.maneu td{background:#202226}
 html.dunkel .matab input.kz.doppelt{background:#4f451e}
 html.dunkel #lokalBand{background:#3b1818;border-bottom:1px solid #943c3c;color:#e38585}
-html.dunkel .plleiste{background:#212121}
+html.dunkel .plleiste{background:#121316}
 html.dunkel .ksuche input{background:#1c1c1c}
-html.dunkel .kliste{background:#1c1c1c}
-html.dunkel .kliste a:hover,html.dunkel .suchtreffer a:hover{background:#232528}
-html.dunkel .kliste a.an{background:#17263d}
+html.dunkel .kliste{background:#23262d;border-color:#4a4f58}
+html.dunkel .kliste a:hover,html.dunkel .suchtreffer a:hover{background:#30343c}
+html.dunkel .kliste a.an{background:#1e3a66}
 html.dunkel .tag.fb-neu{background:#4f451e}
-html.dunkel .tag.fb-geplant{background:#17263d}
+html.dunkel .tag.fb-geplant{background:#1e3a66;color:#bfdbfe}
 html.dunkel .tag.fb-erledigt{background:#1c3e28}
 html.dunkel .tag.fb-abgelehnt{background:#2b2b2b}
 html.dunkel .hlinks{background:#232528}
 html.dunkel .hlinks button:hover{background:#2e3034}
 html.dunkel .frage{background:#1c1c1c}
 html.dunkel .frage:hover{background:#132133;color:#547be8}
-html.dunkel #tipp{background:#1c1c1c}
+html.dunkel #tipp{background:#23262d;border-color:#4a4f58}
 html.dunkel #uebungBand{background:#1a2a40;border-bottom:1px solid #275991;color:#7f99e3}
 html.dunkel .hlinks button.an,html.dunkel .anr{background:#4b515a;color:#ffffff}
 html.dunkel #uebLeiste{background:#1b222c;border-color:#275991}
@@ -797,5 +824,6 @@ html.dunkel .uebkopf,html.dunkel.uebrechts.uebzu #uebLeiste{background:#1a2a40;c
 html.dunkel .uebfuss{border-color:#275991}
 html.dunkel .uebpunkte .anr{background:#1c1c1c;color:#e5e7eb}
 html.dunkel .uebpunkte .anr.fertig{background:#166534;color:#ffffff}
+html.dunkel .uebpunkte .anr.jetzt{box-shadow:0 0 0 3px #bfdbfe}
 html.dunkel table.stdblatt input.unvollst:focus{background:#1c1c1c!important}
 }

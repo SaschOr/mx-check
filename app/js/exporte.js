@@ -216,90 +216,141 @@
     return doc.output('blob');
   }
 
-  /* Stundenberechnung als Excel (Aufbau wie die bisherige Vorlage) */
-  function hhmmToFrac(s) { const m = String(s || '').match(/^(\d{1,2}):(\d{2})$/); return m ? (+m[1] * 60 + +m[2]) / 1440 : null; }
+  /* Stundenberechnung als Excel (1.8.1): Blätter „Übersicht“, „Tage“ und „Einzelzeiten“ statt eines Blatts je Mitarbeiter */
+  const SF = { dunkel: 'FF2D2D2D', rot: 'FFE30613', linie: 'FFD4D7DD', zebra: 'FFF6F7F9', summe: 'FFE9EBEF', grau: 'FF6B7280', gelb: 'FFFFE9A8', hellrot: 'FFFEE2E2', dunkelrot: 'FFB91C1C', text: 'FF1F2328' };
+  const STD = '#,##0.00;[Red]-#,##0.00;"–"', TAG = '[$-407]ddd dd.mm.yyyy';
+  const voll = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
+  const schrift = function (o) { return Object.assign({ name: 'Segoe UI', size: 10, color: { argb: SF.text } }, o); };
+  const datum = function (iso) { const p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
+  const rund = function (v) { return Math.round(v * 100) / 100; };
+  const formel = function (f, v) { return { formula: f, result: rund(v) }; };
+  // Uhrzeit als Anteil des Tages; unmögliche Uhrzeiten (99:99) bleiben Text
+  function uhr(s) { const m = String(s || '').match(/^(\d{1,2}):(\d{2})$/); return m && +m[2] < 60 && +m[1] * 60 + +m[2] <= 1440 ? (+m[1] * 60 + +m[2]) / 1440 : null; }
+  // Kalenderwoche mit dem Jahr, zu dem sie gehört
+  function woche(iso) { const d = datum(iso); d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); return { kw: Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7), jahr: d.getUTCFullYear() }; }
+
   async function stundenXlsx(a) {
     // a: {objekt, art, beginn, ende, positionen:[{zentrale, anlage, anlagennummer, auftragsnummer, vorgabe, id}], mitarbeiter:[{id,name}], zeiten:[{datum,mitarbeiterId,positionId,von,bis,pauseMin,std}], tage:[ISO-Daten]}
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'MX Check';
-    const bold = { bold: true };
-    const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
-    const border = { top: thin, left: thin, bottom: thin, right: thin };
-    const headFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2D2D2D' } };
-    const toDate = function (iso) { const p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
+    const wb = new ExcelJS.Workbook(); wb.creator = 'MX Check';
+    const summeVon = function (f) { return a.zeiten.filter(f).reduce(function (t, z) { return t + (Number(z.std) || 0); }, 0); };
+    const zeitraum = [a.beginn, a.ende].filter(Boolean).map(function (x) { return x.split('-').reverse().join('.'); }).join(' bis ');
 
-    const sum = {}; // sum[posId][maId]
-    a.zeiten.forEach(function (z) { sum[z.positionId] = sum[z.positionId] || {}; sum[z.positionId][z.mitarbeiterId] = (sum[z.positionId][z.mitarbeiterId] || 0) + (z.std || 0); });
+    function blatt(name, breiten, hoch) {
+      const ws = wb.addWorksheet(name, { views: [{ showGridLines: false }], pageSetup: { paperSize: 9, orientation: hoch ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } } });
+      breiten.forEach(function (b, i) { ws.getColumn(i + 1).width = b; });
+      ws.headerFooter.oddFooter = '&L&8 ' + (a.objekt + ' · ' + a.art).replace(/&/g, '&&') + '&C&8&A&R&8Seite &P von &N'; // Leerzeichen nach &8: beginnt der Name mit einer Ziffer, würde sie zur Schriftgröße
+      return ws;
+    }
+    function titel(ws, text, sp) {
+      ws.mergeCells(1, 1, 1, sp); ws.mergeCells(2, 1, 2, sp);
+      const c = ws.getCell(1, 1), d = ws.getCell(2, 1);
+      c.value = text; c.font = schrift({ size: 18, bold: true }); c.alignment = { vertical: 'middle' }; ws.getRow(1).height = 30;
+      d.value = [a.objekt, a.art, zeitraum].filter(Boolean).join('  ·  '); d.font = schrift({ size: 11, color: { argb: SF.grau } }); ws.getRow(2).height = 20;
+      for (let i = 1; i <= sp; i++) ws.getCell(2, i).border = { bottom: { style: 'medium', color: { argb: SF.rot } } };
+    }
+    function abschnitt(ws, r, t) { const c = ws.getCell(r, 1); c.value = t; c.font = schrift({ size: 12, bold: true }); c.alignment = { vertical: 'middle' }; ws.getRow(r).height = 22; }
+    function kopf(ws, r, texte, links) {
+      texte.forEach(function (t, i) { const c = ws.getCell(r, i + 1); c.value = t; c.font = schrift({ bold: true, color: { argb: 'FFFFFFFF' } }); c.fill = voll(SF.dunkel); c.alignment = { vertical: 'middle', wrapText: true, horizontal: i < links ? 'left' : 'right', indent: 1 }; });
+      ws.getRow(r).height = texte.some(function (t) { return t.length > 24; }) ? 46 : 32; // sehr lange Namen brauchen drei Zeilen
+    }
+    // Eine Zeile gestalten: die ersten Spalten links, Zahlen rechts. o: fett, fuell, oben (kräftige Linien), hoehe
+    function zeile(ws, r, sp, links, o) {
+      const linie = { style: 'thin', color: { argb: o.oben ? SF.dunkel : SF.linie } };
+      for (let i = 1; i <= sp; i++) {
+        const c = ws.getCell(r, i); c.font = schrift(o.fett ? { bold: true } : {}); if (o.fuell) c.fill = voll(o.fuell);
+        c.border = o.oben ? { top: linie, bottom: linie } : { bottom: linie };
+        c.alignment = { vertical: 'middle', wrapText: i <= links, horizontal: i <= links ? 'left' : 'right', indent: 1 };
+      }
+      ws.getRow(r).height = o.hoehe || 20;
+    }
+    const zebra = function (i) { return i % 2 ? SF.zebra : null; };
 
-    const g = wb.addWorksheet('Gesamtübersicht', { views: [{ state: 'frozen', ySplit: 5 }] });
-    g.getCell('A1').value = 'Objekt:'; g.getCell('A1').font = bold; g.getCell('B1').value = a.objekt;
-    g.getCell('A2').value = 'Insp. / Wartung:'; g.getCell('A2').font = bold; g.getCell('B2').value = a.art;
-    g.getCell('D1').value = 'Beginn'; g.getCell('E1').value = 'Ende'; g.getCell('D1').font = bold; g.getCell('E1').font = bold;
-    if (a.beginn) { g.getCell('D2').value = toDate(a.beginn); g.getCell('D2').numFmt = 'dd.mm.yyyy'; }
-    if (a.ende) { g.getCell('E2').value = toDate(a.ende); g.getCell('E2').numFmt = 'dd.mm.yyyy'; }
-    const hdr = ['Zentrale', 'Anlage', 'Techn. Platz', 'Auftragsnummer', 'Stundenvorgabe', 'Reststunden', 'Gesamtstunden', ''].concat(a.mitarbeiter.map(function (m) { return m.name; }));
-    const hr = g.getRow(5); hdr.forEach(function (h, i) { const c = hr.getCell(i + 1); c.value = h; if (h) { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = headFill; c.alignment = { wrapText: true, vertical: 'middle' }; } });
-    hr.height = 30;
-    let r = 7;
-    const first = r;
-    a.positionen.forEach(function (p) {
-      const row = g.getRow(r);
-      row.getCell(1).value = p.zentrale; row.getCell(2).value = p.anlage; row.getCell(3).value = p.anlagennummer; row.getCell(4).value = p.auftragsnummer;
-      row.getCell(5).value = p.vorgabe === '' || p.vorgabe == null ? null : Number(p.vorgabe);
-      const L = function (c) { return g.getColumn(c).letter; };
-      row.getCell(6).value = { formula: L(5) + r + '-' + L(7) + r };
-      row.getCell(7).value = a.mitarbeiter.length ? { formula: 'SUM(' + L(9) + r + ':' + L(8 + a.mitarbeiter.length) + r + ')' } : 0;
-      a.mitarbeiter.forEach(function (m, i) { const v = (sum[p.id] || {})[m.id]; row.getCell(9 + i).value = v ? Math.round(v * 100) / 100 : null; });
-      for (let c = 1; c <= 8 + a.mitarbeiter.length; c++) { if (c !== 8) { row.getCell(c).border = border; if (c >= 5) row.getCell(c).numFmt = '0.00'; } }
-      r++;
-    });
-    const tot = g.getRow(r + 1);
-    tot.getCell(1).value = 'Gesamt:'; tot.getCell(1).font = bold;
-    [5, 6, 7].concat(a.mitarbeiter.map(function (m, i) { return 9 + i; })).forEach(function (c) {
-      const L = g.getColumn(c).letter; tot.getCell(c).value = { formula: 'SUM(' + L + first + ':' + L + (r - 1) + ')' }; tot.getCell(c).font = bold; tot.getCell(c).numFmt = '0.00';
-    });
-    g.getColumn(1).width = 16; g.getColumn(2).width = 30; [3, 4].forEach(function (c) { g.getColumn(c).width = 16; }); [5, 6, 7].forEach(function (c) { g.getColumn(c).width = 13; });
-    g.getColumn(8).width = 2; a.mitarbeiter.forEach(function (m, i) { g.getColumn(9 + i).width = 13; });
-
-    // Blatt je Mitarbeiter
-    a.mitarbeiter.forEach(function (m) {
-      const zs = a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; });
-      const ws = wb.addWorksheet(m.name.substring(0, 31).replace(/[\\\/\?\*\[\]:]/g, ' '), { views: [{ state: 'frozen', xSplit: 3, ySplit: 5 }] });
-      ws.getCell('A1').value = 'Mitarbeiter:'; ws.getCell('A1').font = bold; ws.getCell('B1').value = m.name; ws.getCell('B1').font = bold;
-      ws.getCell('A3').value = 'Zentrale'; ws.getCell('B3').value = 'Anlage'; ws.getCell('C3').value = 'Gesamtstunden';
-      ['A3', 'B3', 'C3'].forEach(function (k) { ws.getCell(k).font = { bold: true, color: { argb: 'FFFFFFFF' } }; ws.getCell(k).fill = headFill; });
-      const tage = a.tage;
-      tage.forEach(function (d, i) {
-        const c0 = 4 + i * 4;
-        if (i % 5 === 0) { ws.getRow(3).getCell(c0).value = 'Woche ' + (Math.floor(i / 5) + 1); ws.getRow(3).getCell(c0).font = bold; }
-        ws.mergeCells(4, c0, 4, c0 + 3);
-        const dc = ws.getRow(4).getCell(c0); dc.value = toDate(d); dc.numFmt = 'ddd dd.mm.yyyy'; dc.alignment = { horizontal: 'center' }; dc.font = bold;
-        ['Von', 'Bis', 'Pause', 'Std.'].forEach(function (t, k) { const c = ws.getRow(5).getCell(c0 + k); c.value = t; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } }; c.alignment = { horizontal: 'center' }; });
-        for (let k = 0; k < 4; k++) ws.getColumn(c0 + k).width = 7;
+    // ---------- 1 Übersicht
+    (function () {
+      const ws = blatt('Übersicht', [36, 24, 15, 13, 13, 13, 22]); titel(ws, 'Stundenliste', 7);
+      const vor = a.positionen.reduce(function (t, p) { return t + (Number(p.vorgabe) || 0); }, 0), ist = summeVon(function () { return true; });
+      const z0 = 9, z1 = z0 + a.positionen.length - 1, zs = z1 + 1;
+      [[1, 1, 'Richtzeit', formel('D' + zs, vor), STD], [2, 3, 'Gebucht', formel('E' + zs, ist), STD], [4, 5, 'Rest', formel('F' + zs, vor - ist), STD], [6, 7, 'Auslastung', { formula: 'G' + zs, result: vor ? ist / vor : 0 }, '0 %']].forEach(function (x) {
+        const s = x[0], e = x[1]; if (e > s) { ws.mergeCells(4, s, 4, e); ws.mergeCells(5, s, 5, e); }
+        const k = ws.getCell(4, s), w = ws.getCell(5, s);
+        k.value = x[2]; k.font = schrift({ size: 9, color: { argb: SF.grau } }); k.alignment = { indent: 1, horizontal: 'left', vertical: 'bottom' };
+        w.value = x[3]; w.numFmt = x[4]; w.font = schrift({ size: 18, bold: true }); w.alignment = { indent: 1, horizontal: 'left', vertical: 'middle' };
+        for (let c = s; c <= e; c++) [4, 5].forEach(function (r) { ws.getCell(r, c).fill = voll(SF.zebra); });
+        k.border = w.border = { left: { style: 'thick', color: { argb: SF.dunkel } } };
       });
-      a.positionen.forEach(function (p, pi) {
-        const rn = 6 + pi; const row = ws.getRow(rn);
-        row.getCell(1).value = p.zentrale; row.getCell(2).value = p.anlage;
-        const stdCells = [];
-        tage.forEach(function (d, i) {
-          const c0 = 4 + i * 4;
-          const e = zs.filter(function (z) { return z.datum === d && z.positionId === p.id; });
-          if (!e.length) return;
-          const von = e.map(function (z) { return z.von; }).sort()[0];
-          const bis = e.map(function (z) { return z.bis; }).sort().slice(-1)[0];
-          const pause = e.reduce(function (s, z) { return s + (Number(z.pauseMin) || 0); }, 0);
-          const std = e.reduce(function (s, z) { return s + (z.std || 0); }, 0);
-          const cv = row.getCell(c0), cb = row.getCell(c0 + 1), cp = row.getCell(c0 + 2), cs = row.getCell(c0 + 3);
-          cv.value = hhmmToFrac(von); cv.numFmt = 'hh:mm';
-          cb.value = hhmmToFrac(bis); cb.numFmt = 'hh:mm';
-          cp.value = pause / 1440; cp.numFmt = 'hh:mm';
-          cs.value = Math.round(std * 100) / 100; cs.numFmt = '0.00';
+      ws.getRow(4).height = 20; ws.getRow(5).height = 30;
+      abschnitt(ws, 7, 'Aufträge'); kopf(ws, 8, ['Zentrale / Auftrag', 'Technischer Platz', 'Auftragsnr.', 'Richtzeit', 'Gebucht', 'Rest', 'Auslastung'], 3);
+      const formate = function (r) { [4, 5, 6].forEach(function (c) { ws.getCell(r, c).numFmt = STD; }); ws.getCell(r, 7).numFmt = '0 %'; };
+      a.positionen.forEach(function (p, i) {
+        const r = z0 + i, v = Number(p.vorgabe) || 0, s = summeVon(function (z) { return z.positionId === p.id; });
+        [p.zentrale, p.anlagennummer, p.auftragsnummer, v || null, rund(s), v ? formel('D' + r + '-E' + r, v - s) : null, v ? { formula: 'E' + r + '/D' + r, result: s / v } : null].forEach(function (w, k) { ws.getCell(r, k + 1).value = w; });
+        zeile(ws, r, 7, 3, { fuell: zebra(i), hoehe: p.zentrale.length > 34 ? 32 : 24 }); ws.getCell(r, 1).font = schrift({ bold: true }); formate(r);
+      });
+      // Rest = Richtzeit minus Gebucht über alles, auch über Aufträge ohne Richtzeit
+      ws.getCell(zs, 1).value = 'Gesamt'; ws.getCell(zs, 4).value = formel('SUM(D' + z0 + ':D' + z1 + ')', vor); ws.getCell(zs, 5).value = formel('SUM(E' + z0 + ':E' + z1 + ')', ist);
+      ws.getCell(zs, 6).value = formel('D' + zs + '-E' + zs, vor - ist); ws.getCell(zs, 7).value = { formula: 'IF(D' + zs + '=0,0,E' + zs + '/D' + zs + ')', result: vor ? ist / vor : 0 };
+      zeile(ws, zs, 7, 3, { fett: true, fuell: SF.summe, oben: true, hoehe: 24 }); formate(zs);
+      // Farben wie im Programm: grün bis 85 %, gelb bis 100 %, rot darüber
+      const regel = function (grenze, bg, fg, pr) { return { type: 'expression', priority: pr, formulae: ['AND(ISNUMBER(G' + z0 + '),G' + z0 + '>' + grenze + ')'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: bg } }, font: { bold: true, color: { argb: fg } } } }; };
+      ws.addConditionalFormatting({ ref: 'G' + z0 + ':G' + zs, rules: [regel(1, SF.hellrot, SF.dunkelrot, 1), regel(0.85, SF.gelb, 'FF7A4B00', 2), regel(0, 'FFDCFCE7', 'FF166534', 3)] });
+      let r = zs + 2; abschnitt(ws, r, 'Mitarbeiter'); r++;
+      if (!a.mitarbeiter.length) { ws.getCell(r, 1).value = 'Noch keine Zeiten gebucht.'; ws.getCell(r, 1).font = schrift({ color: { argb: SF.grau } }); return; }
+      kopf(ws, r, ['Name', 'Arbeitstage', 'Stunden'], 1); const m0 = r + 1; let tageAlle = 0;
+      a.mitarbeiter.forEach(function (m, i) {
+        const tage = new Set(a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; }).map(function (z) { return z.datum; })).size; tageAlle += tage; r++;
+        ws.getCell(r, 1).value = m.name; ws.getCell(r, 2).value = tage; ws.getCell(r, 3).value = rund(summeVon(function (z) { return z.mitarbeiterId === m.id; })); zeile(ws, r, 3, 1, { fuell: zebra(i) }); ws.getCell(r, 3).numFmt = STD;
+      });
+      r++; ws.getCell(r, 1).value = 'Gesamt'; ws.getCell(r, 2).value = formel('SUM(B' + m0 + ':B' + (r - 1) + ')', tageAlle); ws.getCell(r, 3).value = formel('SUM(C' + m0 + ':C' + (r - 1) + ')', ist);
+      zeile(ws, r, 3, 1, { fett: true, fuell: SF.summe, oben: true }); ws.getCell(r, 3).numFmt = STD;
+    })();
+
+    // ---------- 2 Je Tag und je Auftrag, je Mitarbeiter eine Spalte
+    if (a.mitarbeiter.length) (function () {
+      const sp = a.mitarbeiter.length + 2, ws = blatt('Tage', [34].concat(a.mitarbeiter.map(function () { return 15; }), [13])); titel(ws, 'Stunden je Tag und Auftrag', sp);
+      const L = function (c) { return ws.getColumn(c).letter; }, namen = a.mitarbeiter.map(function (m) { return m.name; });
+      const vonSpalte = function (z, c) { return c === sp || z.mitarbeiterId === a.mitarbeiter[c - 2].id; };
+      // Zeile mit einem Wert je Mitarbeiter und der Summe am Ende
+      const werte = function (r, erste, passt, i) {
+        ws.getCell(r, 1).value = erste; for (let c = 2; c < sp; c++) ws.getCell(r, c).value = rund(summeVon(function (z) { return passt(z) && vonSpalte(z, c); })) || null;
+        ws.getCell(r, sp).value = formel('SUM(B' + r + ':' + L(sp - 1) + r + ')', summeVon(passt)); zeile(ws, r, sp, 1, { fuell: zebra(i) });
+        for (let c = 2; c <= sp; c++) ws.getCell(r, c).numFmt = STD; ws.getCell(r, sp).font = schrift({ bold: true });
+      };
+      const summenzeile = function (r, text, f, passt, o) { ws.getCell(r, 1).value = text; for (let c = 2; c <= sp; c++) ws.getCell(r, c).value = formel(f(L(c)), summeVon(function (z) { return passt(z) && vonSpalte(z, c); })); zeile(ws, r, sp, 1, Object.assign({ fett: true, fuell: SF.summe }, o)); for (let c = 2; c <= sp; c++) ws.getCell(r, c).numFmt = STD; };
+      const alles = function () { return true; }, gesamt = { oben: true, hoehe: 24 };
+      let r = 4; abschnitt(ws, r, 'Je Tag'); r++; kopf(ws, r, ['Tag'].concat(namen, ['Summe']), 1);
+      const wochen = [], summen = [];
+      Array.from(new Set(a.zeiten.map(function (z) { return z.datum; }))).sort().forEach(function (d) { const w = woche(d), k = w.jahr + '-' + w.kw; let x = wochen[wochen.length - 1]; if (!x || x.k !== k) wochen.push(x = { k: k, kw: w.kw, tage: [] }); x.tage.push(d); });
+      wochen.forEach(function (w) {
+        const von = r + 1;
+        w.tage.forEach(function (d, i) { r++; werte(r, datum(d), function (z) { return z.datum === d; }, i); ws.getCell(r, 1).numFmt = TAG; });
+        r++; summen.push(r); summenzeile(r, 'Summe KW ' + w.kw, function (l) { return 'SUM(' + l + von + ':' + l + (r - 1) + ')'; }, function (z) { return w.tage.indexOf(z.datum) >= 0; });
+      });
+      r++; summenzeile(r, 'Gesamt', function (l) { return summen.map(function (x) { return l + x; }).join('+'); }, alles, gesamt);
+      r += 2; abschnitt(ws, r, 'Je Auftrag'); r++; kopf(ws, r, ['Zentrale / Auftrag'].concat(namen, ['Summe']), 1); const p0 = r + 1;
+      a.positionen.forEach(function (p, i) { r++; werte(r, p.zentrale, function (z) { return z.positionId === p.id; }, i); if (p.zentrale.length > 32) ws.getRow(r).height = 32; });
+      const p1 = r; r++; summenzeile(r, 'Gesamt', function (l) { return 'SUM(' + l + p0 + ':' + l + p1 + ')'; }, alles, gesamt);
+    })();
+
+    // ---------- 3 Einzelzeiten, je Mitarbeiter ein Block
+    if (a.mitarbeiter.length) (function () {
+      const ws = blatt('Einzelzeiten', [18, 36, 15, 10, 10, 10, 12], true); titel(ws, 'Einzelzeiten', 7);
+      kopf(ws, 4, ['Datum', 'Zentrale / Auftrag', 'Auftragsnr.', 'Von', 'Bis', 'Pause', 'Stunden'], 3); ws.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }]; ws.pageSetup.printTitlesRow = '1:4';
+      let r = 4;
+      a.mitarbeiter.forEach(function (m) {
+        const zz = a.zeiten.filter(function (z) { return z.mitarbeiterId === m.id; }).sort(function (x, y) { return (x.datum + (x.von || '')).localeCompare(y.datum + (y.von || '')); }); r++; const kr = r;
+        zz.forEach(function (z, i) {
+          r++; const p = a.positionen.find(function (x) { return x.id === z.positionId; }) || {}, u = [uhr(z.von), uhr(z.bis)];
+          [datum(z.datum), p.zentrale, p.auftragsnummer, u[0] == null ? z.von || null : u[0], u[1] == null ? z.bis || null : u[1], (z.pauseMin || 0) / 1440, rund(Number(z.std) || 0)].forEach(function (w, k) { ws.getCell(r, k + 1).value = w; });
+          zeile(ws, r, 7, 3, { hoehe: (p.zentrale || '').length > 34 ? 32 : 20 }); ws.getCell(r, 1).numFmt = TAG; if (i && zz[i - 1].datum === z.datum) ws.getCell(r, 1).font = schrift({ color: { argb: 'FFB4B9C2' } });
+          [4, 5, 6].forEach(function (c) { ws.getCell(r, c).numFmt = 'hh:mm'; }); ws.getCell(r, 7).numFmt = STD;
+          u.forEach(function (w, k) { if (w == null && [z.von, z.bis][k]) { const c = ws.getCell(r, 4 + k); c.font = schrift({ bold: true, color: { argb: SF.dunkelrot } }); c.fill = voll(SF.hellrot); } }); // unmögliche Uhrzeit
         });
-        tage.forEach(function (d, i) { stdCells.push(ws.getColumn(4 + i * 4 + 3).letter + rn); });
-        row.getCell(3).value = stdCells.length ? { formula: 'SUM(' + stdCells.join(',') + ')' } : 0; row.getCell(3).numFmt = '0.00'; row.getCell(3).font = bold;
+        ws.getCell(kr, 1).value = m.name; ws.mergeCells(kr, 1, kr, 3); zeile(ws, kr, 7, 6, { fett: true, fuell: SF.summe, oben: true, hoehe: 24 });
+        const s = ws.getCell(kr, 7); s.value = formel('SUM(G' + (kr + 1) + ':G' + r + ')', summeVon(function (z) { return z.mitarbeiterId === m.id; })); s.numFmt = STD;
       });
-      ws.getColumn(1).width = 14; ws.getColumn(2).width = 28; ws.getColumn(3).width = 14;
-    });
+    })();
+    // Übersicht und Tage auf eine Seite, solange es lesbar bleibt
+    ['Übersicht', 'Tage'].forEach(function (t) { const ws = wb.getWorksheet(t); if (ws && ws.rowCount <= 45) ws.pageSetup.fitToHeight = 1; });
     const buf = await wb.xlsx.writeBuffer();
     return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
