@@ -1,11 +1,13 @@
 name: Tests
 
 # Prüft das Programm bei jedem Push mit frei erfundenen Testdaten (Ordner tests).
-# Hat nur Leserechte und mit dem Release-Workflow nichts zu tun: Hier entsteht keine Version.
+# Hat nur Leserechte, hier entsteht keine Version. Auf main startet „Release erstellen“ diese Tests
+# und legt erst danach ein Release an: Schlägt ein Test fehl, entsteht keine Version.
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!main'] # main: siehe release.yml, sonst liefen die Tests dort doppelt
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -13,12 +15,20 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # auf main hängt ein Release daran
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # beide Browser sind auf den GitHub-Rechnern schon installiert
+          - { name: Chrome, os: ubuntu-latest, browser: chrome }
+          - { name: Windows mit Edge, os: windows-latest, browser: msedge }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.browser == 'msedge' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -34,15 +44,13 @@ jobs:
 
       - name: Tests
         env:
-          MXCHECK_BROWSER: chrome # auf dem GitHub-Rechner schon installiert
-        run: |
-          google-chrome --version
-          node tests/start.js
+          MXCHECK_BROWSER: ${{ matrix.browser }}
+        run: node tests/start.js
 
       - name: Bilder und Ausgaben bei Fehlern aufheben
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: testausgabe
+          name: testausgabe-${{ matrix.browser }}
           path: tests/ausgabe
           retention-days: 7
