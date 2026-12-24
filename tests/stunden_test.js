@@ -13,7 +13,8 @@ const { ok, ende } = H.zaehler();
     alle('auftraege').forEach(a => { if (a.pruefungId === p.id) { a.zeiten = []; a.mitarbeiter = p.mitarbeiter.slice(); } });
     return { p: p.id, a: au[0].id, ma: p.mitarbeiter };
   });
-  const warte = () => page.waitForTimeout(150);
+  // fertig ist die Seite erst, wenn sie zur Adresse passt und der Sprung im Stundenblatt erledigt ist (auf langsamen Rechnern dauert das)
+  const warte = async () => { await page.waitForFunction(() => letzteAnsicht === location.hash && !ui.stdSprung && !ui.stdZiel); await page.waitForTimeout(50); };
   const tag = t => page.clock.setFixedTime(new Date(t + 'T09:00:00+01:00'));
   const zeitraum = (b, e, status) => page.evaluate(([id, b, e, s]) => { const p = finde('pruefungen', id); p.beginn = b; p.ende = e; p.status = s || 'offen'; ui.stdWochen = null; ui.stdWE = false; }, [X.p, b, e, status]);
   const geh = async h => { await page.evaluate(h => { location.hash = h; }, h); await warte(); };

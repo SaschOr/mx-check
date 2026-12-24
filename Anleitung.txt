@@ -1,4 +1,4 @@
-MX Check – Anleitung (Version 1.8.0, Stand 23.12.2026)
+MX Check – Anleitung (Version 1.8.0, Stand 24.12.2026)
 =======================================================
 
 Hier steht nur das Nötigste zum Loslegen. Alles Weitere:
