@@ -2,7 +2,7 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
-## Version 1.8.0 – Kollegenstart – Vorabversion 5, 24.12.2026
+## Version 1.8.0 – Kollegenstart – 24.12.2026
 
 **Neu:**
 
@@ -23,7 +23,6 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 - Prüfliste: Der Grund für "n.m." steht grau unter dem Bemerkungsfeld, mit demselben Text wie im Export.
 - Hauptmenü: "Mit offenen Aufträgen" zeigt nur Kunden, bei denen noch ein Auftrag offen ist.
 - Offene Aufträge: nach Kunde geordnet, mit Suche und "Nur meine Kunden".
-- Übungsordner: neue Aufgaben "Daten mit Kollegen austauschen" mit einer Datei zum Üben und "Sicherung wiederherstellen". Dafür den Übungsordner neu herunterladen.
 - Stundenblatt: Dauert eine Prüfung länger als vier Wochen, gibt es auch "5 Wo." und "6 Wo.".
 - Stundenblatt: Läuft die Prüfung gerade, öffnet es beim heutigen Tag, der Tag davor ist noch zu sehen. Beim Wechsel des Mitarbeiters bleibt die Ansicht stehen. Der Knopf "Heute" bringt dich zurück.
 - Ist die tägliche Sicherung ausgeschaltet, steht das gelb im Reiter "Sicherungen".
