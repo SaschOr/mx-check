@@ -355,5 +355,76 @@
     return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
 
-  window.MXExport = { prueflisteXlsx: prueflisteXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, einbauSerial: einbauSerial };
+  // ---------- Akku-Blatt und Bestellliste (1.9.0) ----------
+  // Tabelle mit Linien; Textspalten stehen links mit Einzug, damit nichts an der Linie klebt. sp: [{ t, b (Breite), l (linksbündig) }]
+  const LINIE = { style: 'thin', color: { argb: 'FFBFC4CC' } }, RAHMEN = { top: LINIE, bottom: LINIE, left: LINIE, right: LINIE };
+  const HINWEIS_ROT = { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: SF.hellrot } }, font: { bold: true, color: { argb: 'FF991B1B' } } };
+  const HINWEIS_ORANGE = { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFEDD5' } }, font: { bold: true, color: { argb: 'FF9A3412' } } };
+  const bedingung = function (f, stil, pr) { return { type: 'expression', priority: pr, formulae: [f], style: stil }; };
+  function tabelle(blatt, titel, unter, stand, sp, fuss, kopfHoehe) {
+    const wb = new ExcelJS.Workbook(); wb.creator = 'MX Check';
+    const ws = wb.addWorksheet(blatt, { views: [{ showGridLines: false, state: 'frozen', ySplit: 5 }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:5', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } } });
+    ws.headerFooter.oddFooter = '&L&8 ' + fuss.replace(/&/g, '&&') + '&R&8Seite &P von &N';
+    const oben = function (r, t, o) { const c = ws.getCell(r, 1); c.value = t; c.font = schrift(o || {}); c.alignment = { vertical: 'middle' }; };
+    oben(1, titel, { size: 18, bold: true }); ws.getRow(1).height = 30; oben(2, unter, { size: 11, color: { argb: SF.grau } }); oben(3, 'Stand');
+    const s = ws.getCell(3, 2); s.value = datum(stand); s.numFmt = 'dd.mm.yyyy'; s.font = schrift(); s.alignment = { horizontal: 'left', vertical: 'middle' };
+    sp.forEach(function (x, i) { const c = ws.getCell(5, i + 1); ws.getColumn(i + 1).width = x.b; c.value = x.t; c.font = schrift({ bold: true, color: { argb: 'FFFFFFFF' } }); c.fill = voll(SF.dunkel); c.border = RAHMEN; c.alignment = { wrapText: true, vertical: 'middle', horizontal: x.l ? 'left' : 'center', indent: x.l ? 1 : 0 }; });
+    ws.getRow(5).height = kopfHoehe || 34;
+    return { wb: wb, ws: ws, zeile: function (r, werte) {
+      let hoch = 1; werte.forEach(function (w, i) {
+        const c = ws.getCell(r, i + 1); c.value = w == null || w === '' ? null : w; c.font = schrift(); c.border = RAHMEN; c.alignment = { wrapText: !!sp[i].l, vertical: 'middle', horizontal: sp[i].l ? 'left' : 'center', indent: sp[i].l ? 1 : 0 };
+        if (sp[i].l && typeof w === 'string') hoch = Math.max(hoch, Math.ceil(w.length * 1.1 / (sp[i].b - 3)));
+      }); ws.getRow(r).height = 6 + 14 * hoch;
+    }, text: function (r, t, o) { oben(r, t, Object.assign({ size: 9, color: { argb: SF.grau } }, o)); }, fertig: async function () { return new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } };
+  }
+  const AKKU_FUSS = ['Überbrückung = (Größe – I Alarm × 0,5 h) ÷ I Ruhe', 'Rot: Tausch überfällig oder Überbrückung unter Soll. Orange: Tausch in den nächsten 12 Monaten.'];
+  // d: siehe akkuBlattDaten (akkus.js)
+  async function akkuBlattXlsx(d) {
+    const t = tabelle('Akkus', 'Akku-Übersicht', [d.kunde, d.adresse].filter(Boolean).join(', '), d.stand, [{ t: 'Einsatz', b: 13, l: 1 }, { t: 'Ort / Bestimmung', b: 32, l: 1 }, { t: 'Größe Ah\n(2 × 12 V)', b: 13 }, { t: 'Einbau', b: 11 }, { t: 'Tausch bis', b: 13 }, { t: 'Störgruppe', b: 14 }, { t: 'Netzteil', b: 18, l: 1 }, { t: 'I Ruhe\nmA', b: 10 }, { t: 'I Alarm\nmA', b: 10 }, { t: 'gemessen am', b: 16 }, { t: 'Überbrückung\nh', b: 18 }, { t: 'Soll\nh', b: 8 }, { t: 'Bemerkung', b: 28, l: 1 }], d.kunde + ' · Akku-Übersicht');
+    const ws = t.ws; let r = 5;
+    d.zentralen.forEach(function (z) {
+      r++; ws.getCell(r, 1).value = z.titel + (z.tp ? '   ' + z.tp : ''); ws.getRow(r).height = 20;
+      for (let i = 1; i <= 13; i++) { const c = ws.getCell(r, i); c.fill = voll('FFECEEF1'); c.font = schrift({ bold: true }); c.border = { top: LINIE, bottom: LINIE, left: i === 1 ? LINIE : undefined, right: i === 13 ? LINIE : undefined }; c.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 }; }
+      z.zeilen.forEach(function (v) {
+        r++; const bis = v.einbau ? new Date(Date.UTC(+v.einbau.slice(0, 4) + 4, +v.einbau.slice(5, 7) - 1, 1)) : null;
+        t.zeile(r, [v.einsatz, v.ort, v.ah, v.einbau ? datum(v.einbau) : null, bis ? { formula: 'EDATE(D' + r + ',48)', result: bis } : null, v.stoergruppe, v.netzteil, v.ir, v.ia, v.am ? datum(v.am) : null, v.std != null ? { formula: '(C' + r + '-I' + r + '/1000*0.5)/(H' + r + '/1000)', result: v.std } : v.stdText.replace('noch ', ''), v.soll, v.bemerkung]);
+        ws.getCell(r, 4).numFmt = ws.getCell(r, 5).numFmt = 'mm/yyyy'; ws.getCell(r, 6).numFmt = '@'; ws.getCell(r, 10).numFmt = 'dd.mm.yyyy'; ws.getCell(r, 11).numFmt = '0.00';
+      });
+    });
+    ws.addConditionalFormatting({ ref: 'E6:E' + r, rules: [bedingung('AND(ISNUMBER(E6),E6<=$B$3)', HINWEIS_ROT, 1), bedingung('AND(ISNUMBER(E6),E6>$B$3,E6<=EDATE($B$3,12))', HINWEIS_ORANGE, 2)] });
+    ws.addConditionalFormatting({ ref: 'K6:K' + r, rules: [bedingung('AND(ISNUMBER(K6),K6<L6)', HINWEIS_ROT, 3)] });
+    AKKU_FUSS.forEach(function (x, i) { t.text(r + 2 + i, x); }); return t.fertig();
+  }
+  function akkuBlattPdf(d) {
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }), M = 10, W = 297;
+    const tag = function (x) { return x ? x.split('-').reverse().join('.') : ''; }, komma = function (x, n) { return x == null ? '' : (n ? x.toFixed(n) : String(x)).replace('.', ','); }, body = [];
+    d.zentralen.forEach(function (z) {
+      body.push([{ content: z.titel + (z.tp ? '   ' + z.tp : ''), colSpan: 13, styles: { fillColor: [236, 238, 241], fontStyle: 'bold', halign: 'left' } }]);
+      z.zeilen.forEach(function (v) {
+        const farbe = function (s) { return s === 'ueber' ? { fillColor: [254, 226, 226], textColor: [153, 27, 27], fontStyle: 'bold' } : s === 'bald' ? { fillColor: [255, 237, 213], textColor: [154, 52, 18], fontStyle: 'bold' } : {}; };
+        body.push([v.einsatz, v.ort, komma(v.ah), v.einbauText, { content: v.bis, styles: farbe(v.bisStatus) }, v.stoergruppe, v.netzteil, komma(v.ir), komma(v.ia), tag(v.am), { content: v.std != null ? komma(v.std, 2) : v.stdText.replace('noch ', ''), styles: farbe(v.reicht === false ? 'ueber' : '') }, String(v.soll), v.bemerkung]);
+      });
+    });
+    const breit = [18, 42, 18, 16, 19, 20, 25, 16, 16, 21, 24, 11, 31], links = [0, 1, 6, 12], spalten = {}; breit.forEach(function (b, i) { spalten[i] = { cellWidth: b, halign: links.indexOf(i) >= 0 ? 'left' : 'center' }; });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('Akku-Übersicht', M, 15); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(doc.splitTextToSize([d.kunde, d.adresse].filter(Boolean).join(', '), 220)[0], M, 21.5); doc.text('Stand ' + tag(d.stand), W - M, 21.5, { align: 'right' });
+    doc.autoTable({
+      head: [['Einsatz', 'Ort / Bestimmung', 'Größe Ah\n(2 × 12 V)', 'Einbau', 'Tausch bis', 'Störgruppe', 'Netzteil', 'I Ruhe\nmA', 'I Alarm\nmA', 'gemessen\nam', 'Überbrückung\nh', 'Soll\nh', 'Bemerkung']], body: body, startY: 26, margin: { left: M, right: M, top: 12, bottom: 14 }, theme: 'grid', rowPageBreak: 'avoid',
+      styles: { fontSize: 8, cellPadding: { top: 1.4, bottom: 1.4, left: 2, right: 1.5 }, valign: 'middle', lineWidth: 0.15, lineColor: [191, 196, 204], textColor: [31, 35, 40] }, headStyles: { fillColor: [45, 45, 45], textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: spalten,
+      didParseCell: function (x) { if (x.section === 'head') x.cell.styles.halign = links.indexOf(x.column.index) >= 0 ? 'left' : 'center'; },
+      didDrawPage: function (x) { doc.setFontSize(7); doc.setTextColor(120, 120, 120); doc.text('Seite ' + x.pageNumber, W - M, 203, { align: 'right' }); }
+    });
+    let y = doc.lastAutoTable.finalY + 6; if (y > 192) { doc.addPage(); y = 16; } doc.setFontSize(8); doc.setTextColor(95, 101, 110); AKKU_FUSS.forEach(function (x, i) { doc.text(x, M, y + i * 4.5); });
+    return doc.output('blob');
+  }
+  // d: siehe bestellDaten (fristen.js), dazu je Zeile nr, faellig, ueber
+  async function bestelllisteXlsx(d) {
+    const t = tabelle('Bestellliste', 'Bestellliste', d.kunde + ' · ' + d.text, d.stand, [{ t: 'Anzahl', b: 11 }, { t: 'Artikel', b: 44, l: 1 }, { t: 'Art.-Nr.', b: 20, l: 1 }, { t: 'Für', b: 44, l: 1 }, { t: 'Fällig ab', b: 14 }], d.kunde + ' · Bestellliste', 26); let r = 5;
+    d.zeilen.forEach(function (x) { r++; t.zeile(r, [x.n, x.name + (x.art ? ' (' + x.art + ')' : ''), x.nr, x.fuer, x.faellig]); t.ws.getCell(r, 3).numFmt = '@'; if (x.ueber) { const c = t.ws.getCell(r, 5); c.font = schrift({ bold: true, color: { argb: 'FF991B1B' } }); c.fill = voll(SF.hellrot); } });
+    r++; if (!d.zeilen.length) t.text(r++, 'In diesem Zeitraum ist nichts fällig.');
+    if (d.schwach.length) { t.text(++r, 'Akkus mit unzureichender Kapazität (oben nicht mitgezählt)', { size: 11, bold: true, color: { argb: SF.text } }); d.schwach.forEach(function (x) { t.text(++r, x.text, { size: 10, color: { argb: SF.text } }); }); r++; }
+    if (d.ohne) t.text(++r, d.ohne + (d.ohne === 1 ? ' Melder hat kein Einbaudatum und fehlt' : ' Melder haben kein Einbaudatum und fehlen') + ' hier deshalb.');
+    return t.fertig();
+  }
+
+  window.MXExport = { prueflisteXlsx: prueflisteXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, akkuBlattXlsx: akkuBlattXlsx, akkuBlattPdf: akkuBlattPdf, bestelllisteXlsx: bestelllisteXlsx, einbauSerial: einbauSerial };
 })();

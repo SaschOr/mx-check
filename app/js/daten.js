@@ -107,7 +107,7 @@ function planungUmstellen(d, persoenlichLassen) {
 // wahlweise aktuellen Aufbau übernehmen (Stand wird verworfen, die Haken stehen ohnehin je Melder in der Zentrale).
 // Aufbau: p.stand = { am, migriert?, wiederGeoeffnet?, zentralen: [{ id, kopf: {…}, melder: […], pj: {…} }] }
 // Ältere Versionen kennen `stand` nicht und lassen das Feld unverändert stehen.
-const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'];
+const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum', 'versorgungen'];
 function kopie(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 function standErzeugen(d, p) {
   const jahr = String(p.jahr);
@@ -187,7 +187,7 @@ function standEintrag(p, zid) { return p && p.stand && Array.isArray(p.stand.zen
 // Zentrale so, wie sie im Stand der Prüfung steht (Melder + Prüfliste des Jahres zeigen direkt in den Stand)
 function standZentrale(p, e) {
   const live = finde('anlagen', e.id) || {};
-  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], pruefjahre: {}, geloescht: false, standVon: p.id });
+  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], versorgungen: (e.kopf || {}).versorgungen || [], pruefjahre: {}, geloescht: false, standVon: p.id });
   const pj = e.pj = e.pj || {}; pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {};
   z.gwAnzahl = z.gwAnzahl || {}; z.pruefjahre[String(p.jahr)] = pj;
   return z;
@@ -278,9 +278,65 @@ function anlageZusammen(lok, fr, abw) {
     if (erg.pruefjahre[j]) return;
     erg.pruefjahre[j] = pjZusammen(pa[j], pb[j], neuer === fr, abw, { zentraleId: lok.id, kundeId: neuer.kundeId, jahr: j });
   });
+  if (lok.versorgungen || fr.versorgungen) erg.versorgungen = versorgungenZusammen(lok.versorgungen, fr.versorgungen);
+  erg.melder = einbauZusammen(neuer.melder, (neuer === fr ? lok : fr).melder);
   erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
   return erg;
 }
+// ---------- Akkus und Einbaudaten einzeln abgleichen (1.9.0) ----------
+// Wie die Haken: Trägt einer Messwerte ein und ein anderer tauscht Akkus oder Melder, bleibt beides. Je Versorgung gelten die
+// zuletzt geänderten Angaben, Einbau und Kapazität gehen nach ihrem eigenen Zeitstempel einbauT. Messungen und Tausche werden
+// über ihre id vereint. Bei gleichem Zeitstempel entscheidet der Inhalt, damit beide Rechner dasselbe Ergebnis haben.
+function juenger(a, b, feld) { const x = a[feld] || 0, y = b[feld] || 0; return x !== y ? (x > y ? a : b) : JSON.stringify(b) > JSON.stringify(a) ? b : a; }
+function eintraegeZusammen(a, b) {
+  const m = {}; (a || []).concat(b || []).forEach(function (x) { m[x.id] = m[x.id] ? juenger(m[x.id], x, 'geaendert') : x; });
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return String(x.datum).localeCompare(String(y.datum)) || (x.id < y.id ? -1 : 1); });
+}
+function versorgungenZusammen(a, b) {
+  const m = {}; (a || []).forEach(function (v) { m[v.id] = v; });
+  (b || []).forEach(function (v) {
+    const x = m[v.id]; if (!x) { m[v.id] = v; return; } const e = juenger(x, v, 'einbauT');
+    m[v.id] = Object.assign({}, juenger(x, v, 'geaendert'), { einbau: e.einbau, ah: e.ah, einbauT: e.einbauT || 0, messungen: eintraegeZusammen(x.messungen, v.messungen), tausche: eintraegeZusammen(x.tausche, v.tausche) });
+  });
+  const rang = function (v) { return v.id === VERS_ZENTRALE ? 0 : 1; };
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return rang(x) - rang(y) || (x.angelegt || 0) - (y.angelegt || 0) || (x.id < y.id ? -1 : 1); });
+}
+// Melderliste vom neueren Stand; ein später gesetztes Einbaudatum und eingetragene Tausche des anderen Stands kommen dazu
+function einbauZusammen(melder, andere) {
+  const m = {}; (andere || []).forEach(function (r) { if (r.einbauT || r.tausche) m[r.id] = r; });
+  return (melder || []).map(function (r) {
+    const x = m[r.id]; if (!x) return r; const e = Object.assign({}, r);
+    if ((x.einbauT || 0) > (r.einbauT || 0)) { e.einbau = x.einbau; e.einbauT = x.einbauT; }
+    if (x.tausche || r.tausche) e.tausche = eintraegeZusammen(r.tausche, x.tausche); return e;
+  });
+}
+// Zwei Zentralen werden eine (Kunden zusammenführen, Wiederherstellen): „Zentrale“ gehört zu „Zentrale“, USV mit gleichem Namen
+// zusammen, alle übrigen kommen dazu. Bei gemeinsamen gelten die Angaben von `ziel`, Leeres wird ergänzt.
+function versorgungenVereinen(ziel, weg, t) {
+  (weg.versorgungen || []).forEach(function (v) {
+    if (v.geloescht) return; const l = ziel.versorgungen = ziel.versorgungen || [];
+    const x = l.find(function (y) { return !y.geloescht && (v.id === VERS_ZENTRALE || y.id === VERS_ZENTRALE ? y.id === v.id : y.id === v.id || normText(y.name) === normText(v.name)); });
+    if (!x) { const alt = l.findIndex(function (y) { return y.id === v.id; }), c = Object.assign(kopie(v), { geaendert: t }); if (alt >= 0) l[alt] = c; else l.push(c); return; }
+    if (!x.einbau && !x.ah) { x.einbau = v.einbau; x.ah = v.ah; }
+    ['bestimmung', 'stoergruppe', 'netzteil', 'bemerkung'].forEach(function (f) { if (!x[f] && v[f]) x[f] = v[f]; });
+    x.messungen = eintraegeZusammen(v.messungen, x.messungen); x.tausche = eintraegeZusammen(v.tausche, x.tausche); x.geaendert = t; x.einbauT = t;
+    if (x.id !== v.id) l.push({ id: v.id, name: v.name, geloescht: true, geaendert: t }); // sonst brächte ein alter Export die USV doppelt zurück
+  });
+}
+// Messwerte gehören zu einer Prüfung. Wird sie mit einer anderen vereint, ziehen sie mit um
+function messungenUmhaengen(z, neueId) {
+  let n = 0; (z.versorgungen || []).forEach(function (v) {
+    let hier = 0; (v.messungen || []).forEach(function (m) { const id = neueId(m.pruefungId); if (id && id !== m.pruefungId) { m.pruefungId = id; m.id = 'p-' + id; hier++; } });
+    if (hier) { v.messungen = eintraegeZusammen(v.messungen, []); n += hier; }
+  }); return n;
+}
+// Einstellungen je Meldertyp und eigene Artikelnummern stehen in meta und gelten für alle; je Eintrag der neuere
+const META_LISTEN = ['meldertypen', 'artikel'];
+function metaZusammen(fremd) {
+  let n = 0; META_LISTEN.forEach(function (f) { const b = (fremd || {})[f] || {}; Object.keys(b).forEach(function (k) { const a = D.meta[f] = D.meta[f] || {}; if (!a[k] || (juenger(a[k], b[k], 't') === b[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k]))) { a[k] = b[k]; n++; } }); });
+  return n;
+}
+function metaFehlt(fremd) { return META_LISTEN.some(function (f) { const a = D.meta[f] || {}, b = (fremd || {})[f] || {}; return Object.keys(a).some(function (k) { return JSON.stringify(a[k]) !== JSON.stringify(b[k]); }); }); }
 // 1.4.0: Vor- und Nachname getrennt, dazu ein Kürzel. `name` (Vor- + Nachname) wird weiter mitgeschrieben, damit ältere
 // Versionen und der Abgleich ihn kennen. Passt `name` nicht mehr zu Vor-/Nachname (z. B. in einer älteren Version
 // geändert), wird neu am letzten Leerzeichen getrennt; ein einzelnes Wort gilt als Nachname.
@@ -437,7 +493,7 @@ function verweiseAnwenden(d, V, d2, t) {
   d.anlagen.forEach(function (z) { if (V.zeilen[z.id] && !V.anlagen[z.id] && !z.geloescht) zentraleUmschluesseln(V, z, z.id); });
   zumZiel('anlagen', function (c) { zentraleUmschluesseln(V, c, c.id); return c; }, anlageZusammen);
   zumZiel('auftraege', function (c) { (c.zeiten || []).forEach(function (z) { z.geaendert = z.geaendert || c.geaendert || 0; }); return c; }, auftragZusammen);
-  d.anlagen.forEach(function (z) { um(z, 'kundeId', 'kunden'); });
+  d.anlagen.forEach(function (z) { um(z, 'kundeId', 'kunden'); const m = messungenUmhaengen(z, function (id) { return verweisZiel(V, 'pruefungen', id); }); n += m; if (m && t) z.geaendert = t; });
   d.pruefungen.forEach(function (p) {
     um(p, 'kundeId', 'kunden'); um(p, 'teamVorschlag', 'pruefungen');
     ((p.stand || {}).zentralen || []).forEach(function (e) {
@@ -510,6 +566,8 @@ function zusammenfuehren(fremd) {
     else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
     else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { recErsetzen(k, i, r); stat.aktualisiert++; }
   }); });
+  if (metaZusammen(fremd.meta)) stat.aktualisiert++;
+  typenVergessen();
   const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
   mitarbeiterEntdoppeln(D);
   const weg = vorM - D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;

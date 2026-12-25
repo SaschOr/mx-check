@@ -42,7 +42,7 @@ function dateiStandDazu(neu) {
   let f; try { f = normalisieren(JSON.parse(neu.text)); } catch (e) { return true; } // leer oder beschädigt: gibt nichts zu übernehmen
   const drin = {}; KOLLEKTIONEN.forEach(function (k) { f[k].forEach(function (r) { drin[k + r.id] = JSON.stringify(r); }); });
   fremdenStandDazu(f);
-  return KOLLEKTIONEN.some(function (k) { return D[k].some(function (r) { return drin[k + r.id] !== JSON.stringify(r); }); });
+  return metaFehlt(f.meta) || KOLLEKTIONEN.some(function (k) { return D[k].some(function (r) { return drin[k + r.id] !== JSON.stringify(r); }); });
 }
 function fremdenStandDazu(f) {
   const st = zusammenfuehren(f), e = (f.meta || {}).letzterExport;

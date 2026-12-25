@@ -42,13 +42,13 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   ok(await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).status === 'offen', X.p), 'Wieder öffnen per Enter');
 
   // ---- Bereiche ----
-  ok(await bereiche() === 'team listen stunden planung export', 'Prüfung: Reihenfolge ' + await bereiche());
+  ok(await bereiche() === 'team listen akkus stunden planung export', 'Prüfung: Reihenfolge ' + await bereiche());
   ok(await page.$('[data-bereich="pruefung:planung"] [data-a="planAnlegen"]') !== null, 'Prüfung ohne Planung: Frage „Planung anlegen?“');
   ok(await page.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; return y('[data-a="exportZip"]') < y('[data-a="pruefungAbschliessen"]') && y('[data-a="pruefungAbschliessen"]') < y('[data-a="pruefungLoeschen"]'); }), 'Export, Abschließen, Löschen stehen am Ende');
   const rot = await page.$$eval('#main .btn.primaer', l => [...new Set(l.map(b => b.textContent.trim()))].join('|')); ok(rot === '', 'Prüfung: kein Knopf ist rot gefüllt (' + rot + ')');
-  await geh('#/kunde/' + X.k); ok(await bereiche() === 'pruefungen auftraege zentralen daten', 'Kundenblatt: Reihenfolge ' + await bereiche());
+  await geh('#/kunde/' + X.k); ok(await bereiche() === 'pruefungen auftraege zentralen fristen daten', 'Kundenblatt: Reihenfolge ' + await bereiche());
   await page.click('[data-bereich="kunde:auftraege"] [data-a="bereichHoch"]'); await warte();
-  ok(await bereiche() === 'auftraege pruefungen zentralen daten', 'Bereich nach oben: ' + await bereiche());
+  ok(await bereiche() === 'auftraege pruefungen zentralen fristen daten', 'Bereich nach oben: ' + await bereiche());
   ok((await fokus()).a === 'bereichRunter', 'Oben angekommen: Fokus auf dem anderen Pfeil');
   const meldung = () => page.$$eval('#toastStapel .toast:not(.weg)', l => l.filter(t => /Reihenfolge geändert/.test(t.textContent)).length), folge0 = await bereiche();
   ok(await meldung() === 1, 'Erstes Verschieben: Meldung mit „Zurücksetzen“');
@@ -58,15 +58,15 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   ok(!(await page.$('[data-bereich="kunde:zentralen"] table')) && (await fokus()).a === 'bereichAuf', 'Bereich per Tastatur eingeklappt, Fokus bleibt');
   await warte(700); await page.reload(); await H.lokalKlick(page); await page.waitForFunction(() => window.MXApp && MXApp.daten); await warte(400); await H.fensterZu(page);
   await geh('#/menu'); await geh('#/kunde/' + X.k);
-  ok(await bereiche() === 'auftraege pruefungen zentralen daten' && !(await page.$('[data-bereich="kunde:zentralen"] table')), 'Nach dem Neuladen gemerkt');
+  ok(await bereiche() === 'auftraege pruefungen zentralen fristen daten' && !(await page.$('[data-bereich="kunde:zentralen"] table')), 'Nach dem Neuladen gemerkt');
   ok(!/mxcheck-bereiche|bereichHoch/.test(await page.evaluate(() => JSON.stringify(MXApp.daten))), 'Bereiche stehen nicht in den Daten');
   // je Benutzer: Anordnung gehört zum Benutzer, ein zweiter beginnt mit der normalen Reihenfolge; alter Stand je PC wird übernommen
   const wechsel = id => page.evaluate(id => { benutzerSetzen({ benutzerId: id }); }, id).then(() => warte());
   const ichId = await page.evaluate(() => { const b = benutzer() || benutzerSetzen({ vorname: 'Erste', nachname: 'Person' }); ES.benutzer.push({ id: 'b2', vorname: 'Zweite', nachname: 'Person', kuerzel: 'ZP' }); return b.id; });
   ok(await bereiche() === folge0 && await page.evaluate(() => !!benutzer().bereiche && !!JSON.parse(localStorage.getItem(ES_KEY)).benutzer[0].bereiche), 'Anordnung steht beim Benutzer');
-  await wechsel('b2'); ok(await bereiche() === 'pruefungen auftraege zentralen daten', 'Anderer Benutzer: normale Reihenfolge');
+  await wechsel('b2'); ok(await bereiche() === 'pruefungen auftraege zentralen fristen daten', 'Anderer Benutzer: normale Reihenfolge');
   await page.evaluate(() => { localStorage.setItem(BER_KEY, JSON.stringify({ offen: {}, folge: { kunde: ['daten', 'zentralen', 'pruefungen', 'auftraege'] } })); }); await geh('#/menu'); await geh('#/kunde/' + X.k);
-  ok(await bereiche() === 'daten zentralen pruefungen auftraege' && await page.evaluate(() => localStorage.getItem(BER_KEY) === null && !!benutzer().bereiche), 'Anordnung aus vorab.1/2 übernommen');
+  ok(await bereiche() === 'daten zentralen pruefungen fristen auftraege' && await page.evaluate(() => localStorage.getItem(BER_KEY) === null && !!benutzer().bereiche), 'Anordnung aus vorab.1/2 übernommen');
   await wechsel(ichId); ok(await bereiche() === folge0, 'Zurück zum ersten Benutzer: seine Anordnung');
   // Stick: Datei im Programmordner ist neuer (dort dunkel), kennt aber noch keine Anordnung → beides gilt
   const stick = await page.evaluate(async () => {
@@ -81,7 +81,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   });
   ok(stick.design === 'dunkel' && /auftraege/.test(stick.folge) && stick.zweiter === stick.folge, 'Anordnung reist mit dem Stick: ' + JSON.stringify(stick));
   await geh('#/einstellungen/benutzer'); await page.click('[data-a="bereicheZurueck"]'); await geh('#/kunde/' + X.k);
-  ok(await bereiche() === 'pruefungen auftraege zentralen daten' && !!(await page.$('[data-bereich="kunde:zentralen"] table')), 'Bereiche zurücksetzen');
+  ok(await bereiche() === 'pruefungen auftraege zentralen fristen daten' && !!(await page.$('[data-bereich="kunde:zentralen"] table')), 'Bereiche zurücksetzen');
   ok(await page.$$eval('[data-bereich="kunde:zentralen"] tr.klick', l => l.length > 0 && l.every(t => t.querySelector('a.zeilenlink'))), 'Zentralen: Zeile anklickbar und mit Link');
 
   // ---- Hinweis: leer nur eine Zeile ----

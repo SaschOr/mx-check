@@ -36,17 +36,19 @@ function einbauDatum(e) {
   if (m) { mon = +m[1]; jahr = +m[2]; } else { m = t.match(/^(\d{4})$/); if (!m) return null; mon = 1; jahr = +m[1]; }
   if (jahr < 100) jahr += 2000; if (mon < 1 || mon > 12) return null; return { mon: mon, jahr: jahr };
 }
-function tauschInfo(e) {
-  const d = einbauDatum(e); if (!d) return null;
-  const fmon = d.jahr * 12 + d.mon - 1 + 120; const now = new Date(); const jetzt = now.getFullYear() * 12 + now.getMonth();
-  const txt = zwei(fmon % 12 + 1) + '/' + Math.floor(fmon / 12);
-  return { text: txt, status: fmon <= jetzt ? 'ueber' : (fmon - jetzt <= 12 ? 'bald' : '') };
-}
-function tauschZelle(r) { const t = tauschInfo(r.einbau); return '<td class="tausch ' + (t ? t.status : '') + '" title="' + (t ? (t.status === 'ueber' ? 'Austausch fällig (10 Jahre)' : t.status === 'bald' ? 'Austausch innerhalb von 12 Monaten fällig' : '') : '') + '">' + (t ? (t.status === 'ueber' ? ICONS.warnung : t.status === 'bald' ? ICONS.uhr : '') + t.text : '') + '</td>'; }
+// 1.9.0: Fristen in ganzen Monaten (Jahr × 12 + Monat): Melder 10 Jahre, Akkus 4 Jahre nach dem Einbau
+function monatNr(iso) { return +iso.slice(0, 4) * 12 + +iso.slice(5, 7) - 1; }
+function monatText(n) { return zwei(n % 12 + 1) + '/' + Math.floor(n / 12); }
+function fristAusNr(n) { const jetzt = monatNr(heute()); return { n: n, text: monatText(n), status: n <= jetzt ? 'ueber' : n - jetzt <= 12 ? 'bald' : '' }; }
+function fristInfo(einbau, monate) { const d = einbauDatum(einbau); return d ? fristAusNr(d.jahr * 12 + d.mon - 1 + monate) : null; }
+function fristSymbol(f) { return f.status === 'ueber' ? ICONS.warnung : f.status === 'bald' ? ICONS.uhr : ''; }
+// bis: spätester Monat, wenn mehrere Teile zusammengefasst sind
+function fristMarke(f, bis) { if (!f) return ''; const t = f.text + (bis && bis !== f.n ? ' – ' + monatText(bis) : ''); return f.status ? '<span class="tausch ' + f.status + '">' + fristSymbol(f) + t + '</span>' : t; }
+// Nur Melder, deren Typ getauscht wird (Einstellungen → Meldertypen, siehe fristen.js)
+function tauschZelle(r) { const t = melderFrist(r); return '<td class="tausch ' + (t ? t.status : '') + '" title="' + (t ? (t.status === 'ueber' ? 'Austausch fällig (10 Jahre)' : t.status === 'bald' ? 'Austausch innerhalb von 12 Monaten fällig' : '') : r.einbau && istMelder(r) && !wirdGetauscht(r) ? 'Dieser Typ steht auf „kein Tausch“' : '') + '">' + (t ? fristSymbol(t) + t.text : '') + '</td>'; }
 function tauschHinweis(melder) {
-  let u = 0, b = 0; melder.forEach(function (r) { const t = tauschInfo(r.einbau); if (t && t.status === 'ueber') u++; else if (t && t.status === 'bald') b++; });
-  const ohne = melder.filter(function (r) { return !einbauDatum(r.einbau); }).length;
-  return '<p class="tauschinfo">' + (u ? '<span class="tausch ueber">' + ICONS.warnung + u + ' Melder über 10 Jahre – Austausch fällig</span> ' : '') + (b ? '<span class="tausch bald">' + ICONS.uhr + b + ' Melder in den nächsten 12 Monaten fällig</span> ' : '') + (!u && !b && ohne < melder.length ? '<span class="tausch ok">' + ICONS.haken + 'Kein Melder über 10 Jahre</span> ' : '') + (ohne ? '<span class="hinweis">' + ohne + ' ohne Einbaudatum</span>' : '') + '</p>';
+  let u = 0, b = 0, ok = 0, ohne = 0; melder.forEach(function (r) { const t = melderFrist(r); if (!t) { if (ohneEinbauDatum(r)) ohne++; } else if (t.status === 'ueber') u++; else if (t.status === 'bald') b++; else ok++; });
+  return '<p class="tauschinfo">' + (u ? '<span class="tausch ueber">' + ICONS.warnung + u + ' Melder über 10 Jahre – Austausch fällig</span> ' : '') + (b ? '<span class="tausch bald">' + ICONS.uhr + b + ' Melder in den nächsten 12 Monaten fällig</span> ' : '') + (!u && !b && ok ? '<span class="tausch ok">' + ICONS.haken + 'Kein Melder über 10 Jahre</span> ' : '') + (ohne ? '<span class="hinweis">' + ohne + ' ohne Einbaudatum</span>' : '') + '</p>';
 }
 function kundeOrt(k) { return [k.plz, k.ort].filter(Boolean).join(' '); }
 function plzOrt(t) { const m = String(t || '').trim().match(/^(\d{4,5})\s+(.+)$/); return m ? { plz: m[1], ort: m[2] } : { plz: '', ort: String(t || '').trim() }; }
@@ -78,11 +80,13 @@ function dateiname(s) { return String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').r
 // Aktion bestätigt. Gelb (hinweis) bleibt ca. 10 s, grün/normal 3 s (lange Texte 6 s). Alle selbst verschwindenden
 // pausieren, solange der Mauszeiger darauf liegt. Gleicher Text zweimal = nur eine Meldung.
 // opt: { aktionen: [{ t: 'Neu wählen', f: function }], bleibt: true, dauer: Millisekunden }. Rückgabe: Element mit .schliessen().
+const MELDUNGEN = []; // seit dem Start, für das Infocenter (fristen.js); wird nirgends gespeichert
 function toastStapel() { let s = document.getElementById('toastStapel'); if (!s) { s = document.createElement('div'); s.id = 'toastStapel'; document.body.appendChild(s); } return s; }
 function toast(msg, typ, opt) {
   opt = opt || {}; const stapel = toastStapel();
   const gleich = Array.prototype.find.call(stapel.children, function (t) { return t.dataset.text === msg && !t.classList.contains('weg'); });
   if (gleich) return gleich;
+  MELDUNGEN.push({ t: Date.now(), typ: typ || '', text: msg }); if (MELDUNGEN.length > 30) MELDUNGEN.shift();
   const t = document.createElement('div'); t.className = 'toast ' + (typ || ''); t.dataset.text = msg; t.setAttribute('role', typ === 'fehler' ? 'alert' : 'status');
   const txt = document.createElement('span'); txt.className = 'toasttext'; txt.textContent = msg; t.appendChild(txt);
   const bleibt = typ === 'fehler' || opt.bleibt;
@@ -170,7 +174,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.8.1';
+const VERSION = '1.9.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -317,6 +321,7 @@ const ICONS = {
   dunkel: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   auto: SVG('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'),
   person: SVG('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  glocke: SVG('<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
   zahnrad: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')
 };
 function designWahl() { const v = bEinst('design'); return DESIGNS[v] ? v : 'auto'; }
@@ -356,7 +361,11 @@ function kopfKnoepfe() {
   // 1.4.0: Name des Benutzers im Kopf, Klick = Benutzer wechseln
   const bk = document.createElement('button'); bk.type = 'button'; bk.id = 'benutzerKnopf'; bk.className = 'benutzerknopf';
   bk.onclick = function () { if (D) benutzerWechselnDialog(); };
-  fb.parentNode.insertBefore(bk, fb); fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
+  fb.parentNode.insertBefore(bk, fb);
+  // 1.9.0: Infocenter (Glocke) und Menüpunkt „Fälligkeiten“, beides in fristen.js
+  const gw = document.createElement('span'), g = document.createElement('button'); gw.className = 'infowrap'; g.type = 'button'; g.id = 'glocke'; g.className = 'kopficon'; g.setAttribute('aria-expanded', 'false'); g.onclick = infoAuf; gw.appendChild(g); fb.parentNode.insertBefore(gw, fb); infoGlocke();
+  const au = document.querySelector('nav a[data-bereich="auftraege"]'); if (au) au.insertAdjacentHTML('afterend', '<a href="#/faelligkeiten" data-bereich="faelligkeiten">Fälligkeiten</a>');
+  fb.parentNode.insertBefore(d, fb); fb.parentNode.insertBefore(z, fb);
   // 1.4.0: Mitarbeiter stehen unter Einstellungen (die Startdatei wird bei Updates nicht ersetzt, darum hier ausblenden)
   const ma = document.querySelector('nav a[data-bereich="mitarbeiter"]'); if (ma) ma.remove();
   kopfSuche(); designAnwenden(); kopfBenutzer();
@@ -374,7 +383,7 @@ const alle = function (k) { return (D[k] || []).filter(function (x) { return !x.
 const finde = function (k, id) { return (D[k] || []).find(function (x) { return x.id === id; }); };
 function touch(rec) { if (rec) rec.geaendert = Date.now(); speichern(); }
 let aenderungNr = 0; // zählt Änderungen, damit eine Eingabe während des Speicherns nicht als gespeichert gilt
-function speichern() { dirty = true; aenderungNr++; nachZahl = 0; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
+function speichern() { typenVergessen(); dirty = true; aenderungNr++; nachZahl = 0; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
 // 1.4.3: Die Kopie im Browser liegt in IndexedDB (viel Platz) statt in localStorage (ca. 5 MB, geteilt von allen
 // MX-Check-Ordnern eines PCs). Ohne Datendatei ist sie der einzige Speicherort, mit Datendatei die Zwischenablage,
 // falls die Datei gerade nicht erreichbar ist (Stick abgezogen, Netzlaufwerk weg).
@@ -642,15 +651,16 @@ const START_LADEN = 'Liegt MX Check auf einem Stick oder Netzlaufwerk, prüfe, o
 const START_WARTEN = 'Bitte lass den Browser offen und warte noch einen Moment. Beim Zugriff auf externe Speicherorte wie Stick oder Netzlaufwerk kann das vorkommen.';
 const startErlaubnis = function (worauf) { return ['Der Browser wartet auf deine Erlaubnis', 'Schau nach, ob oben im Fenster oder hinter einem anderen Fenster nach dem Zugriff auf ' + worauf + ' gefragt wird, und erlaube ihn. Ist nichts zu sehen, hilft „Neu laden“.', true]; };
 const START_SCHRITTE = { // Text, dann Überschrift und Text des Rats, zuletzt: mit „Neu laden“
-  '1': ['Zugriff auf den Programmordner'].concat(startErlaubnis('„MX Check“')), '1datei': ['Zugriff auf die Datendatei'].concat(startErlaubnis('die Datendatei')),
+  '1': ['Zugriff auf den Programmordner'].concat(startErlaubnis('den Programmordner')), '1datei': ['Zugriff auf die Datendatei'].concat(startErlaubnis('die Datendatei')),
   '1pruefen': ['Programmordner wird geprüft …', 'Der Programmordner antwortet nicht', START_LADEN, true],
   '2': ['Einstellungen und zweiter Sicherungsort …', 'Einstellungen oder zweiter Sicherungsort antworten nicht', 'Fragt der Browser nach dem Zugriff auf den zweiten Sicherungsort, erlaube ihn. ' + START_LADEN, true],
   '3': ['Datendatei wird gelesen …', 'Die Datendatei antwortet nicht', START_LADEN, true],
   '4': ['Sicherungen werden geprüft …', 'Das Prüfen der Sicherungen dauert länger als sonst', START_WARTEN], '5': ['Daten werden gespeichert …', 'Das Speichern dauert länger als sonst', START_WARTEN]
 };
-function startSchritt(nr, art) {
+// ordner: Name des gewählten Programmordners, damit der Rat nicht „MX Check“ nennt, wenn der Ordner anders heißt (1.9.0)
+function startSchritt(nr, art, ordner) {
   if (!startLaeuft) return; // Ordnerwechsel im laufenden Programm
-  const s = START_SCHRITTE[nr + (art || '')]; clearInterval(START.uhr); START.seit = Date.now(); START.hilfe = s.slice(1); START.uhr = setInterval(startUhr, 500);
+  const s = START_SCHRITTE[nr + (art || '')].map(function (x) { return ordner && typeof x === 'string' ? x.replace('den Programmordner gefragt', 'den Ordner „' + ordner + '“ gefragt') : x; }); clearInterval(START.uhr); START.seit = Date.now(); START.hilfe = s.slice(1); START.uhr = setInterval(startUhr, 500);
   startFenster('Schritt ' + nr + ' von 5: ' + s[0]); startHinweis(null);
 }
 function startUhr() {
@@ -683,7 +693,7 @@ async function startDialog() {
     (CFG('UEBUNG') ? '' : '<button class="btn gross dezent" data-s="lokal">Ohne Datendatei arbeiten (nur dieser PC)' + (lokal ? '<br><small>letzter Stand im Browser vorhanden</small>' : '') + '</button>') + '</details></div>';
   box.onclick = async function (e) {
     const b = e.target.closest('[data-s]'); if (!b || startLaeuft) return;
-    startLaeuft = true; if (b.dataset.s === 'ordner') startSchritt(1); else if (b.dataset.s === 'letzte') startSchritt(1, 'datei'); else if (b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
+    startLaeuft = true; if (b.dataset.s === 'ordner') startSchritt(1, '', ordner.name); else if (b.dataset.s === 'letzte') startSchritt(1, 'datei'); else if (b.dataset.s === 'lokal') startFenster('Daten werden geladen …');
     try {
       if (b.dataset.s === 'ordner') { await ordnerOeffnen(ordner); }
       else if (b.dataset.s === 'ordnerNeu') { await ordnerWaehlen(); }
@@ -753,6 +763,7 @@ function exportText() {
 }
 function exportStufe() { const st = (EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche).stufen; if (!st || !D) return 0; const t = exportTage(); return t >= st[2] ? 3 : t >= st[1] ? 2 : t >= st[0] ? 1 : 0; }
 function exportBandZeigen() {
+  infoGlocke();
   let band = document.getElementById('exportBand');
   const stufe = D && modus && !istUebung() ? exportStufe() : 0;
   const weg = lsLesen(EXP_WEG_KEY);

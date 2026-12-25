@@ -3,8 +3,8 @@
 // und werden von app/start.js in fester Reihenfolge geladen. Die Reihenfolge dort nicht ändern.
 'use strict';
 
-// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Sicherungen (1.4.1) | Version & Update | Mitarbeiter | Papierkorb) ----------
-const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['sicherung', 'Sicherungen'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['papierkorb', 'Papierkorb']];
+// ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Sicherungen (1.4.1) | Version & Update | Mitarbeiter | Meldertypen (1.9.0) | Papierkorb) ----------
+const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['sicherung', 'Sicherungen'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['meldertypen', 'Meldertypen'], ['papierkorb', 'Papierkorb']];
 VIEWS.einstellungen = function (tab) {
   tab = EINST_TABS.some(function (t) { return t[0] === tab; }) ? tab : 'benutzer';
   const nPk = papierkorbListe().length;
@@ -14,6 +14,7 @@ VIEWS.einstellungen = function (tab) {
 const radios = function (name, werte, akt) { return Object.keys(werte).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="' + name + '" value="' + k + '" data-einst="' + name + '"' + (k === akt ? ' checked' : '') + '> ' + (typeof werte[k] === 'string' ? werte[k] : werte[k].t) + '</label>'; }).join(''); };
 function einstOrtHinweis(was) { return '<p class="hinweis">' + was + (ordnerHandle ? ' Gespeichert im Programmordner „' + h(ordnerHandle.name) + '“ (daten/einstellungen.json) – reist also mit dem Stick.' : ' Zurzeit nur in diesem Browser gespeichert (kein Programmordner verbunden).') + '</p>'; }
 const EINST_ANSICHT = {
+  meldertypen: function () { return meldertypenSeite(); }, // fristen.js
   benutzer: function () {
     const b = benutzer(), w = designWahl(); const st = EXPORT_HINWEIS[einst('exportHinweis')] || EXPORT_HINWEIS.woche; const m = b && benutzerMa(b);
     return '<div class="karte"><h3>Wer arbeitet an diesem PC?</h3>' +

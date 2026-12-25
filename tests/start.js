@@ -19,6 +19,7 @@ const TESTS = [
   ['gemeinsam', 'Gemeinsam arbeiten, Suche, meine Kunden, Feedback', 'gemeinsam_test.js'],
   ['ordner', 'Programmordner wechseln, doppelte Benutzer, Hinweise', 'ordner_test.js'],
   ['hilfe', 'Hilfe, Übungsordner mit sechs Aufgaben', 'hilfe_test.js'],
+  ['akkus', 'Akkus, Fälligkeiten, Meldertausch, Bestellliste', 'akkus_test.js'],
   ['ausfall', 'Datensicherheit bei Ausfällen', 'ausfall_test.js'],
 ];
 const wahl = process.argv.slice(2), ergebnis = [];

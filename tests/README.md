@@ -25,6 +25,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `ordner_test.js` | Programmordner in den Einstellungen wechseln, derselbe Benutzer an zwei PCs, Willkommen-Fenster, Hinweis bei ausgeschalteter Sicherung |
 | `gemeinsam_test.js` | zwei PCs auf derselben Datendatei, Hinweis „gerade auch geöffnet“, Suche, „Nur meine Kunden“, Stand beim Feedback |
 | `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, alle sechs Aufgaben durchspielen, Zurücksetzen, keine Vermischung mit echten Daten |
+| `akkus_test.js` | Akkus und USV, Messwerte, Tausch und „Rückgängig“, Fälligkeiten, Bestellliste, Akku-Blatt, Meldertypen, Infocenter, Abgleich zweier PCs, Einfrieren |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |
 
 Von Hand (mit installiertem Google Chrome): `cd tests && npm ci`, dann `MXCHECK_BROWSER=chrome npm test`. Einzeln: `node start.js report stand`. Dauer etwa eine Minute.
