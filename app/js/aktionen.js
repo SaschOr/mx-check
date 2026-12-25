@@ -82,7 +82,7 @@ AKT.zeileWeg = function (b) { const z = finde('anlagen', b.dataset.id); z.melder
 AKT.bulkSetzen = function (b) {
   const z = finde('anlagen', b.dataset.id); const f = (ui.filter['m' + z.id] || '').toLowerCase();
   const e = $('#bulkEinbau').value.trim(), eb = $('#bulkEbene').value.trim(); let n = 0;
-  z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r, true), f)) return; if (e) r.einbau = e; if (eb) r.ebene = eb; n++; });
+  z.melder.forEach(function (r) { if (!filterPasst(melderSuchfelder(r, true), f)) return; if (e) { r.einbau = e; r.einbauT = Date.now(); } if (eb) r.ebene = eb; n++; });
   touch(z); entwurfLeeren(); neuZeichnen(); toast(n + ' Zeilen aktualisiert', 'ok');
 };
 AKT.jahrWechsel = function (b) { ui.jahr[b.dataset.id] = (ui.jahr[b.dataset.id] || aktJahr()) + Number(b.dataset.v); neuZeichnen(); };
@@ -138,6 +138,7 @@ AKT.pruefungAbschliessen = function (b) {
     if (p.stand) {
       p.stand.zentralen.forEach(function (e) {
         const vz = standZentrale(p, e), live = finde('anlagen', e.id); geprueftFestschreiben(D, vz, e.pj, p.jahr, p.quartal);
+        if (live && !live.geloescht && live.versorgungen) { e.kopf = e.kopf || {}; e.kopf.versorgungen = kopie(live.versorgungen); } // Akkus und Messwerte sind nach „Wieder öffnen“ änderbar
         if (live && !live.geloescht) geprueftFestschreiben(D, live, pruefjahr(live, String(p.jahr)), p.jahr, p.quartal);
       });
       p.stand.am = new Date().toISOString(); delete p.stand.wiederGeoeffnet; delete p.stand.migriert;
@@ -391,12 +392,13 @@ function zentraleZusammen(alt, neu) {
     if (qa.nmGrund) { qn.nmGrund = qn.nmGrund || {}; felderErgaenzen(qn.nmGrund, qa.nmGrund, Object.keys(qa.nmGrund)); }
   });
   if (!neu.melder.length && (alt.melder || []).length) ['melder', 'report', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'].forEach(function (f) { if (alt[f] != null) neu[f] = alt[f]; });
-  felderErgaenzen(neu, alt, ['name', 'zentrale', 'installationsort', 'objekt', 'notiz', 'hinweise']);
+  felderErgaenzen(neu, alt, ['name', 'zentrale', 'installationsort', 'objekt', 'notiz', 'hinweise']); versorgungenVereinen(neu, alt, Date.now());
   alt.zusammengefuehrtMit = neu.id; alt.geaendert = Date.now(); neu.geaendert = Date.now();
 }
 function pruefungZusammen(alt, neu) {
   D.auftraege.forEach(function (a) { if (a.pruefungId === alt.id) { a.pruefungId = neu.id; a.geaendert = Date.now(); } });
   planZusammen(alt, neu);
+  D.anlagen.forEach(function (z) { if (messungenUmhaengen(z, function (id) { return id === alt.id ? neu.id : ''; })) z.geaendert = Date.now(); });
   neu.mitarbeiter = (neu.mitarbeiter || []).concat((alt.mitarbeiter || []).filter(function (m) { return (neu.mitarbeiter || []).indexOf(m) < 0; }));
   felderErgaenzen(neu, alt, ['beginn', 'ende', 'notiz']);
   alt.zusammengefuehrtMit = neu.id; alt.geaendert = Date.now(); neu.geaendert = Date.now();
@@ -636,14 +638,19 @@ function kundenZusammenAusfuehren(weg, ziel, wahl) {
     // Zeilen-IDs: gültig sind die des gewählten Aufbaus, die Einträge der anderen Seite werden umgeschrieben
     const umW = {}, umZ = {}; e.paare.forEach(function (p) { if (p[0].id === p[1].id) return; if (wegAufbau) umZ[p[1].id] = p[0].id; else umW[p[0].id] = p[1].id; });
     const wm = zeilenUmschluesseln(w.melder, umW), zm = zeilenUmschluesseln(z.melder, umZ); const basis = wegAufbau ? wm : zm, andere = {}; (wegAufbau ? zm : wm).forEach(function (r) { andere[r.id] = r; });
-    basis.forEach(function (r) { if (andere[r.id]) felderErgaenzen(r, andere[r.id], ['einbau', 'ebene', 'bemerkung']); delete andere[r.id]; });
+    basis.forEach(function (r) {
+      const x = andere[r.id]; if (!x) return;
+      if (!r.einbau && x.einbau) ['einbauT', 'tausche'].forEach(function (f) { if (x[f]) r[f] = x[f]; });
+      felderErgaenzen(r, x, ['einbau', 'ebene', 'bemerkung']); delete andere[r.id];
+    });
     z.melder = basis.concat(Object.keys(andere).map(function (k) { return andere[k]; }).filter(function (r) { return r.art === 'manuell'; })); // von Hand angelegte Zeilen gehen nie verloren
     if (wegAufbau) ['report', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'].forEach(function (f) { if (w[f] !== undefined) z[f] = w[f]; else if (f === 'gwAnzahl') z[f] = {}; else delete z[f]; });
     Object.keys(z.pruefjahre).forEach(function (j) { z.pruefjahre[j] = pjUmschluesseln(z.pruefjahre[j], umZ); });
     Object.keys(w.pruefjahre || {}).forEach(function (j) { z.pruefjahre[j] = pjVereinen(z.pruefjahre[j], pjUmschluesseln(w.pruefjahre[j], umW), wahl['liste:' + w.id] === 'weg', t); });
     felderErgaenzen(z, w, ['name', 'zentrale', 'installationsort', 'objekt']); z.notiz = textZusammen(z.notiz, w.notiz, ' · '); z.hinweise = textZusammen(z.hinweise, w.hinweise, '\n');
+    versorgungenVereinen(z, w, t);
     verweis(w, z); if (Object.keys(umW).length) w.melderZuordnung = umW; if (Object.keys(umZ).length) w.melderZuordnungZiel = umZ;
-    w.melder = []; w.pruefjahre = {}; w.gwAnzahl = {}; delete w.report; delete w.gwListe; // Inhalt steht jetzt in der anderen Zentrale
+    w.melder = []; w.pruefjahre = {}; w.gwAnzahl = {}; delete w.versorgungen; delete w.report; delete w.gwListe; // Inhalt steht jetzt in der anderen Zentrale
   });
   // 2. Überschneidende Zeiten: die nicht gewählte Seite entfällt (mit Vermerk, damit ein Import sie nicht zurückbringt)
   plan.ueberschneidungen.forEach(function (u) { const w = wahl[u.k]; if (w !== 'ziel' && w !== 'weg') return; u[w === 'ziel' ? 'weg' : 'ziel'].forEach(function (x) { const i = x.a.zeiten.indexOf(x.z); if (i >= 0) { zeitEntfernen(x.a, i); x.a.geaendert = t; } }); });
@@ -869,7 +876,8 @@ document.addEventListener('change', async function (e) {
       if (typ === 'auftrag' || typ === 'pruefung') return neuZeichnen();
       return;
     }
-    if (el.dataset.m) { const p = el.dataset.m.split(':'); const z = finde('anlagen', p[0]); const r = z.melder.find(function (x) { return x.id === p[1]; }); if (r) { r[p[2]] = val; touch(z); if (p[2] === 'einbau') { const td = el.closest('td').nextElementSibling; if (td && td.classList.contains('tausch')) td.outerHTML = tauschZelle(r); const ti = $('.tauschinfo'); if (ti) ti.outerHTML = tauschHinweis(z.melder); } } return; }
+    if (el.dataset.m) { const p = el.dataset.m.split(':'); const z = finde('anlagen', p[0]); const r = z.melder.find(function (x) { return x.id === p[1]; }); if (r) { r[p[2]] = val; if (p[2] === 'einbau') r.einbauT = Date.now(); touch(z); if (/^(einbau|typ|gruppe)$/.test(p[2])) { const td = $('td.tausch', el.closest('tr')); if (td) td.outerHTML = tauschZelle(r); const ti = $('.tauschinfo'); if (ti) ti.outerHTML = tauschHinweis(z.melder); } } return; }
+    if (el.dataset.mess) return messwertSetzen(el);
     if (el.dataset.gw) { const p = el.dataset.gw.split(':'); const z = finde('anlagen', p[0]); z.gwAnzahl[p[1]] = Math.max(0, Math.min(99, parseInt(val, 10) || 0)); if (z.report) melderNeuAufbauen(z); touch(z); return neuZeichnen(); }
     if (el.dataset.q) { const p = el.dataset.q.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; stempeln(pj, 'k|' + p[2] + '|' + p[3], t);
       if (p[3] === 'geprueft') { if (!val.trim()) pj.quartale[p[2]].geprueft = ''; delete pj.quartale[p[2]].geprueftInfo; stempeln(pj, 'k|' + p[2] + '|geprueftInfo', t); } });

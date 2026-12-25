@@ -1,6 +1,34 @@
 MX Check – Changelog
 ====================
 
+Version 1.9.0 – Akkus und Fristen – 25.12.2026
+----------------------------------------------
+Neu:
+- Akkus und USV: In jeder Zentrale gibt es unter "Ansehen" den Bereich
+  "Energieversorgung". Dort stehen die Akkus der Zentrale und beliebig viele USV
+  mit Kapazität, Einbau, Störgruppe (auch 136/1), Netzteil und Bestimmung.
+- Prüfung, neuer Bereich "Akkus": Ruhe- und Alarmstrom eintragen, MX Check rechnet
+  die Überbrückungszeit aus. Leere Felder übernehmen den letzten Wert. Soll sind
+  30 Stunden, je Versorgung auf 72 umstellbar.
+- Fälligkeiten: neuer Menüpunkt mit allen Meldern (10 Jahre) und Akkus (4 Jahre),
+  die überfällig sind oder in den nächsten 12 Monaten fällig werden.
+- "Getauscht ..." trägt einen Tausch mit Datum ein, bei Meldern gleich für mehrere
+  auf einmal. "Letzten Tausch rückgängig ..." nimmt ihn wieder zurück.
+- Bestellliste je Kunde als Excel, für die nächste Prüfung oder für 12 Monate. Die
+  Artikelnummern kommen aus dem Report oder werden einmal eingetragen.
+- Akku-Blatt als Excel und PDF: alle Akkus eines Kunden auf einen Blick. Beim
+  Export der Prüflisten wird es mitgespeichert.
+- Einstellungen, neuer Reiter "Meldertypen": Hier steht, welche Typen nach 10
+  Jahren getauscht werden. Module lassen sich auf "kein Tausch" stellen.
+- Infocenter: Die Glocke oben sammelt offene Hinweise, die Zahl der Fälligkeiten
+  und die letzten Meldungen.
+Geändert:
+- Handmelder werden nicht mehr als fällig gezählt, nur noch automatische Melder.
+- Startfenster: Es nennt jetzt den Ordner so, wie er bei dir heißt.
+- Ausdruck: Die Spaltenköpfe sind kräftiger und besser lesbar.
+Behoben:
+- Stundenblatt: Die Pause blieb stehen, wenn Beginn und Ende gelöscht wurden.
+
 Version 1.8.1 – Feinschliff – 24.12.2026
 ----------------------------------------
 Neu:

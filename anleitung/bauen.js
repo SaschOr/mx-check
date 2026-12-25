@@ -40,10 +40,11 @@ async function bilder(zeigen) {
   await hin('#/kunde/' + id.papier); await p.click('[data-a="zentraleNeuDialog"]'); await p.fill('#dTP', '6-000101-000-01-004'); await p.fill('#dName', 'Sprinklerzentrale'); await p.evaluate(() => document.activeElement.blur()); await nimm('zentraleneu', '#dialog');
   await hin('#/zentrale/' + id.z[1] + '/bearbeiten'); await nimm('zentrale', 700);
   await hin('#/pruefung/' + id.p); await nimm('pruefung', 740);
-  await p.evaluate(() => document.documentElement.classList.add('kopfaus')); await nimm('export', '[data-bereich="pruefung:export"]'); await nimm('planung', '[data-bereich="pruefung:planung"]'); await p.evaluate(() => document.documentElement.classList.remove('kopfaus'));
+  await p.evaluate(() => document.documentElement.classList.add('kopfaus')); await nimm('export', '[data-bereich="pruefung:export"]'); await nimm('planung', '[data-bereich="pruefung:planung"]'); await p.evaluate(() => { const l = [...document.querySelectorAll('[data-bereich="pruefung:akkus"] tbody tr')], i = l.findIndex((r, n) => r.classList.contains('zkopf') && l.slice(0, n).filter(x => x.classList.contains('zkopf')).length === 2); l.slice(i).forEach(r => r.remove()); }); await nimm('akkus', '[data-bereich="pruefung:akkus"]'); // nur die ersten beiden Zentralen await p.evaluate(() => document.documentElement.classList.remove('kopfaus'));
   // breiter als die übrigen, damit Kästchen, „n.m.“ und Bemerkung zusammen zu sehen sind; in Zeile 3 steht ein Grund, in Zeile 5 eine eigene Bemerkung
   await p.evaluate(([zid, pid]) => { const z = finde('anlagen', zid), pj = pruefjahr(z, '2026'), r = z.melder, setzen = (i, v) => { pj.haken[r[i].id] = Object.assign({}, pj.haken[r[i].id], { 4: v }); }; setzen(2, 'nm'); delete pj.bem[r[2].id]; pj.nmGrund = Object.assign({}, pj.nmGrund, { [r[2].id + '_4']: 'Raum verschlossen' }); setzen(3, null); setzen(4, true); pj.bem[r[4].id] = 'Sockel erneuert'; setzen(5, null); }, [id.z[1], id.p]);
   await p.setViewportSize({ width: 1400, height: 760 }); await hin('#/pruefliste/' + id.z[1] + '/2026/' + id.p); await nimm('pruefliste', { y: 145, height: 400 }, 1400); await p.setViewportSize({ width: BREITE, height: 760 });
+  await hin('#/faelligkeiten'); await nimm('fristen', 700);
   await hin('#/stunden/' + id.p); await nimm('stunden', 640);
   await hin('#/auftrag/' + id.a); await nimm('auftrag', 640);
   await hin('#/pruefung/' + id.klinik); await p.click('[data-a="pruefungAbschliessen"]'); await nimm('abschliessen', '#dialog');
@@ -52,6 +53,7 @@ async function bilder(zeigen) {
   await hin('#/daten'); await nimm('daten', 560);
   await hin('#/einstellungen/benutzer'); await nimm('einstellungen', 700);
   await hin('#/einstellungen/mitarbeiter'); await nimm('mitarbeiter', '#main .karte');
+  await hin('#/einstellungen/meldertypen'); await nimm('meldertypen', '#main .karte');
   await hin('#/einstellungen/sicherung'); await nimm('sicherung', 740);
   await hin('#/kunde/' + id.papier); await p.evaluate(() => { OFFEN.andere = [{ name: 'Bernd Muster', datei: 'x' }]; offenBandZeigen(); }); await nimm('gemeinsam', 330); await p.evaluate(() => { OFFEN.andere = []; offenBandZeigen(); });
   // Papierkorb und doppelter Kunde: erst hier, weil sich die Daten dafür ändern

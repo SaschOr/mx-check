@@ -25,7 +25,7 @@ function route() {
   if (gleich) $$('#main .tabwrap, #main .stdwrap').forEach(function (t, i) { if (tabScroll[i]) { t.scrollTop = tabScroll[i][0]; t.scrollLeft = tabScroll[i][1]; } });
   entwurf.forEach(function (x) { const e = document.getElementById(x[0]); if (e) e.value = x[1]; });
   if (!fehler) { plMessen(); planMessen(); stdMessen(); }
-  statusAnzeigen();
+  statusAnzeigen(); infoGlocke();
   if (bereich === 'einstellungen') sicherungInfoZeigen();
   if (location.hash === letzteAnsicht) window.scrollTo(0, y); else window.scrollTo(0, 0);
   letzteAnsicht = location.hash;
@@ -265,6 +265,7 @@ VIEWS.kunde = function (id) {
           return '<tr class="klick" data-go="#/zentrale/' + z.id + '"><td><a class="zeilenlink" href="#/zentrale/' + z.id + '">' + (z.tp ? h(z.tp) : '<span class="fehlt">TP fehlt</span>') + '</a></td><td title="' + h(zentralenArt(z)) + '"><b>' + h(zKuerzel(z)) + '</b></td><td>' + h(z.name) + '</td><td>' + (z.zentrale ? h(z.zentrale) : '<span class="fehlt">Typ fehlt</span>') + '</td><td class="r">' + z.melder.length + '</td><td class="r nowrap"><a class="btn klein" href="#/zentrale/' + z.id + '/bearbeiten">Bearbeiten</a></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="leer">Noch keine Zentrale angelegt.</p>');
       } },
+      { id: 'fristen', titel: 'Akkus und Fristen', klein: mehrzahl(zs.reduce(function (s, z) { return s + versorgungen(z).length; }, 0), 'Versorgung', 'Versorgungen'), inhalt: function () { return akkuKundenBereich(id); } },
       { id: 'daten', titel: 'Kundendaten', klein: 'Adresse, Ansprechpartner, Notiz', zu: true, inhalt: function () {
         return '<div class="karte"><div class="raster">' +
           feld('Name', inp(B + 'name', k.name)) + feld('Straße', inp(B + 'strasse', k.strasse)) + feld('PLZ', inp(B + 'plz', k.plz)) + feld('Ort', inp(B + 'ort', k.ort)) +
@@ -433,7 +434,7 @@ function pruefungStand(p) {
 const SORT_TITEL = { relais: 'Relais', stgrp: 'Stgrp', gruppe: 'Gruppe', melder: 'Melder', typ: 'Typ', einbau: 'Einbau', tausch: 'Tausch bis', ebene: 'Ebene', ort: 'Ort', modul: 'Modul', loop: 'Loop', adresse: 'Adresse', bemerkung: 'Bemerkung' };
 // bei Gleichstand: Gruppe → Melder; Adresse → Modul und Loop zuerst (dieselbe Adresse gibt es auf jedem Loop)
 const SORT_FOLGE = { gruppe: ['gruppe', 'melder'], melder: ['melder', 'gruppe'], adresse: ['modul', 'loop', 'adresse'], modul: ['modul', 'loop', 'adresse'], loop: ['loop', 'adresse'], stgrp: ['stgrp', 'melder'], relais: ['modul', 'relais'] };
-function sortWert(r, k) { if (k === 'einbau' || k === 'tausch') { const d = einbauDatum(r.einbau); return d ? String(d.jahr * 100 + d.mon) : ''; } return String(r[k] == null ? '' : r[k]).trim(); }
+function sortWert(r, k) { if (k === 'tausch' && !wirdGetauscht(r)) return ''; if (k === 'einbau' || k === 'tausch') { const d = einbauDatum(r.einbau); return d ? String(d.jahr * 100 + d.mon) : ''; } return String(r[k] == null ? '' : r[k]).trim(); }
 function melderSortieren(zeilen) {
   const s = ui.melderSort; if (!s) return zeilen;
   const felder = SORT_FOLGE[s.k] || [s.k]; const vgl = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
@@ -480,6 +481,7 @@ VIEWS.zentrale = function (id, modusZ) {
       (z.reportName ? '<div><span>Aufbau aus Report</span><b>' + h(z.reportName) + (z.reportDatum ? ' (' + de(z.reportDatum) + ')' : '') + '</b></div>' : '') +
       (z.notiz ? '<div><span>Notiz</span><b>' + h(z.notiz) + '</b></div>' : '') + '</div></div>' +
       (jahre.length ? '<div class="leiste"><span>Prüflisten:</span>' + jahre.map(function (j) { return '<a class="btn" href="#/pruefliste/' + id + '/' + j + '">' + j + '</a>'; }).join('') + '</div>' : '') +
+      versorgungBereich(z) +
       '<h3>Aufbau <small>(' + z.melder.length + ' Zeilen)</small></h3>' + (z.melder.length ? tauschHinweis(z.melder) : '') + '<div class="leiste">' + suche + '</div>' +
       sortHinweis() + '<div class="tabwrap"><table class="liste kompakt"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort', 'modul', 'loop', 'adresse', 'bemerkung']) + '</tr></thead><tbody>' +
       sortiert.map(function (r, i) { return '<tr class="art-' + r.art + gkl[i] + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td>' + h(r.gruppe) + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td>' + h(r.ort) + '</td><td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td>' + h(r.bemerkung) + '</td></tr>'; }).join('') +
@@ -497,7 +499,7 @@ VIEWS.zentrale = function (id, modusZ) {
     '<h3>Aufbau <small>(' + z.melder.length + ' Zeilen)</small></h3>' +
     '<div class="leiste"><label class="btn' + (z.melder.length ? '' : ' primaer') + '">Aufbau aus Projektreport (PDF) übernehmen …<input type="file" accept=".pdf" hidden data-import="' + id + '"></label>' + frage('report') +
     '<button class="btn anlegen" data-a="zeileNeu" data-id="' + id + '">+ Zeile</button>' + suche + '</div>' +
-    (z.melder.length ? tauschHinweis(z.melder) : '') +
+    (z.melder.length ? tauschHinweis(z.melder) : '') + melderTauschHinweis(z) +
     (zeilen.length ? '<div class="leiste klein bulk">Für ' + (f ? 'alle ' + zeilen.length + ' gefundenen' : 'alle ' + zeilen.length) + ' Zeilen setzen: <b>Einbau</b> <input id="bulkEinbau" data-entwurf placeholder="MM/JJJJ" style="width:80px"> Ebene <input id="bulkEbene" data-entwurf style="width:80px"> <button class="btn" data-a="bulkSetzen" data-id="' + id + '">Übernehmen</button> <span class="hinweis">Tipp: erst oben suchen (z. B. eine Gruppe), dann nur diese setzen.</span></div>' : '') +
     (gw.length ? '<details class="karte"' + (ui.gwOffen ? ' open' : '') + ' data-gw><summary><b>Grenzwertgruppen</b> – Anzahl Melder je Gruppe (' + gw.length + ' Gruppen, nicht im Report enthalten)</summary><table class="liste kompakt"><thead><tr><th>Gruppe</th><th>Modul / Linie</th><th>Bezeichnung</th><th>Anzahl Melder</th></tr></thead><tbody>' +
       gw.map(function (g) { return '<tr><td>' + h(g.gruppe) + '</td><td>' + h(g.modul) + ' / ' + h(g.linie) + '</td><td>' + h(g.text) + '</td><td><input type="number" min="0" max="99" style="width:60px" data-gw="' + id + ':' + g.gruppe + '" value="' + g.anzahl + '"></td></tr>'; }).join('') + '</tbody></table></details>' : '') +
@@ -541,7 +543,7 @@ VIEWS.pruefung = function (id) {
   const pTeam = p.mitarbeiter = p.mitarbeiter || [];
   const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
   const tv = !eingefroren(p) && p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag);
-  const stand = pruefungStand(p);
+  const stand = pruefungStand(p), ak = akkuPruefStand(p);
   return pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt']]) +
     '<h2>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' ' + STATUS_TAG(p.status) + '</h2>' +
     '<p class="hinweis">' + (p.art === 'Wartung' ? 'Wartung: alle Melder prüfen.' : 'Inspektion: je Meldegruppe einen Melder prüfen (Melder selbst auswählen).') + '</p>' +
@@ -570,6 +572,7 @@ VIEWS.pruefung = function (id) {
             (String(z.hinweise || '').trim() ? '<tr class="hwzeile"><td colspan="4">' + hinweisAnzeige([{ rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) + '</td></tr>' : '');
         }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>';
       } },
+      { id: 'akkus', titel: 'Akkus', klein: akkuPruefText(p), inhalt: function () { return akkuPruefBereich(p); } },
       { id: 'stunden', titel: 'Stunden und weitere Aufträge', inhalt: function () {
         return '<div class="leiste"><a class="btn" href="#/stunden/' + id + '">Stundenblatt öffnen (Zeiten wie Stundenvorlage)</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
           '<h4>Weitere Aufträge <small class="hinweis">(Reparatur, Erweiterung, Sonstiges)</small></h4>' +
@@ -583,7 +586,7 @@ VIEWS.pruefung = function (id) {
       { id: 'export', titel: 'Prüflisten exportieren', inhalt: function () {
         return '<div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in einer festen Ordnerstruktur je Kunde und Zentrale, z. B.:</p>' +
           '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
-          '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Die Stundenberechnung hat einen eigenen Knopf unter „Stunden und weitere Aufträge“.</p>' +
+          '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Sind Akkus eingetragen, kommt das Akku-Blatt des Kunden als Excel und PDF in seinen Ordner dazu. Die Stundenberechnung hat einen eigenen Knopf unter „Stunden und weitere Aufträge“.</p>' +
           '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>';
       } }
     ]) +
@@ -866,7 +869,7 @@ function stdZelleSpeichern(tr, d, maId) {
     // Von oder Bis gelöscht/ungültig: Eintrag entfernen (vorher blieb der alte Wert gespeichert und zählte weiter im Ist)
     zeitEntfernen(a, i); stdTd.textContent = ''; touch(a);
     if (!halb.von && !halb.bis) pEl.value = '';
-  } else stdTd.textContent = '';
+  } else { stdTd.textContent = ''; if (!halb.von && !halb.bis) pEl.value = ''; } // 1.9.0: auch ohne gespeicherten Eintrag
   stdSummen(); ueberAnzeigen(); stdGeplant();
 }
 // ---------- Überschneidende Zeiten (1.7.0): nur ein Hinweis, gespeichert wird immer ----------

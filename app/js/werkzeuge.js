@@ -85,6 +85,7 @@ async function updatePruefen(manuell) {
 }
 function updateNeuer() { return !!(updateInfo && updateInfo.version && versionVergleich(updateInfo.version, VERSION) > 0); }
 function updateBandZeigen(manuell) {
+  infoGlocke();
   let band = document.getElementById('updateBand');
   const weg = lsLesen(UPD_KEY);
   if (!updateNeuer() || istUebung() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
@@ -543,7 +544,7 @@ function melderNeuAufbauen(z) {
   const neu = MXReport.toRows(z.report, z.gwAnzahl).map(function (r) {
     r.id = zeilenId(r); const o = alt[r.id];
     // „4  3“ o. ä. als Ort stammt aus einem Lesefehler bis 1.2.4 (Zahlenspalten am Zeilenende) – nicht übernehmen
-    if (o) ['einbau', 'ebene', 'bemerkung', 'relais', 'stgrp', 'typ', 'ort'].forEach(function (k) { if (o[k] !== '' && o[k] != null && !(k === 'ort' && /^\d+\s+\d+$/.test(String(o[k]).trim()))) r[k] = o[k]; });
+    if (o) ['einbau', 'einbauT', 'tausche', 'ebene', 'bemerkung', 'relais', 'stgrp', 'typ', 'ort'].forEach(function (k) { if (o[k] !== '' && o[k] != null && !(k === 'ort' && /^\d+\s+\d+$/.test(String(o[k]).trim()))) r[k] = o[k]; });
     return r;
   });
   z.melder = neu.concat(z.melder.filter(function (r) { return r.art === 'manuell'; }));
@@ -699,6 +700,9 @@ async function pruefungDateien(p) {
     files.push({ pfad: pfad, name: n + '.xlsx', blob: await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen) });
     files.push({ pfad: pfad, name: n + '.pdf', blob: MXExport.prueflistePdf(d.info, d.quartale, d.zeilen) });
   }
+  // 1.9.0: Akku-Blatt einmal je Kunde, neben den Ordnern der Zentralen
+  const akku = akkuBlattDaten(p.kundeId, p), an = 'Akku-Blatt_' + jahr;
+  if (akku.da) { files.push({ pfad: basisPfad, name: an + '.xlsx', blob: await MXExport.akkuBlattXlsx(akku) }); files.push({ pfad: basisPfad, name: an + '.pdf', blob: MXExport.akkuBlattPdf(akku) }); }
   return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files, ohneMelder: ohne };
 }
 async function stundenPruefungBlob(p) {
