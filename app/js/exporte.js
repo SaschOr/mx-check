@@ -388,7 +388,7 @@
       z.zeilen.forEach(function (v) {
         r++; const bis = v.einbau ? new Date(Date.UTC(+v.einbau.slice(0, 4) + 4, +v.einbau.slice(5, 7) - 1, 1)) : null;
         t.zeile(r, [v.einsatz, v.ort, v.ah, v.einbau ? datum(v.einbau) : null, bis ? { formula: 'EDATE(D' + r + ',48)', result: bis } : null, v.stoergruppe, v.netzteil, v.ir, v.ia, v.am ? datum(v.am) : null, v.std != null ? { formula: '(C' + r + '-I' + r + '/1000*0.5)/(H' + r + '/1000)', result: v.std } : v.stdText.replace('noch ', ''), v.soll, v.bemerkung]);
-        ws.getCell(r, 4).numFmt = ws.getCell(r, 5).numFmt = 'mm/yyyy'; ws.getCell(r, 6).numFmt = '@'; ws.getCell(r, 10).numFmt = 'dd.mm.yyyy'; ws.getCell(r, 11).numFmt = '0.00';
+        ws.getCell(r, 4).numFmt = ws.getCell(r, 5).numFmt = 'mm"/"yyyy'; ws.getCell(r, 6).numFmt = '@'; ws.getCell(r, 10).numFmt = 'dd.mm.yyyy'; ws.getCell(r, 11).numFmt = '0.00';
       });
     });
     ws.addConditionalFormatting({ ref: 'E6:E' + r, rules: [bedingung('AND(ISNUMBER(E6),E6<=$B$3)', HINWEIS_ROT, 1), bedingung('AND(ISNUMBER(E6),E6>$B$3,E6<=EDATE($B$3,12))', HINWEIS_ORANGE, 2)] });

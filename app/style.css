@@ -360,7 +360,17 @@ table.liste.autab{table-layout:fixed}
 .aualt>details.karte{margin:8px 0}
 .aualt>summary small{color:var(--text3)}
 tr.hwzeile td{border-top:0!important;padding-top:0}
-tr.hwzeile .hinweisbox{margin:0 0 4px}
+table.liste.ohnetab{width:auto;min-width:min(560px,100%)}
+/* Hinweis einer Zentrale: eine Zeile, aufgeklappt der ganze Text */
+.hwkurz{font-size:13px;color:var(--text2)}
+.hwkurz>summary{display:flex;align-items:baseline;gap:6px;list-style:none;cursor:pointer}
+.hwkurz>summary::-webkit-details-marker{display:none}
+.hwkurz .sym{flex:none;align-self:flex-start;margin-top:3px;color:#b45309}
+.hwkurz .hwt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hwkurz[open] .hwt{white-space:pre-wrap;overflow-wrap:anywhere}
+.hwkurz .hwmehr{flex:none;color:#1d4ed8;text-decoration:underline}
+.hwkurz .hwmehr::after{content:"mehr"}.hwkurz[open] .hwmehr::after{content:"weniger"}
+.hwkurz>a{display:inline-block;margin:2px 0 4px 22px}
 /* Anlegen-Knöpfe: alles mit „+“, das etwas Neues anlegt */
 .btn.anlegen{background:#eceef1;border:1.5px solid #8a919c}
 .btn.anlegen:hover{background:#dfe2e7}
@@ -624,7 +634,7 @@ input.fbversion{width:76px}
 .aufgabe p{margin:2px 0}
 .aufgabe .ziel{color:var(--text2);font-size:13px}
 .anr{width:28px;height:28px;border-radius:50%;background:#2d2d2d;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
-.frage{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #6b7280;background:#fff;color:var(--text2);font:600 12px/1 inherit;font-family:inherit;cursor:pointer;vertical-align:middle;flex:none}
+.frage{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #6b7280;background:#fff;color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;vertical-align:middle;flex:none}
 .mitfrage{display:flex;gap:8px;align-items:center}
 .mitfrage input{flex:1;min-width:0}
 .frage:hover{background:#eff6ff;color:#1d4ed8;border-color:#1d4ed8}
@@ -644,7 +654,7 @@ input.fbversion{width:76px}
 .uebinhalt .ziel{color:var(--text2)}
 .uebinhalt .leiste{margin:12px 0}
 .uebpunkte{display:flex;gap:8px}
-.uebpunkte .anr{border:0;padding:0;font:600 13px/1 inherit;font-family:inherit;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
+.uebpunkte .anr{border:0;padding:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
 .uebpunkte .anr.fertig{background:#166534;color:#fff}
 .uebpunkte .anr.jetzt{box-shadow:0 0 0 2px #2563eb}
 .uebfuss{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid #93c5fd}
@@ -697,7 +707,7 @@ html:not(.dunkel) .hinweisbox.pruefen a:not(.btn),html:not(.dunkel) #exportBand.
 .wahlgr{display:inline-flex;gap:6px}
 .suf,.mess{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .suf{display:flex}.mess input{width:78px;text-align:right}
-.mess input::placeholder{color:var(--text3);opacity:1;font-style:italic}
+.mess input::placeholder,.grau input::placeholder{color:var(--text3);opacity:1;font-style:italic}
 .fristzeile{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0 8px}.fristzeile span.tausch{margin:0}
 .fkopf{display:inline-grid;width:100%;grid-template-columns:minmax(120px,1fr) 100px 120px 190px 120px;gap:4px 10px;align-items:center;font-size:13px;vertical-align:middle}
 .fkopf>b{font-size:14px;line-height:1.4;overflow-wrap:anywhere}.fkopf .btn{justify-self:end}.fkopf span.tausch{margin:0;justify-self:start}
@@ -870,3 +880,9 @@ html.dunkel .uebpunkte .anr.fertig{background:#166534;color:#ffffff}
 html.dunkel .uebpunkte .anr.jetzt{box-shadow:0 0 0 3px #bfdbfe}
 html.dunkel table.stdblatt input.unvollst:focus{background:#1c1c1c!important}
 }
+html.dunkel .hwkurz .sym{color:#f5b13d}html.dunkel .hwkurz .hwmehr{color:#93c5fd}
+/* Strg+P (1.9.0): Tabellen passen auf A4 hoch, Hinweise stehen ganz da statt mit Rollbalken */
+@media print{.breitwrap{overflow:visible}.avz td .btn{display:none}
+.autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken{display:none}.autab .tag{margin:0;padding:0;white-space:nowrap}
+textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible}
+.hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr,.hwkurz>a{display:none}}

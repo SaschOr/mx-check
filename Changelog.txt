@@ -9,7 +9,8 @@ Neu:
   mit Kapazität, Einbau, Störgruppe (auch 136/1), Netzteil und Bestimmung.
 - Prüfung, neuer Bereich "Akkus": Ruhe- und Alarmstrom eintragen, MX Check rechnet
   die Überbrückungszeit aus. Leere Felder übernehmen den letzten Wert. Soll sind
-  30 Stunden, je Versorgung auf 72 umstellbar.
+  30 Stunden, je Versorgung auf 72 umstellbar. Werte von einem alten Protokoll
+  lassen sich auch in der Zentrale unter "Bearbeiten" eintragen.
 - Fälligkeiten: neuer Menüpunkt mit allen Meldern (10 Jahre) und Akkus (4 Jahre),
   die überfällig sind oder in den nächsten 12 Monaten fällig werden.
 - "Getauscht ..." trägt einen Tausch mit Datum ein, bei Meldern gleich für mehrere
@@ -20,14 +21,17 @@ Neu:
   Export der Prüflisten wird es mitgespeichert.
 - Einstellungen, neuer Reiter "Meldertypen": Hier steht, welche Typen nach 10
   Jahren getauscht werden. Module lassen sich auf "kein Tausch" stellen.
-- Infocenter: Die Glocke oben sammelt offene Hinweise, die Zahl der Fälligkeiten
-  und die letzten Meldungen.
+- Infocenter: Die Glocke oben sammelt offene Hinweise und die letzten Meldungen.
 Geändert:
 - Handmelder werden nicht mehr als fällig gezählt, nur noch automatische Melder.
 - Startfenster: Es nennt jetzt den Ordner so, wie er bei dir heißt.
-- Ausdruck: Die Spaltenköpfe sind kräftiger und besser lesbar.
+- Prüfung: Hinweise der Zentralen stehen in einer schmalen Zeile statt in einem
+  großen Kasten. "mehr" zeigt den ganzen Text.
+- Ausdruck: Die Spaltenköpfe sind kräftiger und besser lesbar. Auf dem Kundenblatt
+  sind Status und Hinweise vollständig zu sehen.
 Behoben:
 - Stundenblatt: Die Pause blieb stehen, wenn Beginn und Ende gelöscht wurden.
+- Das Fragezeichen neben manchen Überschriften rutschte aus seinem Kreis.
 
 Version 1.8.1 – Feinschliff – 24.12.2026
 ----------------------------------------
