@@ -188,7 +188,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
     const an = await stil('[data-bereich="kunde:auftraege"] .btn.anlegen', ['backgroundColor', 'borderTopColor']), no = await stil('[data-bereich="kunde:zentralen"] table .btn', ['backgroundColor', 'borderTopColor']);
     ok(an[0] !== no[0] && an[1] !== no[1], d + ': Anlegen-Knöpfe heben sich von normalen Knöpfen ab (' + an + ' / ' + no + ')');
     ok(await hoch('[data-bereich="kunde:auftraege"] .btn.anlegen') < await hoch('[data-bereich="kunde:auftraege"] details') && await hoch('[data-bereich="kunde:zentralen"] .btn.anlegen') < await hoch('[data-bereich="kunde:zentralen"] table'), d + ': Anlegen steht über der Liste');
-    await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(p => p.id === id); p.beginn = heute(); p.ende = planTagPlus(heute(), 6); }, X.p); await geh('#/stunden/' + X.p); await page.evaluate(() => { ui.stdWe = true; neuZeichnen(); }); await warte();
+    await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(p => p.id === id); p.beginn = heute(); p.ende = planTagPlus(heute(), 6); }, X.p); await geh('#/stunden/' + X.p); await page.evaluate(() => { ui.stdWE = true; neuZeichnen(); }); await warte();
     { const h = await stil('th.tagk.heute', ['backgroundColor']), n = await stil('th.tagk:not(.heute)', ['backgroundColor']); ok(h[0] !== n[0], d + ': heute hebt sich ab ' + h + ' / ' + n); }
     await geh('#/pruefung/' + X.p); const ab = (await stil('.btn.abschluss', ['color']))[0].match(/\d+/g).map(Number); ok(ab[1] > ab[0] + 30 && ab[1] > ab[2] + 20, d + ': Abschließen in grüner Schrift ' + ab);
   }
