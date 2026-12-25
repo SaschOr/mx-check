@@ -144,6 +144,11 @@ function hinweisAnzeige(eintraege) {
   if (!da.length) return '';
   return '<div class="hinweisbox lesen"><b>Hinweise / Besonderheiten</b>' + da.map(function (e) { return '<div class="hw"><small>' + h(e.titel) + (e.link ? ' · <a href="' + e.link + '">bearbeiten</a>' : '') + '</small><div class="hwtext">' + h(e.rec.hinweise) + '</div></div>'; }).join('') + '</div>';
 }
+// Hinweis einer Zentrale in der Tabelle „Prüflisten“: eine schmale Zeile, „mehr“ zeigt den ganzen Text und den Link zum Bearbeiten
+function hinweisZeile(z) {
+  const t = String(z.hinweise || '').trim(), s = 'hinweis:' + z.id; if (!t) return '';
+  return '<details class="hwkurz"' + (ui.auOffen[s] ? ' open' : '') + ' data-augrp="' + s + '" data-std="0"><summary title="Hinweise / Besonderheiten">' + ICONS.warnung + '<span class="hwt">' + h(t) + '</span><span class="hwmehr"></span></summary><a href="#/zentrale/' + z.id + '">bearbeiten</a></details>';
+}
 // Suche in Aufbau/Prüfliste: 1.3.0 auch Modul, Loop und Adresse (z. B. „GW“, „S1-M7“)
 function melderSuchfelder(r, mitBem) { return [r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau, r.modul, r.loop, r.adresse].concat(mitBem ? [r.bemerkung] : []); }
 function suchfeld(k) { return '<input class="suche" placeholder="Suchen, z. B. LB14 &amp; LB16" title="Mehrere Begriffe mit &amp; , oder | trennen = alle Treffer zu einem der Begriffe. Leerzeichen = alle Wörter müssen vorkommen." data-filter="' + k + '" value="' + h(ui.filter[k] || '') + '">'; }
@@ -569,7 +574,7 @@ VIEWS.pruefung = function (id) {
             '<td>' + (a.length ? a.map(prAuftrag).join('<br>') : '<button class="btn klein anlegen" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
             '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (offen ? ' · ' + offen + ' offen' : '') + '</small></td>' +
             '<td class="r"><button class="btn' + (offen && !zu ? ' anlegen' : '') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>' +
-            (String(z.hinweise || '').trim() ? '<tr class="hwzeile"><td colspan="4">' + hinweisAnzeige([{ rec: z, titel: zKurztitel(z), link: '#/zentrale/' + z.id }]) + '</td></tr>' : '');
+            (String(z.hinweise || '').trim() ? '<tr class="hwzeile"><td colspan="4">' + hinweisZeile(z) + '</td></tr>' : '');
         }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '">Zentrale hinzufügen</a></p>';
       } },
       { id: 'akkus', titel: 'Akkus', klein: akkuPruefText(p), inhalt: function () { return akkuPruefBereich(p); } },

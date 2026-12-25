@@ -105,7 +105,6 @@ function fristenVon(kid) {
   return o.sort(function (a, b) { return a.von - b.von; });
 }
 function fristenZahl(l) { const e = { ueber: 0, bald: 0 }; l.forEach(function (x) { e[x.s] += x.n; }); return e; }
-function fristenAlle() { const e = { ueber: 0, bald: 0 }; alle('kunden').forEach(function (k) { const x = fristenZahl(fristenVon(k.id)); e.ueber += x.ueber; e.bald += x.bald; }); return e; }
 VIEWS.faelligkeiten = function () {
   const f = (ui.filter.fristen || '').trim(), art = ui.fristArt || 'alles', nur = kundenWahl() === 'meine', meine = nur && meineKunden(); let weg = 0;
   const ks = alle('kunden').map(function (k) {
@@ -114,19 +113,25 @@ VIEWS.faelligkeiten = function () {
     return { k: k, l: l, ohne: ohne };
   }).filter(function (x) { if (!x.l.length && !x.ohne) return false; if (!f && meine && !meine[x.k.id]) { weg++; return false; } return true; })
     .sort(function (a, b) { return (a.l.length ? a.l[0].von : 1e9) - (b.l.length ? b.l[0].von : 1e9) || a.k.name.localeCompare(b.k.name, 'de'); });
-  const ges = { ueber: 0, bald: 0 }; ks.forEach(function (x) { x.z = fristenZahl(x.l); ges.ueber += x.z.ueber; ges.bald += x.z.bald; });
-  const kopf = function (t, z, ohne, link, knopf) {
-    return '<span class="fkopf"><b>' + h(t) + '</b><span>' + link + '</span><span>' + (z.ueber ? '<span class="tausch ueber">' + ICONS.warnung + z.ueber + ' überfällig</span>' : '') + '</span><span>' + (z.bald ? '<span class="tausch bald">' + ICONS.uhr + z.bald + ' in 12 Monaten fällig</span>' : !z.ueber && ohne ? '<span class="wmarke offen">' + ohne + ' ohne Einbaudatum</span>' : '') + '</span>' + knopf + '</span>';
+  // Kunden, bei denen nichts fällig ist und nur Einbaudaten fehlen, stehen unten zusammen in einer Zeile
+  const faellig = ks.filter(function (x) { return x.l.length; }), ohneDatum = ks.filter(function (x) { return !x.l.length; }).sort(function (a, b) { return a.k.name.localeCompare(b.k.name, 'de'); });
+  const ges = { ueber: 0, bald: 0 }; faellig.forEach(function (x) { x.z = fristenZahl(x.l); ges.ueber += x.z.ueber; ges.bald += x.z.bald; });
+  const kopf = function (t, z, link, knopf) {
+    return '<span class="fkopf"><b>' + h(t) + '</b><span>' + link + '</span><span>' + (z.ueber ? '<span class="tausch ueber">' + ICONS.warnung + z.ueber + ' überfällig</span>' : '') + '</span><span>' + (z.bald ? '<span class="tausch bald">' + ICONS.uhr + z.bald + ' in 12 Monaten fällig</span>' : '') + '</span>' + knopf + '</span>';
   };
+  // Am Anfang ist alles zugeklappt, nur bei einer Suche stehen die Treffer offen da
+  const klappe = function (s, titel, inhalt) { const offen = ui.auOffen[s] !== undefined ? ui.auOffen[s] : !!f; return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + s + '" data-std="' + (f ? 1 : 0) + '"><summary>' + titel + '</summary>' + inhalt + '</details>'; };
   const mk = function (v, t) { const an = (v === 'meine') === nur; return '<button class="btn klein' + (an ? ' aktivbtn' : '') + '" data-a="kundenWahl" data-v="' + v + '" aria-pressed="' + an + '">' + t + '</button>'; };
   const info = f ? 'Die Suche findet immer alle Kunden.' : nur && !meine ? benutzerName(benutzer()) + ' steht nicht in der Mitarbeiterliste, darum werden alle Kunden gezeigt.' : weg ? mehrzahl(weg, 'anderer Kunde', 'andere Kunden') + ' ausgeblendet.' : '';
   return '<h2>Fälligkeiten <small>Automatische Melder nach 10 Jahren, Akkus nach 4 Jahren · überfällig oder in den nächsten 12 Monaten</small> ' + frage('fristen') + '</h2>' +
     '<div class="leiste"><input class="suche" placeholder="Kunde, Ort, TP, Typ …" aria-label="Fälligkeiten durchsuchen" data-filter="fristen" value="' + h(ui.filter.fristen || '') + '"><span class="wahlgr">' + mk('alle', 'Alle Kunden') + mk('meine', 'Nur meine Kunden') + '</span>' + wahlKnoepfe('fristArt', art, [['alles', 'Alles'], ['melder', 'Nur Melder'], ['akku', 'Nur Akkus']]) + (info ? '<span class="hinweis">' + h(info) + '</span>' : '') + '</div>' +
-    ks.map(function (x, i) {
-      const s = 'frist:' + x.k.id, std = !!f || (i < 3 && x.l.length > 0) || ks.length <= 3, offen = ui.auOffen[s] !== undefined ? ui.auOffen[s] : std;
-      return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + s + '" data-std="' + (std ? 1 : 0) + '"><summary>' + kopf(x.k.name, x.z, x.ohne, '<a class="klein" href="#/kunde/' + x.k.id + '">zum Kunden</a>', x.l.length ? '<button class="btn klein" data-a="bestellliste" data-id="' + x.k.id + '">Bestellliste</button>' : '<span></span>') + '</summary>' + (x.l.length ? fristenTabelle(x.l) : '') + (x.ohne ? ohneDatumHinweis(x.ohne) : '') + '</details>';
+    faellig.map(function (x) {
+      return klappe('frist:' + x.k.id, kopf(x.k.name, x.z, '<a class="klein" href="#/kunde/' + x.k.id + '">zum Kunden</a>', '<button class="btn klein" data-a="bestellliste" data-id="' + x.k.id + '">Bestellliste</button>'), fristenTabelle(x.l) + (x.ohne ? ohneDatumHinweis(x.ohne) : ''));
     }).join('') +
-    (ks.length ? '<div class="karte augruppe augesamt">' + kopf(weg || f ? 'Gesamt der gezeigten' : 'Gesamt', ges, 0, '', '<span></span>') + '</div>' : '<p class="leer">' + (f ? 'Nichts Fälliges gefunden.' : weg ? 'Bei deinen Kunden ist gerade nichts fällig.' : 'Nichts überfällig oder in den nächsten 12 Monaten fällig.') + '</p>');
+    (faellig.length ? '<div class="karte augruppe augesamt">' + kopf(weg || f ? 'Gesamt der gezeigten' : 'Gesamt', ges, '', '<span></span>') + '</div>' : '<p class="leer">' + (f ? 'Nichts Fälliges gefunden.' : weg ? 'Bei deinen Kunden ist gerade nichts fällig.' : 'Nichts überfällig oder in den nächsten 12 Monaten fällig.') + '</p>') +
+    (ohneDatum.length ? klappe('frist:ohne', '<b>' + mehrzahl(ohneDatum.length, 'Kunde', 'Kunden') + ' ohne Einbaudaten</b>', '<p class="hinweis">Hier ist nichts fällig, aber bei diesen Meldern fehlt das Einbaudatum. MX Check kann sie deshalb nicht mitzählen. <a href="#/einstellungen/meldertypen">Typen ansehen</a></p><table class="liste avz ohnetab"><thead><tr><th>Kunde</th><th class="r">Melder ohne Einbaudatum</th></tr></thead><tbody>' + ohneDatum.map(function (x) {
+      return '<tr><td><a href="#/kunde/' + x.k.id + '">' + h(x.k.name) + '</a></td><td class="r">' + x.ohne + '</td></tr>';
+    }).join('') + '</tbody></table>') : '');
 };
 function fristenTabelle(l) {
   return '<div class="breitwrap"><table class="liste avz fristtab"><thead><tr><th class="r">Anzahl</th><th>Was</th><th>Wo</th><th>Tausch bis</th><th></th></tr></thead><tbody>' + l.map(function (x) {
@@ -211,7 +216,7 @@ function bestellDialog(kid, wahl) {
 }
 
 // ---------- Infocenter ----------
-// Glocke im Kopf: Zahl der offenen Hinweise. Die Fälligkeiten stehen als eine Zeile darin und zählen nicht mit, sonst stünde dort immer etwas.
+// Glocke im Kopf: Zahl der offenen Hinweise. Fälligkeiten gehören nicht hinein, sonst stünde dort immer etwas: Sie haben ihren eigenen Menüpunkt.
 function infoHinweise() {
   if (!D || istUebung()) return []; const l = [];
   if (einst('sicherungAn') === false) l.push({ t: 'Tägliche Sicherung ist ausgeschaltet', x: 'Es wird gerade keine automatische Sicherung angelegt.', k: 'Zu den Sicherungen', z: '#/einstellungen/sicherung' });
@@ -227,10 +232,9 @@ function infoGlocke() {
 function infoZu(fokus) { const e = document.getElementById('infofeld'); if (!e) return; e.remove(); const g = document.getElementById('glocke'); if (g) { g.setAttribute('aria-expanded', 'false'); if (fokus) g.focus(); } }
 function infoAuf() {
   if (document.getElementById('infofeld')) return infoZu(true); if (!D) return;
-  const f = fristenAlle(), g = document.getElementById('glocke'), l = infoHinweise(), e = document.createElement('div'), knopf = function (t, z) { return '<a class="btn klein" href="' + z + '">' + h(t) + '</a>'; };
+  const g = document.getElementById('glocke'), l = infoHinweise(), e = document.createElement('div'), knopf = function (t, z) { return '<a class="btn klein" href="' + z + '">' + h(t) + '</a>'; };
   e.id = 'infofeld'; e.tabIndex = -1; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Infocenter');
-  e.innerHTML = '<h3>Infocenter</h3>' + l.map(function (x) { return '<div class="hinweisbox pruefen"><b>' + h(x.t) + '</b><p>' + h(x.x) + '</p>' + knopf(x.k, x.z) + '</div>'; }).join('') +
-    '<div class="hinweisbox"><b>Fälligkeiten</b><p>' + (f.ueber || f.bald ? mehrzahl(f.ueber, 'Teil', 'Teile') + ' überfällig, ' + f.bald + ' in den nächsten 12 Monaten.' : 'Nichts überfällig oder in den nächsten 12 Monaten fällig.') + '</p><button type="button" class="btn klein" data-a="fristenZeigen">Liste öffnen</button></div>' +
+  e.innerHTML = '<h3>Infocenter</h3>' + (l.length ? '' : '<p class="leer">Keine offenen Hinweise.</p>') + l.map(function (x) { return '<div class="hinweisbox pruefen"><b>' + h(x.t) + '</b><p>' + h(x.x) + '</p>' + knopf(x.k, x.z) + '</div>'; }).join('') +
     '<h4>Letzte Meldungen</h4>' + (MELDUNGEN.length ? '<ul class="verl">' + MELDUNGEN.slice(-12).reverse().map(function (m) { const d = new Date(m.t); return '<li><span>' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()) + '</span><span' + (m.typ === 'fehler' ? ' class="rot"' : '') + '>' + h(m.text) + '</span></li>'; }).join('') + '</ul>' : '<p class="leer">Noch keine.</p>') + '<p class="hinweis">Meldungen seit dem Start von MX Check.</p>';
   g.parentNode.appendChild(e); g.setAttribute('aria-expanded', 'true');
   const r = e.getBoundingClientRect(); if (r.left < 8) e.style.right = 'calc(' + (r.left - 8) + 'px / var(--zoom,1))';

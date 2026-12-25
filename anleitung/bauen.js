@@ -44,7 +44,7 @@ async function bilder(zeigen) {
   // breiter als die übrigen, damit Kästchen, „n.m.“ und Bemerkung zusammen zu sehen sind; in Zeile 3 steht ein Grund, in Zeile 5 eine eigene Bemerkung
   await p.evaluate(([zid, pid]) => { const z = finde('anlagen', zid), pj = pruefjahr(z, '2026'), r = z.melder, setzen = (i, v) => { pj.haken[r[i].id] = Object.assign({}, pj.haken[r[i].id], { 4: v }); }; setzen(2, 'nm'); delete pj.bem[r[2].id]; pj.nmGrund = Object.assign({}, pj.nmGrund, { [r[2].id + '_4']: 'Raum verschlossen' }); setzen(3, null); setzen(4, true); pj.bem[r[4].id] = 'Sockel erneuert'; setzen(5, null); }, [id.z[1], id.p]);
   await p.setViewportSize({ width: 1400, height: 760 }); await hin('#/pruefliste/' + id.z[1] + '/2026/' + id.p); await nimm('pruefliste', { y: 145, height: 400 }, 1400); await p.setViewportSize({ width: BREITE, height: 760 });
-  await hin('#/faelligkeiten'); await nimm('fristen', 700);
+  await hin('#/faelligkeiten'); await p.click('details[data-augrp="frist:' + id.papier + '"] > summary b'); await nimm('fristen', 620); // sonst ist alles zugeklappt
   await hin('#/stunden/' + id.p); await nimm('stunden', 640);
   await hin('#/auftrag/' + id.a); await nimm('auftrag', 640);
   await hin('#/pruefung/' + id.klinik); await p.click('[data-a="pruefungAbschliessen"]'); await nimm('abschliessen', '#dialog');
