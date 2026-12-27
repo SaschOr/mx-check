@@ -788,7 +788,7 @@ function benutzerSetzen(w) {
   benutzerGewechselt();
   return b;
 }
-// Seiten, die von Benutzer-Einstellungen abhängen (Einstellungen, Anordnung der Bereiche), gleich neu zeigen
+// Seiten, die von Benutzer-Einstellungen abhängen (Einstellungen, gemerkte Klapptexte), gleich neu zeigen
 function benutzerGewechselt() { if (D && /^#\/(menu|daten|einstellungen|kunde|pruefung|pruefliste|stunden)/.test(location.hash || '#/menu')) neuZeichnen(); offenBlick(); }
 // Erstes Öffnen (auch nach dem Update auf 1.4.0): Name + Hinweis zur Datensicherung, danach „Was ist neu“
 function hinweisVerstanden() { const b = benutzer(); return b ? !!b.hinweisVerstanden : !!ES.verstandenOhneName; }

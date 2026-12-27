@@ -126,11 +126,11 @@ VIEWS.faelligkeiten = function () {
   return '<h2>Fälligkeiten <small>Automatische Melder nach 10 Jahren, Akkus nach 4 Jahren · überfällig oder in den nächsten 12 Monaten</small> ' + frage('fristen') + '</h2>' +
     '<div class="leiste"><input class="suche" placeholder="Kunde, Ort, TP, Typ …" aria-label="Fälligkeiten durchsuchen" data-filter="fristen" value="' + h(ui.filter.fristen || '') + '"><span class="wahlgr">' + mk('alle', 'Alle Kunden') + mk('meine', 'Nur meine Kunden') + '</span>' + wahlKnoepfe('fristArt', art, [['alles', 'Alles'], ['melder', 'Nur Melder'], ['akku', 'Nur Akkus']]) + (info ? '<span class="hinweis">' + h(info) + '</span>' : '') + '</div>' +
     faellig.map(function (x) {
-      return klappe('frist:' + x.k.id, kopf(x.k.name, x.z, '<a class="klein" href="#/kunde/' + x.k.id + '">zum Kunden</a>', '<button class="btn klein" data-a="bestellliste" data-id="' + x.k.id + '">Bestellliste</button>'), fristenTabelle(x.l) + (x.ohne ? ohneDatumHinweis(x.ohne) : ''));
+      return klappe('frist:' + x.k.id, kopf(x.k.name, x.z, '<a class="klein" href="#/kunde/' + x.k.id + '/fristen">zum Kunden</a>', '<button class="btn klein" data-a="bestellliste" data-id="' + x.k.id + '">Bestellliste</button>'), fristenTabelle(x.l) + (x.ohne ? ohneDatumHinweis(x.ohne) : ''));
     }).join('') +
     (faellig.length ? '<div class="karte augruppe augesamt">' + kopf(weg || f ? 'Gesamt der gezeigten' : 'Gesamt', ges, '', '<span></span>') + '</div>' : '<p class="leer">' + (f ? 'Nichts Fälliges gefunden.' : weg ? 'Bei deinen Kunden ist gerade nichts fällig.' : 'Nichts überfällig oder in den nächsten 12 Monaten fällig.') + '</p>') +
     (ohneDatum.length ? klappe('frist:ohne', '<b>' + mehrzahl(ohneDatum.length, 'Kunde', 'Kunden') + ' ohne Einbaudaten</b>', '<p class="hinweis">Hier ist nichts fällig, aber bei diesen Meldern fehlt das Einbaudatum. MX Check kann sie deshalb nicht mitzählen. <a href="#/einstellungen/meldertypen">Typen ansehen</a></p><table class="liste avz ohnetab"><thead><tr><th>Kunde</th><th class="r">Melder ohne Einbaudatum</th></tr></thead><tbody>' + ohneDatum.map(function (x) {
-      return '<tr><td><a href="#/kunde/' + x.k.id + '">' + h(x.k.name) + '</a></td><td class="r">' + x.ohne + '</td></tr>';
+      return '<tr><td><a href="#/kunde/' + x.k.id + '/zentralen">' + h(x.k.name) + '</a></td><td class="r">' + x.ohne + '</td></tr>';
     }).join('') + '</tbody></table>') : '');
 };
 function fristenTabelle(l) {
@@ -223,6 +223,9 @@ function infoHinweise() {
   if (modus === 'lokal') l.push({ t: 'Daten liegen nur in diesem Browser', x: 'Mit einem Programmordner bleiben sie auch erhalten, wenn der Browser aufgeräumt wird.', k: 'Programmordner wählen', z: '#/einstellungen/ordner' });
   if (exportStufe()) l.push({ t: D.meta.letzterExport ? 'Letzter Export vor ' + exportTage() + ' Tagen' : 'Noch kein Export dieser Daten', x: 'Ein Export ist die Kopie für den Abgleich mit anderen PCs und falls dieser Ordner verloren geht.', k: 'Exportieren', z: '#/daten' });
   if (updateNeuer()) l.push({ t: 'Version ' + updateInfo.version + ' ist verfügbar', x: 'Deine Daten bleiben beim Update erhalten.', k: 'Zu Version & Update', z: '#/einstellungen/update' });
+  // 1.10.0: eine gemeinsame Zeile, nur für die eigenen Kunden und erst zwei Wochen nach dem Ende, damit die Glocke nicht ständig etwas zeigt
+  const m = meineKunden(), p = m ? alle('pruefungen').filter(function (x) { return m[x.kundeId] && finde('kunden', x.kundeId) && endeVorbei(x, 14); }).sort(neuestePruefungZuerst) : [];
+  if (p.length) l.push({ t: nichtAbgeschlossenText(p), x: p.slice(0, 3).map(function (x) { return (p.length > 1 ? pruefungKurz(x) + ', ' : '') + kundeName(x.kundeId); }).join(' · ') + (p.length > 3 ? ' und weitere' : ''), k: p.length > 1 ? 'Zum Hauptmenü' : 'Zur Prüfung', z: p.length > 1 ? '#/menu' : '#/pruefung/' + p[0].id });
   return l;
 }
 function infoGlocke() {

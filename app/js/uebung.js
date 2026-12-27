@@ -123,7 +123,7 @@ const UEB_PRUEFUNG = [
   function () {
     const e = uebStand().export;
     if (e === 'ordner' || e === 'zip') return uebGut('Der Export hat geklappt. Schau jetzt noch in ' + (e === 'zip' ? 'die ZIP-Datei' : 'den Ordner') + ' und öffne das PDF.');
-    return uebFehlt(e ? 'Du hast nur eine einzelne Prüfliste heruntergeladen. Gefragt ist der Bereich „Prüflisten exportieren“ auf der Seite der Inspektion.' : 'Für das Kaufhaus Testlingen wurde noch nichts exportiert.');
+    return uebFehlt(e ? 'Du hast nur eine einzelne Prüfliste heruntergeladen. Gefragt ist „Prüflisten exportieren“ im Tab „Abschluss“ der Inspektion.' : 'Für das Kaufhaus Testlingen wurde noch nichts exportiert.');
   },
   async function () {
     if (!uebStand().austausch) return uebFehlt('Du hast deine Daten noch nicht exportiert. Der Knopf „Daten exportieren“ steht oben unter „Daten“.');

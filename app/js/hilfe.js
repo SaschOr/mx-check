@@ -42,10 +42,10 @@ function hilfeBildZeigen(el) {
 
 // ---------- Fenster ----------
 let hilfeWahl = '';
-// passendes Thema zur Seite, auf der man gerade ist
+// passendes Thema zur Seite, auf der man gerade ist; ui.tab: offener Tab auf Kundenblatt und Prüfung, z. B. „pruefung:akkus“
 function hilfeZurSeite() {
   const t = location.hash.replace(/^#\/?/, '').split('/'), gibt = function (s) { return HILFE.find(function (x) { return (x.seiten || []).indexOf(s) >= 0; }); };
-  const x = gibt(t.slice(0, 2).join('/')) || gibt(t[0]); return x ? x.id : istUebung() ? 'uebung' : 'rundgang';
+  const x = gibt(ui.tab) || gibt(t.slice(0, 2).join('/')) || gibt(t[0]); return x ? x.id : istUebung() ? 'uebung' : 'rundgang';
 }
 function hilfeFenster() {
   let d = document.getElementById('hilfeDialog'); if (d) return d;

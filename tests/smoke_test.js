@@ -28,9 +28,9 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
 
     // alle Ansichten
     const ansichten = ['#/menu', '#/auftraege', '#/mitarbeiter', '#/daten', '#/einstellungen', '#/einstellungen/benutzer', '#/einstellungen/sicherung'];
-    lebend('kunden').forEach(k => ansichten.push('#/kunde/' + k.id));
+    lebend('kunden').forEach(k => ansichten.push('#/kunde/' + k.id, ...['pruefungen', 'zentralen', 'fristen', 'daten'].map(t => '#/kunde/' + k.id + '/' + t)));
     lebend('anlagen').forEach(z => { ansichten.push('#/zentrale/' + z.id, '#/zentrale/' + z.id + '/bearbeiten'); Object.keys(z.pruefjahre || {}).forEach(j => ansichten.push('#/pruefliste/' + z.id + '/' + j)); });
-    lebend('pruefungen').forEach(p => ansichten.push('#/pruefung/' + p.id, '#/stunden/' + p.id));
+    lebend('pruefungen').forEach(p => ansichten.push('#/pruefung/' + p.id, ...['listen', 'akkus', 'stunden', 'abschluss'].map(t => '#/pruefung/' + p.id + '/' + t), '#/stunden/' + p.id));
     lebend('auftraege').forEach(a => { ansichten.push('#/auftrag/' + a.id); if (!a.pruefungId) ansichten.push('#/stunden/' + a.id); });
     let text = ''; const auffaellig = [];
     for (const h of ansichten) {
@@ -56,13 +56,13 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     const anzahl = { zip: 0, xlsx: 0, pdf: 0, stunden: 0 }, falsch = [];
     for (const p of lebend('pruefungen')) {
       const zs = lebend('anlagen').filter(z => z.kundeId === p.kundeId);
-      await geh('#/pruefung/' + p.id);
+      await geh('#/pruefung/' + p.id + '/abschluss');
       const zip = await laden('[data-a="exportZip"]', 'pruefung_' + p.id), inhalt = await zipText(zip.b); anzahl.zip++;
       zs.forEach(z => { if (!inhalt.includes(z.tp)) falsch.push('Zip ' + p.id + ' ohne ' + z.tp); });
-      const st = await laden('[data-a="exportStundenPruefung"]', 'stunden_' + p.id), stText = await zipText(st.b); anzahl.stunden++;
+      await geh('#/pruefung/' + p.id + '/stunden'); const st = await laden('[data-a="exportStundenPruefung"]', 'stunden_' + p.id), stText = await zipText(st.b); anzahl.stunden++;
       D.auftraege.filter(a => a.pruefungId === p.id).forEach(a => { if (!stText.includes(a.auftragsnummer)) falsch.push('Stunden ' + p.id + ' ohne ' + a.auftragsnummer); });
       for (const z of zs) {
-        await geh('#/pruefung/' + p.id); await page.$eval('[data-a="prueflisteOeffnen"][data-z="' + z.id + '"]', b => b.click()); await page.waitForTimeout(100); await H.fensterZu(page);
+        await geh('#/pruefung/' + p.id + '/listen'); await page.$eval('[data-a="prueflisteOeffnen"][data-z="' + z.id + '"]', b => b.click()); await page.waitForTimeout(100); await H.fensterZu(page);
         const zeilen = await page.$$eval('table.pruef tbody tr', t => t.length); if (zeilen < z.melder.length) falsch.push('Prüfliste ' + z.name + ': ' + zeilen + ' von ' + z.melder.length + ' Zeilen');
         const x = await laden('[data-a="exportPLxlsx"]', 'pl_' + p.id), xt = await zipText(x.b); anzahl.xlsx++;
         z.melder.forEach(r => { if (r.ort && !xt.includes(r.ort)) falsch.push('Excel ' + z.name + ' ohne „' + r.ort + '“'); });

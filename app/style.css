@@ -155,7 +155,7 @@ dialog .feld{margin-bottom:8px}
 .toastknoepfe{display:flex;gap:6px;align-items:center;flex:none}
 .toastzu{background:none;border:0;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.85}.toastzu:hover{opacity:1}
 details summary{cursor:pointer}
-@media print{header,.noprint,.leiste,.kopfzeile,.berpfeil{display:none!important}main{padding:0}body{background:#fff}
+@media print{header,.noprint,.leiste,.kopfzeile,.ktabs,.knapp .btn{display:none!important}.drucktitel{display:block;font-size:16px;font-weight:600;margin:8px 0}main{padding:0}body{background:#fff}
 /* 1.9.0: Browser drucken keine Hintergründe, weiße Schrift käme blass: Spaltenköpfe dunkel auf weiß mit kräftiger Linie */
 .liste th,.liste.pruef th,table.stdblatt thead th,.plan2 thead th,.plan2 thead th.wer{background:#fff!important;color:#111!important;font-weight:700!important;border-bottom:2px solid #333!important}.liste th button.sortier{font-weight:700}#infofeld{display:none}}
 /* Ausdruck der Planung: A4 quer, ohne Farben; das Blatt liegt nur während des Druckens in der Seite */
@@ -298,10 +298,8 @@ label.link{cursor:pointer;color:var(--blau)}
 .hinweisbox.ok>b{color:var(--ok-titel)}
 .hinweisbox p{margin:4px 0}
 .hinweisbox label{display:block;margin-bottom:4px}
-.hinweisbox label small,.hinweisbox .hw small,.hinweisbox .hinweis{color:var(--text2)}
+.hinweisbox label small,.hinweisbox .hinweis{color:var(--text2)}
 .hinweisbox textarea{width:100%;background:#fff;border:1px solid var(--info-rand);border-radius:6px;padding:6px;font:inherit;resize:vertical}
-.hinweisbox.lesen .hw{margin-top:6px}
-.hinweisbox .hwtext{white-space:pre-wrap}
 table.stdblatt .agsum{color:var(--text3);font-weight:400}
 .updfenster{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center}
 .updbox{background:#fff;border-radius:12px;padding:18px 22px;min-width:360px;max-width:560px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
@@ -461,7 +459,6 @@ html.dunkel .toast.hinweis{background:#4a3c10;color:#fde68a}
 html.dunkel #lokalBand{background:#3b1818;border-color:#7f1d1d;border-left-color:#ef4444;color:#fecaca}
 
 /* 1.5.0: Prüfstand einfrieren – Stufe Erledigt (grün, selten), schreibgeschützte Felder, Abweichungsliste */
-.hinweisbox.standbox .leiste{margin:6px 0 2px}
 fieldset.nurlesen{border:0;padding:0;margin:0;min-width:0}
 /* 1.5.0-vorab.2: gesperrte Felder sichtbar grau (Prüfungskopf, Prüflisten-Kopf, Bemerkung, Haken) */
 html fieldset.nurlesen[disabled] input,html fieldset.nurlesen[disabled] select,html .qkopf td.nurlesen input,html input.gesperrt,html input.gesperrt:focus{background:#eceef1;color:#535962;border-color:#d4d7dd;opacity:1;cursor:not-allowed;outline:none;box-shadow:none}
@@ -517,19 +514,31 @@ header.enger .marke .version,header.enger .benutzerknopf span{display:none}
 header.enger nav a{padding:16px 7px}
 header.enger .btn.fb{margin-right:0}
 header.winzig nav a{font-size:12px;padding:17px 4px}
-/* Bereiche auf Kundenblatt und Prüfung: einklappen und mit den Pfeilen verschieben */
-.bereich{margin:20px 0 0}
-.berkopf{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rand);padding-bottom:4px;margin-bottom:8px}
-.berkopf h3{margin:0;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
-.berkopf h3 small{font-weight:400;color:var(--text3);font-size:13px}
-.berschalter{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:2px 6px 2px 0;border-radius:6px;text-align:left}
-.berschalter svg{width:16px;height:16px;flex:none;transition:transform .12s}
-.berschalter[aria-expanded="false"] svg{transform:rotate(-90deg)}
-.berpfeil{border:1px solid transparent;background:none;color:var(--text3);cursor:pointer;width:28px;height:28px;border-radius:6px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.berpfeil svg{width:16px;height:16px}
-.berpfeil:hover:not(:disabled){border-color:var(--rand);color:var(--text)}
-.berpfeil:disabled{opacity:.3;cursor:default}
-.bereich h4{margin:16px 0 6px;font-size:14px}
+/* Tabs auf Kundenblatt und Prüfung (1.10.0): bleiben beim Scrollen oben, rechts der Knopf „Stundenblatt“ */
+.ktabs{position:sticky;top:calc(52px + var(--band,0px));z-index:5;background:#fafafa;margin:8px 0 12px;padding-top:4px;align-items:center;flex-wrap:wrap}
+.ktabs .tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ktabs .anz{color:var(--text3);font-weight:400;font-size:13px}
+.ktabs .stdknopf{margin-left:auto;font-weight:600}
+.stdknopf{display:inline-flex;align-items:center;gap:6px}.stdknopf svg{width:16px;height:16px}
+.stdname{margin-left:-2px}
+@media (max-width:1040px){.stdname{display:none}}
+.ueberfaellig{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:10px;font-size:12px;font-weight:600;line-height:18px;background:#fee2e2;color:#991b1b}
+.tabinhalt :is(a,button,input,select,textarea){scroll-margin-top:110px}
+.tabteil{margin:0 0 24px}
+.tabteil>h3{margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid var(--rand)}
+.tabteil>h3 small{font-weight:400;color:var(--text3);font-size:13px;margin-left:6px}
+.tabteil h4{margin:16px 0 6px;font-size:14px}
+.teamzeile{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;margin:0 0 20px}
+.teamzeile .btn{margin-left:auto}
+.offentab td:first-child{width:160px}
+.qfrueher{margin:8px 0 4px;font-size:13px;color:var(--text2)}.qfrueher+.quartale{margin-bottom:12px}
+.kundenkarte .kwarn{color:var(--pruefen-titel);font-weight:600}
+@media screen{.drucktitel{display:none}}
+/* Hinweis in einer Zeile: Titel, Text, rechts der Knopf */
+.knapp{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:5px 12px;margin:6px 0}
+.knapp>.btn{margin-left:auto}
+.knapp.hwbox{flex-wrap:nowrap}.hwbox>b{flex:none}.hwbox .hwkurz{flex:1;min-width:0;font-size:inherit;color:inherit}.hwbox .btn{flex:none}
+.hwkurz.passt>summary{cursor:default}.hwkurz.passt .hwmehr{display:none}
 .hinweisneu{margin:4px 0 8px}
 .hinweisneu .btn{padding-left:0}
 h2 .tag{font-weight:400;vertical-align:4px;margin-left:4px}
@@ -547,9 +556,10 @@ tr.gruppe2 td{background-image:linear-gradient(var(--gruppe),var(--gruppe))}
 .plleiste{position:sticky;top:calc(52px + var(--band,0px));z-index:6;background:#fafafa;border-bottom:1px solid var(--rand);padding:8px 0;margin:8px 0 0}
 .plleiste .leiste{margin:0;gap:6px 8px}
 .plstand{display:flex;align-items:center;gap:10px;margin-right:8px}
-.plstand .balken{width:120px}
-.plleiste .schub{margin-left:auto}
-.plleiste .suche{min-width:200px;width:220px}
+.plstand .balken{width:80px}
+.plleiste .plrechts{margin-left:auto;display:flex;gap:8px}
+.plleiste .suche{min-width:160px;width:180px}
+@media (max-width:1399px){.plstand .balken{display:none}}
 .tabwrap.seite{overflow:visible;max-height:none;border-radius:0}
 .tabwrap.seite table.liste{overflow:visible;border-collapse:separate;border-spacing:0}
 .tabwrap.seite .liste th{top:var(--plkopf,52px);z-index:5}
@@ -857,7 +867,8 @@ html.dunkel .btn.loeschen:hover{background:#321315}
 html.dunkel .matab tr.maneu td{background:#202226}
 html.dunkel .matab input.kz.doppelt{background:#4f451e}
 html.dunkel #lokalBand{background:#3b1818;border-bottom:1px solid #943c3c;color:#e38585}
-html.dunkel .plleiste{background:#121316}
+html.dunkel .plleiste,html.dunkel .ktabs{background:#121316}
+html.dunkel .ueberfaellig{background:#3b1818;color:#f19a9a}
 html.dunkel .ksuche input{background:#1c1c1c}
 html.dunkel .kliste{background:#23262d;border-color:#4a4f58}
 html.dunkel .kliste a:hover,html.dunkel .suchtreffer a:hover{background:#30343c}

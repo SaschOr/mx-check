@@ -31,21 +31,22 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   const st1 = await page.evaluate(([z, j, r]) => { const pj = MXApp.daten.anlagen.find(x => x.id === z).pruefjahre[j]; return { v: pj.haken[r], s: pj.stempel }; }, [P.z, P.jahr, knoepfe[0]]);
   ok(st1.v && st1.v[P.q] === true && Object.keys(st1.s || {}).some(k => k.indexOf('h|' + knoepfe[0]) === 0), 'Haken mit Zeitstempel gesetzt');
   // 2. Abschließen
-  await geh(page, '#/pruefung/' + P.id); await page.screenshot({ path: OUT + '/1_pruefung_offen.png', fullPage: false });
+  await geh(page, '#/pruefung/' + P.id + '/abschluss'); await page.screenshot({ path: OUT + '/1_pruefung_offen.png', fullPage: false });
   await klick(page, '[data-a="pruefungAbschliessen"]'); await page.screenshot({ path: OUT + '/2_abschliessen_dialog.png' }); await dlgOk(page);
   const pa = await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(x => x.id === id); return { status: p.status, stand: !!p.stand, n: p.stand && p.stand.zentralen.length }; }, P.id);
   ok(pa.status === 'abgeschlossen' && pa.stand, 'Abschließen friert ein ' + JSON.stringify(pa));
   await page.screenshot({ path: OUT + '/3_pruefung_abgeschlossen.png' });
-  ok(await page.$('fieldset.nurlesen[disabled]') !== null && await page.$('[data-a="pruefungWiederOeffnen"]') !== null, 'Prüfung schreibgeschützt + Knopf Wieder öffnen');
+  ok(!await page.$('[data-a="pruefungAbschliessen"]') && await page.$('[data-a="pruefungWiederOeffnen"]') !== null, 'Prüfung schreibgeschützt + Knopf Wieder öffnen');
+  await geh(page, '#/pruefung/' + P.id + '/stunden'); ok(await page.$('.teamzeile') !== null && !await page.$('[data-a="teamAendern"]'), 'Zeitraum und Team nur zum Ansehen'); await geh(page, '#/pruefung/' + P.id + '/listen');
   await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
   const vorText = await main(page);
-  ok((await page.$$('button.haken[data-a="haken"]')).length === 0 && /Abgeschlossen – Stand/.test(vorText), 'Prüfliste abgeschlossen: keine Haken-Knöpfe, Hinweis');
+  ok((await page.$$('button.haken[data-a="haken"]')).length === 0 && /Abgeschlossen am /.test(vorText), 'Prüfliste abgeschlossen: keine Haken-Knöpfe, Hinweis');
   await page.screenshot({ path: OUT + '/4_pruefliste_abgeschlossen.png' });
   // Export-Daten des eingefrorenen Stands (über die Ansicht: Zeilen der Tabelle)
   const zeilenVor = await page.$$eval('table.pruef tbody tr', t => t.map(r => r.innerText).join('\n'));
   // 3. Zentrale ändern (wie neuer Report): ersten Melder entfernen, neuen anhängen, Ort ändern
   const weg = await page.evaluate(z => { const a = MXApp.daten.anlagen.find(x => x.id === z); const w = a.melder.shift(); a.melder.push(Object.assign({}, a.melder[0], { id: 'M-neu-test', melder: '99', ort: 'NEU' })); a.melder[0].ort = 'GEÄNDERT'; a.geaendert = Date.now(); return w.id; }, P.z);
-  await geh(page, '#/pruefung/' + P.id); await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
+  await geh(page, '#/pruefung/' + P.id + '/listen'); await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
   const zeilenNach = await page.$$eval('table.pruef tbody tr', t => t.map(r => r.innerText).join('\n'));
   ok(zeilenVor === zeilenNach && zeilenVor.length > 0, 'Eingefrorene Prüfliste bleibt nach Änderung der Zentrale gleich');
   // Export (Excel) der eingefrorenen Prüfliste
@@ -65,7 +66,7 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   const pw = await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(x => x.id === id); return { status: p.status, stand: !!p.stand }; }, P.id);
   ok(pw.status === 'offen' && pw.stand, 'Wieder öffnen (Standard): offen, Stand bleibt');
   await page.screenshot({ path: OUT + '/7_pruefung_wieder_offen.png' });
-  await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
+  await geh(page, '#/pruefung/' + P.id + '/listen'); await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
   const zeilenWo = await page.$$eval('table.pruef tbody tr', t => t.length);
   ok(zeilenWo === P.n, 'Wieder geöffnet: eingefrorene Melderliste (' + zeilenWo + ' Zeilen)');
   ok(await page.$('button.haken[data-r="' + weg + '"]') !== null, 'Wieder geöffnet: entfernter Melder noch abhakbar');
@@ -73,7 +74,7 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   const spiegel = await page.evaluate(([id, z, j, r, q]) => { const p = MXApp.daten.pruefungen.find(x => x.id === id); const e = p.stand.zentralen.find(x => x.id === z); const a = MXApp.daten.anlagen.find(x => x.id === z); return [(e.pj.haken[r] || {})[q], (a.pruefjahre[j].haken[r] || {})[q], !!(e.pj.stempel || {})['h|' + r + '|' + q]]; }, [P.id, P.z, P.jahr, knoepfe[2], P.q]);
   ok(spiegel[0] === true && spiegel[1] === true && spiegel[2], 'Haken geht in Stand und Zentrale ' + JSON.stringify(spiegel));
   // 6. erneut abschließen → Stand behält alte Melder
-  await geh(page, '#/pruefung/' + P.id); await klick(page, '[data-a="pruefungAbschliessen"]'); await dlgOk(page);
+  await geh(page, '#/pruefung/' + P.id + '/abschluss'); await klick(page, '[data-a="pruefungAbschliessen"]'); await dlgOk(page);
   const pa2 = await page.evaluate(([id, z]) => { const p = MXApp.daten.pruefungen.find(x => x.id === id); return { status: p.status, n: p.stand.zentralen.find(x => x.id === z).melder.length }; }, [P.id, P.z]);
   ok(pa2.status === 'abgeschlossen' && pa2.n === P.n, 'Erneut abgeschlossen mit eingefrorenem Melderstand');
   // 7. Wieder öffnen → aktuellen Aufbau übernehmen
@@ -84,7 +85,7 @@ const main = page => page.evaluate(() => document.querySelector('#main').innerTe
   ok(/1 Zeile kommt dazu, 1 Zeile fällt weg/.test(frage), 'Rückfrage zeigt dazu/weg: ' + (frage.match(/\d+ Zeilen? komm\w+ dazu, \d+ Zeilen? f\w+ weg/) || [''])[0]);
   await dlgOk(page);
   const pa3 = await page.evaluate(id => { const p = MXApp.daten.pruefungen.find(x => x.id === id); return { status: p.status, stand: !!p.stand }; }, P.id);
-  ok(pa3.status === 'offen' && !pa3.stand, 'Aufbau übernommen: Stand verworfen, offen');
+  ok(pa3.status === 'offen' && !pa3.stand, 'Aufbau übernommen: Stand verworfen, offen'); await geh(page, '#/pruefung/' + P.id + '/listen');
   await klick(page, '[data-a="prueflisteOeffnen"][data-z="' + P.z + '"]');
   const hk = await page.evaluate(([z, j, r, q]) => (MXApp.daten.anlagen.find(x => x.id === z).pruefjahre[j].haken[r] || {})[q], [P.z, P.jahr, knoepfe[1], P.q]);
   ok(hk === true && await page.$('button.haken.an[data-r="' + knoepfe[1] + '"]') !== null && await page.$('button.haken[data-r="M-neu-test"]') !== null, 'Haken je Melder erhalten, neuer Melder da');

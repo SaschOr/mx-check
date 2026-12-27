@@ -74,7 +74,7 @@ AKT.zentraleLoeschen = function (b) {
   const z = finde('anlagen', b.dataset.id); const au = alle('auftraege').filter(function (a) { return a.zentraleId === z.id; });
   const jahre = Object.keys(z.pruefjahre || {}).filter(function (j) { return Object.keys((z.pruefjahre[j] || {}).haken || {}).length; }).sort();
   loeschDialog('Zentrale löschen?', [mehrzahl(z.melder.length, 'Zeile', 'Zeilen') + ' im Aufbau', jahre.length ? 'Prüflisten ' + jahre.join(', ') + ' mit allen Haken' : 'keine ausgefüllten Prüflisten'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'Auftrag', 'Aufträge') + ' dieser Zentrale (' + stdKurz(summen(au).ist) + ')'] : []), [zKurztitel(z), kundeName(z.kundeId) + (z.tp ? ' · ' + z.tp : '')], function () {
-    inPapierkorb(z); speichern(); toast('Zentrale „' + zKurztitel(z) + '“ in den Papierkorb verschoben.', 'ok'); location.hash = '#/kunde/' + z.kundeId;
+    inPapierkorb(z); speichern(); toast('Zentrale „' + zKurztitel(z) + '“ in den Papierkorb verschoben.', 'ok'); location.hash = '#/kunde/' + z.kundeId + '/zentralen';
   });
 };
 AKT.zeileNeu = function (b) { const z = finde('anlagen', b.dataset.id); z.melder.push({ id: 'M-' + uid(), art: 'manuell', relais: '', stgrp: '', gruppe: '', melder: '', typ: '', einbau: '', ebene: '', ort: '', modul: '', loop: '', adresse: '', bemerkung: '', dazuT: Date.now() }); feldStempel(z, 'aufbau'); touch(z); neuZeichnen(); };
@@ -109,14 +109,16 @@ AKT.pruefungNeu = function (b) {
   $('#dPArt').onchange = zeigen; $('#dPBeginn').onchange = function () { $('#dPEnde').min = this.value; }; zeigen();
 };
 function teamGeaendert(p) { feldStempel(p, ['mitarbeiter', 'teamVorschlag']); touch(p); }
-AKT.teamPasst = function (b) { const p = finde('pruefungen', b.dataset.id); delete p.teamVorschlag; teamGeaendert(p); neuZeichnen(); };
+AKT.teamPasst = function (b) { const p = finde('pruefungen', b.dataset.id); delete p.teamVorschlag; if (p.beginn) ui.teamAuf = ''; teamGeaendert(p); neuZeichnen(); };
+AKT.teamAendern = function (b) { ui.teamAuf = b.dataset.id; neuZeichnen(); const f = $('[data-bereich="pruefung:team"] select'); if (f) f.focus({ preventScroll: true }); };
+AKT.teamFertig = function () { ui.teamAuf = ''; neuZeichnen(); const f = $('[data-a="teamAendern"]'); if (f) f.focus({ preventScroll: true }); };
 AKT.teamLeeren = function (b) { const p = finde('pruefungen', b.dataset.id); p.mitarbeiter = []; delete p.teamVorschlag; teamGeaendert(p); neuZeichnen(); };
 AKT.pruefungLoeschen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const au = auftraegeDerPruefung(p).alle;
   loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten']), null, function () {
     // „Geprüft durch“ kommt aus den Aufträgen der Prüfung und bliebe ohne sie leer
     if (!eingefroren(p)) zentralenVon(p.kundeId).forEach(function (z) { if ((z.pruefjahre || {})[p.jahr]) geprueftFestschreiben(D, z, z.pruefjahre[p.jahr], p.jahr, p.quartal); });
-    inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId;
+    inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId + '/pruefungen';
   });
 };
 // ---------- 1.5.0: Prüfung abschließen (Stand einfrieren) / wieder öffnen ----------
@@ -335,7 +337,7 @@ AKT.abschliessen = function (b) { const a = finde('auftraege', b.dataset.id); a.
 AKT.auftragLoeschen = function (b) {
   const a = finde('auftraege', b.dataset.id);
   loeschDialog('Auftrag ' + (a.auftragsnummer || '(ohne Nummer)') + ' löschen?', [a.zeiten.length ? mehrzahl(a.zeiten.length, 'Zeiteintrag', 'Zeiteinträge') + ' mit ' + stdKurz(ist(a)) : 'keine erfassten Zeiten'], null, function () {
-    inPapierkorb(a); speichern(); location.hash = '#/kunde/' + a.kundeId;
+    inPapierkorb(a); speichern(); location.hash = '#/kunde/' + a.kundeId + '/pruefungen';
   });
 };
 AKT.maVomAuftrag = function (b) {
@@ -345,7 +347,7 @@ AKT.maVomAuftrag = function (b) {
 };
 AKT.maVonPruefung = function (b) { const p = finde('pruefungen', b.dataset.id); p.mitarbeiter = (p.mitarbeiter || []).filter(function (m) { return m !== b.dataset.m; }); delete p.teamVorschlag; teamGeaendert(p); neuZeichnen(); };
 AKT.teamUebernehmen = function (b) { const a = finde('auftraege', b.dataset.id); const p = finde('pruefungen', a.pruefungId); (p.mitarbeiter || []).forEach(function (m) { maDazu(a, m); }); touch(a); neuZeichnen(); };
-AKT.kontaktNeu = function (b) { const k = finde('kunden', b.dataset.id); k.kontakte = k.kontakte || []; k.kontakte.push({ id: uid(), name: '', funktion: '', telefon: '', email: '', dazuT: Date.now() }); berOffenSetzen('kunde:daten', true); touch(k); neuZeichnen(); const f = $$('[data-kontakt$=":name"]').pop(); if (f) f.focus(); };
+AKT.kontaktNeu = function (b) { const k = finde('kunden', b.dataset.id); k.kontakte = k.kontakte || []; k.kontakte.push({ id: uid(), name: '', funktion: '', telefon: '', email: '', dazuT: Date.now() }); touch(k); neuZeichnen(); const f = $$('[data-kontakt$=":name"]').pop(); if (f) f.focus(); };
 AKT.kontaktWeg = function (b) { const k = finde('kunden', b.dataset.id); const c = k.kontakte[+b.dataset.i]; if (c && (c.name || c.telefon) && !confirm('Ansprechpartner „' + (c.name || c.telefon) + '“ entfernen?')) return; k.kontakte.splice(+b.dataset.i, 1); if (c) (k.kontakteWeg = k.kontakteWeg || {})[c.id] = Date.now(); touch(k); neuZeichnen(); };
 // Export (1.4.0): Kürzel des Benutzers im Dateinamen; ohne Namen wird beim ersten Export einmal gefragt
 AKT.datenExport = function () {
@@ -814,7 +816,7 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
     // Hat ein anderer Tab in der Zwischenzeit etwas geändert, stimmen die Antworten vielleicht nicht mehr → neu fragen
     if (weg !== finde('kunden', weg.id) || ziel !== finde('kunden', ziel.id) || weg.geloescht || ziel.geloescht || kundenPlan(weg, ziel, w).offen(w)) { toast('Die Daten haben sich inzwischen geändert oder eine Antwort fehlt. Bitte noch einmal prüfen.', 'fehler'); return kundeZusammenDialog(weg.id, ziel.id, w); }
     kundenZusammenAusfuehren(weg, ziel, w); await jetztSpeichern();
-    if (location.hash === '#/kunde/' + weg.id) location.hash = '#/kunde/' + ziel.id; else neuZeichnen();
+    if (location.hash.split('/')[2] === weg.id) location.hash = '#/kunde/' + ziel.id; else neuZeichnen();
     toast('„' + wName + '“ mit „' + zNam + '“ zusammengeführt. Sicherung: ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'Downloads (' + gesichert + ')') + '.', 'ok');
   });
   const neu = function (a, b, w) { const d = $('#dialog'); d.onclose = null; d.close(); kundeZusammenDialog(a, b, w); };
@@ -835,7 +837,7 @@ document.addEventListener('click', function (e) {
   const b = e.target.closest('[data-a]'); if (!b || (!D && OHNE_DATEN.indexOf(b.dataset.a) < 0)) return;
   const f = AKT[b.dataset.a]; if (f) { e.preventDefault(); Promise.resolve(f(b, e)).catch(function (err) { console.error(err); toast('Fehler: ' + err.message, 'fehler'); }); }
 });
-document.addEventListener('toggle', function (e) { if (!e.target.matches) return; if (e.target.matches('details[data-gw]')) ui.gwOffen = e.target.open; if (e.target.matches('details[data-klappe]')) { const k = e.target.dataset.klappe; if (e.target.open !== berOffen(k, e.target.dataset.std === '1')) berOffenSetzen(k, e.target.open); plMessen(); } if (e.target.matches('details[data-augrp]')) { const t = e.target; if (t.open === (t.dataset.std === '1')) delete ui.auOffen[t.dataset.augrp]; else ui.auOffen[t.dataset.augrp] = t.open; } }, true);
+document.addEventListener('toggle', function (e) { if (!e.target.matches) return; if (e.target.matches('details[data-gw]')) ui.gwOffen = e.target.open; if (e.target.matches('details[data-klappe]')) { const k = e.target.dataset.klappe; if (e.target.open !== berOffen(k, e.target.dataset.std === '1')) berOffenSetzen(k, e.target.open); plMessen(); } if (e.target.matches('details[data-augrp]')) { const t = e.target; if (t.open === (t.dataset.std === '1')) delete ui.auOffen[t.dataset.augrp]; else ui.auOffen[t.dataset.augrp] = t.open; if (t.matches('.hwkurz')) hinweisMessen(); } }, true);
 let filterTimer = null;
 document.addEventListener('input', function (e) {
   const el = e.target;
