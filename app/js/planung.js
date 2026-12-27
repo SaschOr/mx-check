@@ -134,8 +134,8 @@ window.addEventListener('resize', function () { if (D) planMessen(); });
 
 // ---------- Aktionen ----------
 function planOffen(id) { const p = finde('pruefungen', id); return p && !p.geloescht && !eingefroren(p) ? p : null; }
-AKT.planAnlegen = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { an: true }); delete p.plan.spaeter; berOffenSetzen('pruefung:plan', true); touch(p); neuZeichnen(); const f = $('.plan2 button.z'); if (f) f.focus({ preventScroll: true }); };
-AKT.planSpaeter = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { spaeter: true }); berOffenSetzen('pruefung:planspaeter', false); touch(p); neuZeichnen(); const f = $('[data-bereich="pruefung:planung"] .berschalter'); if (f) f.focus({ preventScroll: true }); };
+AKT.planAnlegen = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { an: true }); delete p.plan.spaeter; berOffenSetzen('pruefung:plan', true); feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('.plan2 button.z'); if (f) f.focus({ preventScroll: true }); };
+AKT.planSpaeter = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { spaeter: true }); berOffenSetzen('pruefung:planspaeter', false); feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('[data-bereich="pruefung:planung"] .berschalter'); if (f) f.focus({ preventScroll: true }); };
 AKT.planTag = function (b) { const p = planOffen(b.dataset.id); if (!p) return; planSetzen(p, b.dataset.ma, b.dataset.d, b.getAttribute('aria-pressed') !== 'true'); speichern(); neuZeichnen(); };
 function planSetzen(p, ma, d, soll) {
   const da = D.planung.filter(function (e) { return e.pruefungId === p.id && e.kat === 'geplant' && e.mitarbeiterId === ma && e.datum === d; }), an = da.filter(function (e) { return !e.geloescht; });
@@ -168,12 +168,12 @@ document.addEventListener('pointerup', function () {
 document.addEventListener('pointercancel', function () { planZugZeigen([]); planZug = null; });
 document.addEventListener('keydown', function (e) { if (planZug && e.key === 'Escape') { e.preventDefault(); planZugZeigen([]); planZug = null; } });
 AKT.planWoche = function (b) { const p = planOffen(b.dataset.id); if (p) planBis(p, planTagPlus(planDaten(p).bis, PLAN_WOCHE)); };
-function planBis(p, bis) { const x = planDaten(p); if (bis > planTagPlus(x.von, PLAN_MAX_TAGE)) { toast('Eine Planung geht höchstens über ein Jahr.', 'fehler'); return neuZeichnen(); } p.plan = Object.assign({}, p.plan, { bis: bis }); touch(p); neuZeichnen(); }
+function planBis(p, bis) { const x = planDaten(p); if (bis > planTagPlus(x.von, PLAN_MAX_TAGE)) { toast('Eine Planung geht höchstens über ein Jahr.', 'fehler'); return neuZeichnen(); } p.plan = Object.assign({}, p.plan, { bis: bis }); feldStempel(p, 'plan'); touch(p); neuZeichnen(); }
 function planZeitraumSetzen(el) {
   const t = el.dataset.plan.split(':'), p = planOffen(t[0]), w = el.value; if (!p || !planDatumOk(w)) return; // Jahr noch nicht fertig getippt
   const x = planDaten(p); if (t[1] === 'bis' ? w < x.von : w > x.bis) { toast('„bis“ liegt vor „von“.', 'fehler'); return neuZeichnen(); }
   if (t[1] === 'bis') planBis(p, w); else if (x.bis > planTagPlus(w, PLAN_MAX_TAGE)) { toast('Eine Planung geht höchstens über ein Jahr.', 'fehler'); return neuZeichnen(); }
-  else { p.plan = Object.assign({ bis: x.bis }, p.plan, { von: w }); touch(p); neuZeichnen(); }
+  else { p.plan = Object.assign({ bis: x.bis }, p.plan, { von: w }); feldStempel(p, 'plan'); touch(p); neuZeichnen(); }
   const y = planDaten(p)[t[1]]; if (planOffen(t[0]) && y !== w && (t[1] === 'bis' ? y > w : y < w) && (p.plan || {})[t[1]] === w) toast('Der Zeitraum bleibt ' + (t[1] === 'bis' ? 'bis ' : 'ab ') + de(y) + ', weil dort noch etwas eingetragen ist.', 'hinweis');
 }
 AKT.planLuecke = function (b) { const k = b.dataset.k; if (ui.planAuf[k]) delete ui.planAuf[k]; else ui.planAuf[k] = true; neuZeichnen(); const f = $('[data-a="planLuecke"][data-k="' + CSS.escape(k) + '"]'); if (f) f.focus({ preventScroll: true }); };

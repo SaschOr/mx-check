@@ -178,6 +178,22 @@ function summen(list) {
   return { rz: rz, ist: i, prozent: rz ? Math.round(i / rz * 100) : 0 };
 }
 function belastungKlasse(p) { return p > 100 ? 'ueber' : p > 85 ? 'knapp' : ''; } // gleiche Farben für Auftrag und Summen (1.2.1)
+// Gelöschter Kunde, an dem danach noch gearbeitet wurde (1.9.1, siehe geloeschteKundenHolen): Hinweis im Hauptmenü und auf dem Kundenblatt
+function wiederDaHtml(k) {
+  const l = k ? [k] : alle('kunden').filter(function (x) { return x.wiederDa; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'de'); }); if (!l.length || !l[0].wiederDa) return '';
+  return '<div class="hinweisbox pruefen maaehnlich"><b>Bitte prüfen: ' + (k ? 'Dieser Kunde war gelöscht und ist wieder da.' : l.length === 1 ? 'Ein gelöschter Kunde ist wieder da.' : l.length + ' gelöschte Kunden sind wieder da.') + '</b>' + l.map(function (x) {
+    return '<div class="mapaar"><span>' + (k ? '' : '<a href="#/kunde/' + x.id + '"><b>' + h(x.name) + '</b></a><br>') + '<small class="hinweis">Er wurde gelöscht, aber ' + h(x.wiederDa.was) + ' hat noch jemand gearbeitet. Damit nichts verloren geht, wurde alles wiederhergestellt.</small></span> <button class="btn klein" data-a="wiederDaOk" data-id="' + x.id + '">Kunde behalten</button> <button class="btn klein dezent" data-a="kundeLoeschen" data-id="' + x.id + '">Kunde löschen …</button></div>';
+  }).join('') + '</div>';
+}
+// Mehrere Prüfungen im selben Quartal (1.9.1): Zusammenführen anbieten, nie von selbst
+function pruefungDoppeltHtml(kid) {
+  const l = pruefungenVon(kid).sort(function (a, b) { return prNr(b) - prNr(a) || (a.id < b.id ? -1 : 1); }), paare = [];
+  l.forEach(function (a, i) { l.slice(i + 1).forEach(function (b) { if (prNr(a) === prNr(b) && (a.nichtGleich || []).indexOf(b.id) < 0 && (b.nichtGleich || []).indexOf(a.id) < 0) paare.push([a, b]); }); }); if (!paare.length) return '';
+  return '<div class="hinweisbox pruefen maaehnlich"><b>Bitte prüfen: Vielleicht dieselbe Prüfung, doppelt angelegt?</b>' + paare.map(function (p) {
+    return '<div class="mapaar"><span>' + p.map(function (x) { return '<a href="#/pruefung/' + x.id + '"><b>' + h(pruefungKurz(x)) + '</b></a> <small class="hinweis">(' + h(pruefungUmfang(x)) + ')</small>'; }).join(' und ') + '</span> <button class="btn klein" data-a="pruefungZusammen" data-id="' + p[0].id + '" data-ziel="' + p[1].id + '">Zusammenführen …</button> <button class="btn klein dezent" data-a="pruefungNichtGleich" data-id="' + p[0].id + '" data-ziel="' + p[1].id + '">Sind verschiedene Prüfungen</button></div>';
+  }).join('') + '</div>';
+}
+function pruefungUmfang(p) { const au = auftraegeDerPruefung(p).alle; return [p.status, p.beginn ? de(p.beginn) + (p.ende && p.ende !== p.beginn ? ' – ' + de(p.ende) : '') : 'ohne Zeitraum', mehrzahl(au.length, 'Auftrag', 'Aufträge') + (au.length ? ' mit ' + stdKurz(summen(au).ist) : '')].join(', '); }
 function belastungsBalken(a, ohneZahl) {
   const r = Number(a.richtzeit) || 0, i = ist(a); const p = r ? Math.round(i / r * 100) : 0;
   return '<div class="belastung ' + belastungKlasse(p) + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' + (r && ohneZahl ? '' : '<small>' + (r ? (p > 100 ? ICONS.warnung : '') + p + ' %' : 'keine Richtzeit') + '</small>');
@@ -221,7 +237,7 @@ VIEWS.menu = function () {
     '<button class="btn primaer" data-a="kundeNeuDialog">+ Neuen Kunden anlegen</button></div>' +
     (anzahl ? '<div class="leiste kundenwahl">' + wahl('alle', 'Alle Kunden') + wahl('meine', 'Nur meine Kunden') + wahl('offen', 'Mit offenen Aufträgen') +
       (kw !== 'alle' && f ? '<span class="hinweis">Die Suche findet immer alle Kunden.</span>' : nur && !meine ? '<span class="hinweis">' + h(benutzerName(benutzer())) + ' steht nicht in der Mitarbeiterliste, darum werden alle Kunden gezeigt.</span>' : kw !== 'alle' && weg ? '<span class="hinweis">' + mehrzahl(weg, 'Kunde', 'Kunden') + ' ausgeblendet. Die Suche findet immer alle.</span>' : '') + '</div>' : '') +
-    (f ? '' : hilfeHinweisHtml() + kundenAehnlichHtml()) +
+    (f ? '' : hilfeHinweisHtml() + wiederDaHtml() + kundenAehnlichHtml()) +
     (list.length ? '<div class="kundenkarten">' + list.map(function (k) {
       const zs = zentralenVon(k.id);
       const of = offen.filter(function (a) { return a.kundeId === k.id; }).length;
@@ -244,18 +260,21 @@ VIEWS.kunde = function (id) {
   const au = auftraegeSortieren(vonKunde('auftraege', id));
   const B = 'kunde:' + id + ':';
   const jahreMit = Array.from(new Set(pr.map(function (p) { return p.jahr; }))).filter(function (j) { return j !== jahr; }).sort().reverse();
-  return pfadZeile(null, [['#/menu', 'Hauptmenü']]) + '<h2><span class="kname">' + h(k.name) + '</span> <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' + hinweisFeld('kunde', k, 'Kunde') +
+  return pfadZeile(null, [['#/menu', 'Hauptmenü']]) + '<h2><span class="kname">' + h(k.name) + '</span> <small>' + h([k.strasse, kundeOrt(k)].filter(Boolean).join(', ')) + '</small></h2>' + wiederDaHtml(k) + hinweisFeld('kunde', k, 'Kunde') +
     bereiche('kunde', [
       { id: 'pruefungen', titel: 'Inspektion & Wartung', inhalt: function () {
         return '<div class="leiste"><button class="btn" data-a="jahrWechsel" data-id="' + id + '" data-v="-1" title="Jahr davor" aria-label="Jahr davor">←</button><b class="jahr">' + jahr + '</b><button class="btn" data-a="jahrWechsel" data-id="' + id + '" data-v="1" title="Jahr danach" aria-label="Jahr danach">→</button><span class="hinweis">Pro Jahr 3 Inspektionen (1 Melder je Meldegruppe) und 1 Wartung (alle Melder).</span></div>' +
           '<div class="quartale">' + [1, 2, 3, 4].map(function (q) {
-            const p = pr.find(function (x) { return x.jahr === jahr && x.quartal === q; });
+            const l = pr.filter(function (x) { return x.jahr === jahr && x.quartal === q; }).sort(function (a, b) { return (a.id < b.id ? -1 : 1); }); // zwei Kollegen können dieselbe Prüfung angelegt haben
             const neu = function (art) { return '<button class="btn anlegen" data-a="pruefungNeu" data-id="' + id + '" data-j="' + jahr + '" data-q="' + q + '" data-art="' + art + '">+ ' + art + '</button>'; };
-            if (!p) return '<div class="qkarte leerq"><div class="qtitel">' + q + '. Quartal ' + jahr + '</div><p class="hinweis">noch nicht angelegt</p><div class="leiste">' + neu('Inspektion') + neu('Wartung') + '</div></div>';
-            const st = pruefungStand(p);
-            return '<a class="qkarte ' + (p.art === 'Wartung' ? 'wartung' : 'inspektion') + '" href="#/pruefung/' + p.id + '"><div class="qtitel">' + q + '. Quartal ' + jahr + '</div><div><b>' + h(p.art) + '</b> ' + STATUS_TAG(p.status) + '</div>' +
-              '<div class="balken breit"><i style="width:' + st.prozent + '%"></i></div><small>' + st.text + '</small>' + (p.beginn ? '<small>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</small>' : '') + '</a>';
-          }).join('') + '</div>' +
+            if (!l.length) return '<div class="qkarte leerq"><div class="qtitel">' + q + '. Quartal ' + jahr + '</div><p class="hinweis">noch nicht angelegt</p><div class="leiste">' + neu('Inspektion') + neu('Wartung') + '</div></div>';
+            const karten = l.map(function (p) {
+              const st = pruefungStand(p);
+              return '<a class="qkarte ' + (p.art === 'Wartung' ? 'wartung' : 'inspektion') + '" href="#/pruefung/' + p.id + '"><div class="qtitel">' + q + '. Quartal ' + jahr + '</div><div><b>' + h(p.art) + '</b> ' + STATUS_TAG(p.status) + '</div>' +
+                '<div class="balken breit"><i style="width:' + st.prozent + '%"></i></div><small>' + st.text + '</small>' + (p.beginn ? '<small>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</small>' : '') + '</a>';
+            });
+            return karten.length > 1 ? '<div class="qmehrere">' + karten.join('') + '</div>' : karten[0];
+          }).join('') + '</div>' + pruefungDoppeltHtml(id) +
           (jahreMit.length ? '<details class="karte"><summary><b>Vergangene / andere Jahre</b> (' + jahreMit.join(', ') + ')</summary><table class="liste kompakt" style="margin-top:8px"><thead><tr><th>Jahr</th><th>Quartal</th><th>Art</th><th>Zeitraum</th><th>Stand</th><th>Status</th></tr></thead><tbody>' +
             pr.filter(function (p) { return p.jahr !== jahr; }).sort(neuestePruefungZuerst).map(function (p) {
               return '<tr class="klick" data-go="#/pruefung/' + p.id + '"><td>' + p.jahr + '</td><td>Q' + p.quartal + '</td><td><a class="zeilenlink" href="#/pruefung/' + p.id + '">' + h(p.art) + '</a></td><td>' + de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') + '</td><td>' + pruefungStand(p).text + '</td><td>' + STATUS_TAG(p.status) + '</td></tr>';

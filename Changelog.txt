@@ -1,6 +1,29 @@
 MX Check – Changelog
 ====================
 
+Version 1.9.1 – Sicherer Abgleich – 27.12.2026
+----------------------------------------------
+Diese Version verbessert das Zusammenführen, wenn mehrere Kollegen an denselben
+Kunden arbeiten. Bitte wechselt alle auf 1.9.1, erst dann wirkt es überall.
+Neu:
+- Doppelte Prüfung: Haben zwei Kollegen im selben Quartal dieselbe Prüfung angelegt,
+  zeigt das Kundenblatt beide. Darunter lassen sie sich mit "Zusammenführen ..."
+  verbinden. Von selbst passiert das nie.
+- Gelöschter Kunde: Hat jemand an einem Kunden weitergearbeitet, den ein Kollege
+  gelöscht hat, kommt er mit einem gelben Kasten zurück. Dort entscheidest du, ob er
+  bleibt oder gelöscht wird.
+Behoben:
+- Import: Ein neuer Report oder geänderte Daten einer Zentrale gingen verloren, wenn
+  jemand danach in einem älteren Stand etwas abgehakt hat. Jetzt bleibt beides.
+- Import: Eine abgeschlossene Prüfung ging wieder auf, wenn ein Kollege danach noch
+  etwas daran geändert hat. Jetzt geht das nur noch über "Wieder öffnen ...".
+- Import: Haben zwei Kollegen Adresse und Ansprechpartner desselben Kunden geändert,
+  blieb nur eine der beiden Änderungen erhalten.
+- Papierkorb: Beim "Zusammenführen" fehlten danach Einbaudatum, Ebene und Bemerkung.
+- "n.m." und das Löschen einer USV gingen verloren, wenn während des offenen Fensters
+  Änderungen eines Kollegen ankamen.
+- Ausdruck: Die Prozentzahl bei "Belastung" sitzt jetzt auf einer Höhe mit der Zeile.
+
 Version 1.9.0 – Akkus und Fristen – 25.12.2026
 ----------------------------------------------
 Neu:
