@@ -559,16 +559,17 @@ function reportAnwenden(z, res, file) {
   if (!z.installationsort) z.installationsort = [res.projekt.strasse, res.projekt.ort].filter(Boolean).join(', ');
   melderNeuAufbauen(z); st(); feldStempel(z, ['report', 'aufbau']); touch(z);
   toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.' + (res.hinweis ? ' ' + res.hinweis : ''), 'ok');
-  if (res.warnungen && res.warnungen.length) reportWarnungen(res.warnungen, file);
+  setTimeout(async function () {
+    if ($('#dialog').open) return; if (res.warnungen && res.warnungen.length) await reportWarnungen(res.warnungen, file);
+    await loeschFrage(z.id);
+  }, 50);
 }
 // Was der Report-Import nicht lesen konnte, muss sichtbar sein – sonst fehlen Melder unbemerkt in der Prüfliste (1.2.5)
 function reportWarnungen(w, file) {
-  setTimeout(function () {
-    dialog('<h3>Hinweis zum Report-Import</h3><p class="hinweis">' + h(file && file.name || '') + '</p>' +
-      w.map(function (x) { return '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(x) + '</div>'; }).join('') +
-      '<p class="hinweis">Bitte die Melderliste mit dem Report vergleichen und fehlende Melder mit „+ Zeile“ ergänzen. Gern den Report per Feedback schicken, damit der Import verbessert werden kann.</p>' +
-      '<div class="leiste"><button class="btn primaer" value="ok">Verstanden</button></div>', function () {});
-  }, 50);
+  return nachfragen('<h3>Hinweis zum Report-Import</h3><p class="hinweis">' + h(file && file.name || '') + '</p>' +
+    w.map(function (x) { return '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> ' + h(x) + '</div>'; }).join('') +
+    '<p class="hinweis">Bitte die Melderliste mit dem Report vergleichen und fehlende Melder mit „+ Zeile“ ergänzen. Gern den Report per Feedback schicken, damit der Import verbessert werden kann.</p>' +
+    '<div class="leiste"><button class="btn primaer" value="ok">Verstanden</button></div>');
 }
 function tpVergeben(tp, ausser) { tp = tpNorm(tp); return tp && alle('anlagen').find(function (z) { return z.id !== ausser && tpNorm(z.tp) === tp; }); }
 
@@ -586,13 +587,13 @@ function dialog(html, onOk, el) {
   dlg.returnValue = ''; dlg.showModal();
   dlgFokus(dlg);
 }
-// onOk.pruefen (1.8.0) läuft vor dem Schließen. Scheitert es, bleibt das Fenster mit allen Eingaben offen und zeigt den Grund.
+// onOk.pruefen (1.8.0) läuft vor dem Schließen, bei „ok“ und bei den Knöpfen in onOk.geprueft. Scheitert es, bleibt das Fenster mit allen Eingaben offen und zeigt den Grund.
 async function dlgPruefen(dlg, e, onOk) {
-  if (!e.submitter || e.submitter.value !== 'ok') return;
+  const w = e.submitter ? e.submitter.value : ''; if (w !== 'ok' && (onOk.geprueft || []).indexOf(w) < 0) return;
   e.preventDefault(); if (dlg.dataset.prueft) return;
   const form = dlg.firstChild, noch = function () { return dlg.open && dlg.firstChild === form; }, alt = $('.dlgfehler', dlg); if (alt) alt.remove();
   dlg.dataset.prueft = '1';
-  try { const x = await onOk.pruefen(dlg); if (noch()) { dlg.ergebnis = x; dlg.close('ok'); } } catch (err) {
+  try { const x = await onOk.pruefen(dlg); if (noch()) { dlg.ergebnis = x; dlg.close(w); } } catch (err) {
     console.error(err); if (!noch()) return;
     const box = document.createElement('div'); box.className = 'hinweisbox dringend dlgfehler'; box.setAttribute('role', 'alert');
     box.innerHTML = '<b>' + h(onOk.fehlertitel || 'Das hat nicht geklappt') + '</b><p>' + h(err.message) + '</p>' + (err.hilfe ? '<button type="button" class="btn klein" data-a="hilfe" data-id="' + err.hilfe + '">Anleitung öffnen</button>' : '');
@@ -696,9 +697,10 @@ async function pruefungDateien(p) {
   const basisPfad = [ordnerName(k.ort, 'Ohne Ort'), ordnerName(k.name, 'Ohne Kundenname')];
   const ohne = [];
   for (const z of pruefungZentralen(p)) { // 1.5.0: mit eigenem Stand die eingefrorenen Zentralen
+    const pfad = basisPfad.concat([ordnerName(z.tp, 'Ohne TP ' + ordnerName(zKuerzel(z), '')), '01_Melderprüfliste']);
+    (await amxDateien(z)).forEach(function (x) { files.push({ pfad: pfad, name: x.name, blob: x.blob }); }); // 1.10.0: Betriebsbuch je AMX
     if (!z.melder.length) { ohne.push(zKuerzel(z)); continue; }
     const d = prueflistenDaten(z, jahr); const n = prueflistenName(z, jahr);
-    const pfad = basisPfad.concat([ordnerName(z.tp, 'Ohne TP ' + ordnerName(zKuerzel(z), '')), '01_Melderprüfliste']);
     files.push({ pfad: pfad, name: n + '.xlsx', blob: await MXExport.prueflisteXlsx(d.info, d.quartale, d.zeilen) });
     files.push({ pfad: pfad, name: n + '.pdf', blob: MXExport.prueflistePdf(d.info, d.quartale, d.zeilen) });
   }

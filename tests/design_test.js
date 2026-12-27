@@ -122,7 +122,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   ok(await page.evaluate(() => /^Hell · .*Fenster 1400x900/.test(MXApp.daten.feedback.at(-1).darstellung)), 'Darstellung im Feedback gespeichert');
 
   // ---- Breiten und Schriftgröße ----
-  const seiten = ['#/menu', ...['pruefungen', 'zentralen', 'fristen', 'daten'].map(t => '#/kunde/' + X.k + '/' + t), ...['listen', 'akkus', 'stunden', 'abschluss'].map(t => '#/pruefung/' + X.p + '/' + t), '#/auftraege', '#/stunden/' + X.p, '#/einstellungen/benutzer', '#/daten'];
+  const seiten = ['#/menu', ...['pruefungen', 'zentralen', 'fristen', 'daten'].map(t => '#/kunde/' + X.k + '/' + t), ...['listen', 'amx', 'akkus', 'stunden', 'abschluss'].map(t => '#/pruefung/' + X.p + '/' + t), '#/auftraege', '#/stunden/' + X.p, '#/einstellungen/benutzer', '#/daten'];
   for (const [w, schrift] of [[1400, 'normal'], [933, 'normal'], [1400, 'sehrgross']]) {
     await page.setViewportSize({ width: w, height: 800 }); await geh('#/einstellungen/benutzer'); await page.click('input[data-einst="schrift"][value="' + schrift + '"]'); await warte();
     const breit = []; for (const s of seiten) { await geh(s); const u = await page.evaluate(() => { const d = document.documentElement, k = document.querySelector('header'); return [d.scrollWidth - d.clientWidth, k.scrollWidth - k.clientWidth]; }); if (u[0] > 1 || u[1] > 1) breit.push(s + ' ' + u); }

@@ -144,17 +144,17 @@ AKT.hinweisNeu = function (b) { ui.hinweisNeu = b.dataset.id; if (b.dataset.ziel
 AKT.hinweisFertig = function (b) { ui.hinweisNeu = ''; neuZeichnen(); const f = $('[data-a="hinweisNeu"][data-id="' + b.dataset.id + '"]'); if (f) f.focus({ preventScroll: true }); };
 function hinweisAnzeige(rec, titel, ziel) {
   const t = String((rec || {}).hinweise || '').trim(), s = 'hinweis:' + (rec || {}).id; if (!t) return '';
-  return '<div class="hinweisbox knapp hwbox"><b title="Hinweise / Besonderheiten">' + h(titel) + '</b><details class="hwkurz"' + (ui.auOffen[s] ? ' open' : '') + ' data-augrp="' + s + '" data-std="0"><summary><span class="hwt">' + h(t) + '</span><span class="hwmehr"></span></summary></details>' +
+  return '<div class="hinweisbox einzeilig hwbox"><b title="Hinweise / Besonderheiten">' + h(titel) + '</b><details class="hwkurz"' + (ui.auOffen[s] ? ' open' : '') + ' data-augrp="' + s + '" data-std="0"><summary><span class="hwt">' + h(t) + '</span><span class="hwmehr"></span></summary></details>' +
     '<button class="btn klein dezent" data-a="hinweisNeu" data-id="' + rec.id + '"' + (ziel ? ' data-ziel="' + ziel + '"' : '') + '>bearbeiten</button></div>';
 }
 function hinweisKunde(kid, titel) { return hinweisAnzeige(finde('kunden', kid), titel, '#/kunde/' + kid); }
 // „mehr“ nur, wenn der Text nicht in die Zeile passt
-function hinweisMessen() { $$('#main .hwbox .hwkurz').forEach(function (d) { const t = $('.hwt', d); d.classList.toggle('passt', !d.open && t.scrollWidth <= t.clientWidth + 1); }); }
+function hinweisMessen() { $$('#main .hwkurz').forEach(function (d) { const t = $('.hwt', d); d.classList.toggle('passt', !d.open && t.scrollWidth <= t.clientWidth + 1); }); }
 window.addEventListener('resize', function () { if (D) hinweisMessen(); });
-// Hinweis einer Zentrale in der Tabelle „Prüflisten“: eine schmale Zeile, „mehr“ zeigt den ganzen Text und den Link zum Bearbeiten
+// Hinweis einer Zentrale in der Tabelle „Prüflisten“: eine schmale Zeile, „mehr“ zeigt den ganzen Text, „bearbeiten“ steht immer dahinter
 function hinweisZeile(z) {
   const t = String(z.hinweise || '').trim(), s = 'hinweis:' + z.id; if (!t) return '';
-  return '<details class="hwkurz"' + (ui.auOffen[s] ? ' open' : '') + ' data-augrp="' + s + '" data-std="0"><summary title="Hinweise / Besonderheiten">' + ICONS.warnung + '<span class="hwt">' + h(t) + '</span><span class="hwmehr"></span></summary><a href="#/zentrale/' + z.id + '">bearbeiten</a></details>';
+  return '<div class="hwz"><details class="hwkurz"' + (ui.auOffen[s] ? ' open' : '') + ' data-augrp="' + s + '" data-std="0"><summary title="Hinweise / Besonderheiten">' + ICONS.warnung + '<span class="hwt">' + h(t) + '</span><span class="hwmehr"></span></summary></details><a href="#/zentrale/' + z.id + '">bearbeiten</a></div>';
 }
 // Suche in Aufbau/Prüfliste: 1.3.0 auch Modul, Loop und Adresse (z. B. „GW“, „S1-M7“)
 function melderSuchfelder(r, mitBem) { return [r.gruppe, r.typ, r.ort, r.ebene, r.stgrp, r.relais, r.einbau, r.modul, r.loop, r.adresse].concat(mitBem ? [r.bemerkung] : []); }
@@ -224,7 +224,7 @@ function endeVorbei(p, tage) { if (p.status === 'abgeschlossen') return false; c
 function nichtAbgeschlossenText(l) { return l.length === 1 ? pruefungKurz(l[0]) + ' noch nicht abgeschlossen' : l.length + ' Prüfungen noch nicht abgeschlossen'; }
 function nichtAbgeschlossenHtml(kid) {
   const l = pruefungenVon(kid).filter(function (p) { return endeVorbei(p); }); if (!l.length) return '';
-  return '<div class="hinweisbox pruefen knapp"><b>' + h(nichtAbgeschlossenText(l)) + '</b><span>' + (l.length === 1 ? (l[0].ende ? 'Geplantes Ende war der ' : 'Das Quartal endete am ') + de(pruefungEnde(l[0])) + '. <a href="#/pruefung/' + l[0].id + '">Zur Prüfung</a>' :
+  return '<div class="hinweisbox pruefen einzeilig"><b>' + h(nichtAbgeschlossenText(l)) + '</b><span>' + (l.length === 1 ? (l[0].ende ? 'Geplantes Ende war der ' : 'Das Quartal endete am ') + de(pruefungEnde(l[0])) + '. <a href="#/pruefung/' + l[0].id + '">Zur Prüfung</a>' :
     l.map(function (p) { return '<a href="#/pruefung/' + p.id + '">' + h(pruefungKurz(p)) + '</a>'; }).join(' · ')) + '</span></div>';
 }
 // Offene Prüfungen aus früheren Quartalen, neueste zuerst: Sie bleiben sichtbar, bis sie abgeschlossen sind, auch im neuen Jahr
@@ -234,7 +234,7 @@ function quartalStand(pr, q) {
   const beg = offen.find(pruefungBegonnen), p = beg || offen[0] || l[0];
   const x = !p ? ['grau', 'keine Prüfung angelegt', 'Grau = in diesem Quartal keine Prüfung angelegt'] : beg ? ['gelb', p.art + ' begonnen', 'Gelb = Prüfung begonnen'] :
     offen.length ? ['blau', p.art + ' angelegt', 'Blau = Prüfung angelegt, noch nicht begonnen'] : ['gruen', p.art + ' abgeschlossen', 'Grün = Prüfung abgeschlossen'];
-  return { p: p, farbe: x[0], text: qt + ': ' + x[1], hinweis: x[2] };
+  return { p: p, qt: qt, farbe: x[0], text: qt + ': ' + x[1], hinweis: x[2] };
 }
 // Hauptmenü: Kunde wählen oder anlegen
 VIEWS.menu = function () {
@@ -262,10 +262,14 @@ VIEWS.menu = function () {
       // Stand im laufenden Quartal, dazu offene Prüfungen von früher (1.10.0). Gibt es im laufenden Quartal keine, zählt die von früher auch für den Streifen.
       // „Zuletzt“ nur, wenn es beides nicht gibt.
       const pr = pruefungenVon(k.id), q = quartalNr(heute()), jetzt = quartalStand(pr, q), alt = offenVonFrueher(pr, q).map(prNr).filter(function (n, i, l) { return l.indexOf(n) === i; }).slice(0, 2).map(function (n) { return quartalStand(pr, n); }),
-        stand = jetzt.p || !alt.length ? [jetzt].concat(alt) : alt, qs = stand[0], letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; }), vorbei = pr.filter(function (p) { return endeVorbei(p); });
+        stand = jetzt.p || !alt.length ? [jetzt].concat(alt) : alt, qs = stand[0], letzte = qs.p ? null : pr.find(function (p) { return prNr(p) < q; });
+      let vorbei = pr.filter(function (p) { return endeVorbei(p); }); // ersetzt „begonnen“ oder „angelegt“, damit je Quartal nur eine Zeile steht
       return '<a class="kundenkarte" href="#/kunde/' + k.id + '"><i class="kstreif ' + qs.farbe + '" title="' + qs.hinweis + '"></i><b title="' + h(k.name) + '">' + h(k.name) + '</b>' + '<span>' + (String(k.ort || '').trim() ? h(kundeOrt(k)) : (k.plz ? h(k.plz) + ' ' : '') + '<span class="fehlt">Ort fehlt</span>') + '</span>' +
         '<small>' + mehrzahl(zs.length, 'Zentrale', 'Zentralen') + (zs[0] ? ' · ' + (zs[0].tp ? h(zs[0].tp) : 'TP fehlt') : '') + '</small>' +
-        stand.map(function (x) { return '<small title="' + x.hinweis + '">' + h(x.text) + '</small>'; }).join('') + (vorbei.length ? '<small class="kwarn">' + ICONS.warnung + h(nichtAbgeschlossenText(vorbei)) + '</small>' : '') + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
+        stand.map(function (x) {
+          const v = vorbei.filter(function (p) { return x.p && prNr(p) === prNr(x.p); }); vorbei = vorbei.filter(function (p) { return v.indexOf(p) < 0; });
+          return v.length ? '<small class="kwarn">' + ICONS.warnung + h(x.qt + ': ' + (v.length > 1 ? v.length + ' Prüfungen' : v[0].art) + ' nicht abgeschlossen') + '</small>' : '<small title="' + x.hinweis + '">' + h(x.text) + '</small>';
+        }).join('') + (vorbei.length ? '<small class="kwarn">' + ICONS.warnung + mehrzahl(vorbei.length, 'ältere Prüfung', 'ältere Prüfungen') + ' nicht abgeschlossen</small>' : '') + (letzte ? '<small>Zuletzt: ' + h(pruefungKurz(letzte)) + '</small>' : '') +
         (of ? '<small>' + mehrzahl(of, 'offener Auftrag', 'offene Aufträge') + '</small>' : '') + '</a>';
     }).join('') + '</div>' : '<p class="leer">' + (f ? 'Kein Kunde gefunden. Leg ihn über „Neuen Kunden anlegen“ an.' : meine && weg ? 'Für dich ist seit Beginn des letzten Jahres kein Kunde geplant oder gebucht.' : kw === 'offen' && weg ? 'Kein Kunde hat gerade offene Aufträge.' : 'Noch keine Kunden. Leg den ersten Kunden an.') + '</p>') +
     (treffer.length ? '<div class="karte suchtreffer">' + suchGruppenHtml(treffer, f) + '</div>' : '');
@@ -521,14 +525,14 @@ VIEWS.zentrale = function (id, modusZ) {
   const suche = suchfeld('m' + id);
   if (!bearbeiten) {
     const gruppen = new Set(z.melder.map(gruppenSchluessel).filter(Boolean)).size;
-    const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert);
+    const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert), ls = loeschStand(z);
     return kopf + '<div class="karte"><div class="infoliste">' +
       '<div><span>Technischer Platz</span><b>' + h(z.tp || '–') + '</b></div><div><span>Bezeichnung</span><b>' + h(z.name || '–') + '</b></div><div><span>Typ Zentrale</span><b>' + h(z.zentrale || '–') + '</b></div>' +
       '<div><span>Installationsort</span><b>' + h(z.installationsort || '–') + '</b></div><div><span>Objekt</span><b>' + h(z.objekt || '–') + '</b></div><div><span>Umfang</span><b>' + z.melder.length + ' Zeilen · ' + gruppen + ' Gruppen</b>' + (z.melder.length ? '<small class="hinweis umfang">' + h(umfangText(z)) + '</small>' : '') + '</div>' +
       (z.reportName ? '<div><span>Aufbau aus Report</span><b>' + h(z.reportName) + (z.reportDatum ? ' (' + de(z.reportDatum) + ')' : '') + '</b></div>' : '') +
       (z.notiz ? '<div><span>Notiz</span><b>' + h(z.notiz) + '</b></div>' : '') + '</div></div>' +
       (jahre.length ? '<div class="leiste"><span>Prüflisten:</span>' + jahre.map(function (j) { return '<a class="btn" href="#/pruefliste/' + id + '/' + j + '">' + j + '</a>'; }).join('') + '</div>' : '') +
-      versorgungBereich(z) +
+      (ls.da || ls.neu.length ? loeschBereich(z) : '') + versorgungBereich(z) + amxBereich(z) + (ls.da || ls.neu.length ? '' : loeschBereich(z)) + // steht nur oben, wenn es eine Löschanlage gibt
       '<h3>Aufbau <small>(' + z.melder.length + ' Zeilen)</small></h3>' + (z.melder.length ? tauschHinweis(z.melder) : '') + '<div class="leiste">' + suche + '</div>' +
       sortHinweis() + '<div class="tabwrap"><table class="liste kompakt"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort', 'modul', 'loop', 'adresse', 'bemerkung']) + '</tr></thead><tbody>' +
       sortiert.map(function (r, i) { return '<tr class="art-' + r.art + gkl[i] + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td>' + h(r.gruppe) + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td>' + h(r.ort) + '</td><td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td>' + h(r.bemerkung) + '</td></tr>'; }).join('') +
@@ -575,10 +579,10 @@ function prAuftrag(a) {
 // 1.5.0: Abschließen / Wieder öffnen
 function standDatum(p) { return p.stand && p.stand.am ? datumDe(p.stand.am) : ''; }
 function standText(p) { return p.stand.migriert ? 'beim Update auf 1.5.0' : 'am ' + standDatum(p); }
-function standZeile(titel, text, knopf, cls) { return '<div class="hinweisbox knapp standbox' + (cls ? ' ' + cls : '') + '"><b>' + titel + '</b><span>' + text + '</span>' + (knopf || '') + '</div>'; }
+function standZeile(titel, text, knopf, cls) { return '<div class="hinweisbox einzeilig standbox' + (cls ? ' ' + cls : '') + '"><b>' + titel + '</b><span>' + text + '</span>' + (knopf || '') + '</div>'; }
 function standTitel(p) { return p.stand.migriert ? 'Abgeschlossen, Stand vom Update auf 1.5.0' : 'Abgeschlossen am ' + standDatum(p); }
 function standBlock(p) {
-  if (eingefroren(p)) return standZeile(standTitel(p), 'Melderliste, Haken, Akkuwerte und Kopf sind eingefroren. Stunden lassen sich weiter eintragen.', '<button class="btn klein dezent" data-a="pruefungWiederOeffnen" data-id="' + p.id + '">Wieder öffnen …</button>', 'ok');
+  if (eingefroren(p)) return standZeile(standTitel(p), 'Melderliste, Haken, Werte von Akkus und AMX sowie der Kopf sind eingefroren. Stunden lassen sich weiter eintragen.', '<button class="btn klein dezent" data-a="pruefungWiederOeffnen" data-id="' + p.id + '">Wieder öffnen …</button>', 'ok');
   return p.stand ? standZeile('Wieder geöffnet', 'Es gilt weiter der Melderstand vom ' + standDatum(p) + ', spätere Änderungen am Aufbau der Zentralen gelten hier nicht.', '<button class="btn klein dezent" data-a="standAktualisieren" data-id="' + p.id + '">Aktuellen Aufbau übernehmen …</button>') : '';
 }
 // Neue Prüfung, bei der noch nichts eingetragen ist: zuerst Zeitraum und Team
@@ -591,7 +595,7 @@ VIEWS.pruefung = function (id, tab) {
   const pTeam = p.mitarbeiter = p.mitarbeiter || [];
   const team = pTeam.map(function (m) { return finde('mitarbeiter', m); }).filter(Boolean);
   const tv = !eingefroren(p) && p.teamVorschlag && team.length && finde('pruefungen', p.teamVorschlag);
-  const stand = pruefungStand(p), ak = akkuPruefStand(p);
+  const stand = pruefungStand(p), ak = akkuPruefStand(p), ax = amxStand(p);
   const zeit = p.beginn ? de(p.beginn) + (p.ende ? ' – ' + de(p.ende) : '') : p.ende ? 'bis ' + de(p.ende) : '', offenText = stand.soll - stand.ist > 0 ? ', ' + (stand.soll - stand.ist) + ' offen' : '';
   const chips = function (weg) { return team.map(function (m) { return '<span class="chip">' + h(m.name) + (weg ? ' <button class="x" data-a="maVonPruefung" data-id="' + id + '" data-m="' + m.id + '" title="' + h(m.name) + ' entfernen">×</button>' : '') + '</span>'; }).join(''); };
   // Zeitraum und Team: eine Zeile. Die Felder stehen offen, solange nichts eingetragen oder das Team nur vorgeschlagen ist, sonst nach „Ändern …“.
@@ -627,14 +631,16 @@ VIEWS.pruefung = function (id, tab) {
     const l = [], zeile = function (name, text, ziel, knopf) { l.push('<tr><td><b>' + name + '</b></td><td>' + text + '</td><td class="r"><a class="btn klein" data-tab="' + ziel + '" href="#/pruefung/' + id + '/' + ziel + '">' + knopf + '</a></td></tr>'); }, ohne = planOhneZeiten(p, heute()).tage;
     if (stand.soll - stand.ist > 0) zeile('Prüflisten', h(stand.text) + offenText, 'listen', 'Zu den Prüflisten');
     if (ak.n > ak.gemessen) zeile('Akkus', ak.gemessen + ' von ' + ak.n + ' neu gemessen, sonst gilt der letzte Wert', 'akkus', 'Zu den Akkus');
+    if (ax.offen.length) zeile('AMX', amxStandText(p) + ', ' + ax.offen.length + ' offen', 'amx', 'Zu den AMX');
     if (ohne) zeile('Stunden', 'An ' + mehrzahl(ohne, 'geplanten Tag', 'geplanten Tagen') + ' fehlen Zeiten', 'stunden', 'Zu den Stunden');
     return tabTeil('pruefung:offen', 'Was noch offen ist', '', l.length ? '<table class="liste avz offentab"><tbody>' + l.join('') + '</tbody></table>' : '<p class="hinweis">' + ICONS.haken + ' Nichts mehr offen.</p>');
   };
   return pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt']]) +
     '<h2>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' ' + STATUS_TAG(p.status) + ' <small>' + [zeit, team.length ? mehrzahl(team.length, 'Mitarbeiter', 'Mitarbeiter') : ''].filter(Boolean).join(' · ') + '</small></h2>' +
-    standBlock(p) + hinweisKunde(p.kundeId, 'Hinweis') + // die Hinweise der Zentralen stehen in der Tabelle „Prüflisten“
+    standBlock(p) + loeschHinweisPruefung(p) + hinweisKunde(p.kundeId, 'Hinweis') + // die Hinweise der Zentralen stehen in der Tabelle „Prüflisten“
     tabsHtml('pruefung', id, [
       { id: 'listen', titel: 'Prüflisten', anz: tabZahl(stand.ist, stand.soll), inhalt: function () { return tabTeil('pruefung:listen', 'Prüflisten', h(stand.text) + ' · ' + (p.art === 'Wartung' ? 'Wartung: alle Melder prüfen' : 'Inspektion: je Meldegruppe einen Melder prüfen, Melder selbst auswählen'), listen()); } },
+      ax.n && { id: 'amx', titel: 'AMX', anz: tabZahl(ax.fertig, ax.n), inhalt: function () { return tabTeil('pruefung:amx', 'Rauchansaugsysteme (AMX)', amxStandText(p), amxPruefBereich(p)); } },
       { id: 'akkus', titel: 'Akkus', anz: tabZahl(ak.gemessen, ak.n), inhalt: function () { return tabTeil('pruefung:akkus', 'Akkus', akkuPruefText(p), akkuPruefBereich(p)); } },
       { id: 'stunden', titel: 'Planung und Stunden', inhalt: function () {
         return teamTeil() + tabTeil('pruefung:stunden', 'Stunden', '', '<div class="leiste"><a class="btn" href="#/stunden/' + id + '">Stundenblatt öffnen</a><button class="btn" data-a="exportStundenPruefung" data-id="' + id + '">Stundenberechnung (Excel)</button></div>' +
@@ -644,12 +650,12 @@ VIEWS.pruefung = function (id, tab) {
       { id: 'abschluss', titel: 'Abschluss', inhalt: function () {
         return (zu ? '' : offenes()) + tabTeil('pruefung:export', 'Prüflisten exportieren', '', '<div class="karte"><p>Speichert die Melderprüfliste jeder Zentrale als <b>Excel</b> (Original-Vorlage) und <b>PDF</b> in einer festen Ordnerstruktur je Kunde und Zentrale, z. B.:</p>' +
           '<p class="pfadbsp"><code>' + h(exportPfadBeispiel(p)) + '</code></p>' +
-          '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Sind Akkus eingetragen, kommt das Akku-Blatt des Kunden als Excel und PDF in seinen Ordner dazu. Die Stundenberechnung hat einen eigenen Knopf unter „Planung und Stunden“.</p>' +
+          '<p class="hinweis">Als Ziel den obersten Ordner wählen (z. B. den USB-Stick) – die Unterordner Ort, Kunde und Technischer Platz legt MX Check selbst an. Ort und Kunde kommen aus dem Kundenblatt. Zentralen ohne Melder werden übersprungen. Je AMX kommt ihr Betriebsbuch als Excel in den Ordner der Zentrale dazu. Sind Akkus eingetragen, kommt das Akku-Blatt des Kunden als Excel und PDF in seinen Ordner dazu. Die Stundenberechnung hat einen eigenen Knopf unter „Planung und Stunden“.</p>' +
           '<div class="leiste">' + (window.showDirectoryPicker ? '<button class="btn" data-a="exportOrdner" data-id="' + id + '">In Ordner speichern … (z. B. USB-Stick)</button>' : '') + '<button class="btn" data-a="exportZip" data-id="' + id + '">Als ZIP herunterladen</button></div></div>') +
-          (zu ? '' : tabTeil('pruefung:abschliessen', 'Abschließen', '', '<div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button>' + frage('abschliessen') + '<span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken und Kopf der Prüflisten ein.</span></div>')) +
+          (zu ? '' : tabTeil('pruefung:abschliessen', 'Abschließen', '', '<div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button>' + frage('abschliessen') + '<span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken, Kopf der Prüflisten und die Werte von Akkus und AMX ein.</span></div>')) +
           '<div class="gefahr"><button class="btn loeschen" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button></div>';
       } }
-    ], tabWahl('pruefung', id, ['listen', 'akkus', 'stunden', 'abschluss'], tab, pruefungNeu(p) ? 'stunden' : 'listen'), stundenKnopf(p, 'Stundenblatt', zu ? '' : 'primaer'));
+    ].filter(Boolean), tabWahl('pruefung', id, ['listen', ax.n ? 'amx' : '', 'akkus', 'stunden', 'abschluss'].filter(Boolean), tab, pruefungNeu(p) ? 'stunden' : 'listen'), stundenKnopf(p, 'Stundenblatt', zu ? '' : 'primaer'));
 };
 
 // Prüfliste einer Zentrale für ein Jahr
@@ -691,12 +697,12 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const QF = [['jahr', 'Jahr'], ['quartal', 'Quartal'], ['zeitraum', 'Zeitraum'], ['arbeitsauftrag', 'Arbeitsauftrag'], ['geprueft', 'Geprüft durch']];
   const st = zentraleQuartalStand(z, jahr, aq, art === 'Inspektion' ? 'Inspektion' : 'Wartung');
   const back = pr ? '#/pruefung/' + pr.id : '#/zentrale/' + id;
-  const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert);
+  const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert), lb = lbGruppen(z);
   const geprueft = {}; [1, 2, 3, 4].forEach(function (n) { geprueft[n] = geprueftFuer(D, z, pj, jahr, n); }); // 1.7.2: aus den gebuchten Stunden
   const kq = pj.quartale[aq] || {}; const kopfText = [['Zeitraum', kq.zeitraum], ['Arbeitsauftrag', kq.arbeitsauftrag], ['Geprüft durch', geprueft[aq].text]].map(function (x) { return x[0] + ' <b>' + h(x[1] || '–') + '</b>'; }).join(' · ');
   return pfadZeile(z.kundeId, [[back, pr ? pruefungKurz(pr) : 'Zentrale']]) +
     '<h2>Melderprüfliste ' + h(jahr) + ' <small>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
-    hinweisKunde(z.kundeId, 'Hinweis Kunde') + hinweisAnzeige(z, 'Hinweis ' + zKuerzel(z), '#/zentrale/' + z.id) +
+    hinweisKunde(z.kundeId, 'Hinweis Kunde') + hinweisAnzeige(z, 'Hinweis ' + zKuerzel(z), '#/zentrale/' + z.id) + loeschHinweisListe(z) +
     (zu ? standZeile(standTitel(pr), 'Nur ansehen und exportieren. Ändern geht nach „Wieder öffnen“ in der <a href="#/pruefung/' + pr.id + '">' + h(pr.art) + '</a>.', '', 'ok') :
       se ? standZeile('Wieder geöffnet', 'Es gilt der Melderstand vom ' + standDatum(pr) + '. Haken, Bemerkungen und Kopf sind änderbar, Änderungen am Aufbau der Zentrale gelten hier nicht.') :
       sp ? standZeile(aq + '. Quartal nur zum Ansehen', 'Es gehört zur ' + (eingefroren(sp) ? 'abgeschlossenen ' : '') + '<a href="#/pruefliste/' + z.id + '/' + h(jahr) + '/' + sp.id + '">' + h(pruefungTitel(sp)) + '</a> mit eigenem Stand. Dort ansehen' + (eingefroren(sp) ? ' oder nach „Wieder öffnen“ ändern' : ' und ändern') + '.') : '') +
@@ -716,7 +722,8 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
     sortiert.map(function (r, i) {
       const hk = pj.haken[r.id] || {}; const g = gruppenSchluessel(r);
       const gOk = art === 'Inspektion' && gruppeOk[g], nmT = nmText(pj, r.id);
-      return '<tr class="art-' + r.art + (hk[aq] ? ' erledigt' : '') + gkl[i] + (gOk ? ' gruppeok' : '') + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td class="nowrap">' + h(r.gruppe) + (gOk && (!i || gruppenSchluessel(sortiert[i - 1]) !== g) ? '<span class="gok" title="In dieser Gruppe ist schon ein Melder geprüft">' + ICONS.haken + '</span>' : '') + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td class="ort">' + h(r.ort) + '</td>' +
+      const vorn = !i || gruppenSchluessel(sortiert[i - 1]) !== g;
+      return '<tr class="art-' + r.art + (hk[aq] ? ' erledigt' : '') + gkl[i] + (gOk ? ' gruppeok' : '') + '"><td>' + h(r.relais) + '</td><td>' + h(r.stgrp) + '</td><td class="nowrap">' + h(r.gruppe) + (vorn ? lbMarke(lb[g]) : '') + (gOk && vorn ? '<span class="gok" title="In dieser Gruppe ist schon ein Melder geprüft">' + ICONS.haken + '</span>' : '') + '</td><td>' + h(r.melder) + '</td><td>' + h(r.typ) + '</td><td>' + h(r.einbau) + '</td>' + tauschZelle(r) + '<td>' + h(r.ebene) + '</td><td class="ort">' + h(r.ort) + '</td>' +
         [1, 2, 3, 4].map(function (n) {
           const nm = hk[n] === 'nm'; const grund = (pj.nmGrund || {})[r.id + '_' + n] || '';
           if (!bearb(n)) return '<td class="q nurlesen"><span class="haken fix' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '"' + (nm && grund ? ' title="Prüfen nicht möglich: ' + h(grund) + '"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</span></td>';

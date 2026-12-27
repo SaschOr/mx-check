@@ -43,7 +43,9 @@ Kundenblatt und Prüfung sind in Tabs aufgeteilt, alle anderen Seiten bleiben, w
 - Zahlen am Tab zeigen den Stand („49/95“), rot steht dort nur Überfälliges.
 - Rechts in der Leiste steht genau ein roter Knopf: „Stundenblatt“. Er wird täglich gebraucht und zählt nicht als Hauptaktion eines Bereichs. In einer abgeschlossenen Prüfung ist er nicht rot, in der Prüfliste ist er ein normaler Knopf.
 - Die Leiste bleibt beim Scrollen stehen. Der offene Tab steht in der Adresse, Links öffnen den passenden Tab.
-- Hinweise über den Tabs sind genau eine Zeile hoch (`hinweisbox knapp`), lange Texte klappen auf. Kästen mit mehreren Zeilen nur, wenn etwas zu entscheiden ist.
+- Hinweise über den Tabs sind genau eine Zeile hoch (`hinweisbox einzeilig`), lange Texte klappen auf. Kästen mit mehreren Zeilen nur, wenn etwas zu entscheiden ist.
+- Löschanlagen sind als Einzige kräftig gelb (`hinweisbox pruefen einzeilig labox`), eine Zeile für alle Zentralen, über den übrigen Hinweisen. Marken in Tabellen („LB 1“) haben dieselbe Farbe.
+- Tabs, die nur manche Kunden brauchen (AMX), erscheinen nur dort.
 - Gedruckt wird nur der offene Tab, mit Kunde und Name des Tabs als Überschrift.
 
 ## Hinweis-Kästen

@@ -1,4 +1,4 @@
-/* MX Check – Exporte: Melderprüfliste (Original-Excel + PDF), Stundenberechnung (Excel) */
+/* MX Check – Exporte: Melderprüfliste (Original-Excel + PDF), Betriebsbuch je AMX, Stundenberechnung (Excel) */
 (function () {
   'use strict';
 
@@ -426,5 +426,38 @@
     return t.fertig();
   }
 
-  window.MXExport = { prueflisteXlsx: prueflisteXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, akkuBlattXlsx: akkuBlattXlsx, akkuBlattPdf: akkuBlattPdf, bestelllisteXlsx: bestelllisteXlsx, einbauSerial: einbauSerial };
+  /*
+   * Betriebsbuch einer AMX in die Vorlage AMX 5000 schreiben (1.10.0): ein Kopf, darunter fortlaufend eine Zeile je Prüfung.
+   * Nur diese Funktion kennt das Layout. Ändert sich die Vorlage, bleiben die eingetragenen Werte (amx.js), wie sie sind.
+   * d: { zentrale, ort, nr, typ, version, konfig, luefter, stoergruppe, verzug, rohr: [{ ssd, empf, einbau, gruppe }, …],
+   *      zeilen: [{ datum, volt, temp, anfang: [I, II], ende: [I, II], schmutz: [I, II], reset, uhr, alarm: [I, II], stoerung: [I, II], art, bem, name }] }
+   */
+  const AMX_TYP_ZEILE = { 5001: 7, 5002: 8, 5101: 9, 5102: 10 }, SSD_ZEILE = { 5005: 7, 5010: 8, 5020: 9 }, AMX_ZEILE1 = 22, AMX_ZEILEN = 31;
+  async function amxBuchXlsx(d) {
+    const zip = await JSZip.loadAsync(b64ToBytes(window.MX_VORLAGEN.amx)), path = 'xl/worksheets/sheet1.xml'; let xml = await zip.file(path).async('string');
+    const setze = function (ref, v) { xml = setCell(xml, ref, numOrStr(v)); }, r1 = d.rohr[0] || {}, r2 = d.rohr[1] || {};
+    setze('M2', d.zentrale); setze('T2', d.ort); setze('A14', d.nr);
+    // Ein Typ, den die Vorlage nicht zum Ankreuzen hat, steht über der System-Nummer
+    if (AMX_TYP_ZEILE[d.typ]) setze('P' + AMX_TYP_ZEILE[d.typ], 'x'); else if (d.typ) setze('A12', /^AMX/i.test(d.typ) ? d.typ : 'AMX ' + d.typ);
+    if (SSD_ZEILE[r1.ssd]) setze('U' + SSD_ZEILE[r1.ssd], 'x'); if (SSD_ZEILE[r2.ssd]) setze('Z' + SSD_ZEILE[r2.ssd], 'x');
+    setze('T10', r1.einbau); setze('Y10', r2.einbau); setze('F12', r1.gruppe); setze('F13', r2.gruppe); setze('F14', d.stoergruppe); setze('F15', d.verzug);
+    setze('Y13', r1.empf); setze('Y14', r2.empf); setze('Y15', d.luefter); setze('R16', d.version); setze('Y16', d.konfig);
+    // Liste: mindestens so viele Zeilen, wie auf die erste Seite passen, darunter geht sie einfach weiter
+    const x = function (v) { return v ? 'x' : ''; }, n = Math.max(AMX_ZEILEN, d.zeilen.length), rows = [], merges = [];
+    for (let i = 0; i < n; i++) {
+      const r = AMX_ZEILE1 + i, z = d.zeilen[i], v = !z ? {} : { A: datumSerial(z.datum), B: z.volt, D: z.temp, E: z.anfang[0], F: z.anfang[1], G: z.ende[0], H: z.ende[1], I: x(z.reset), J: z.schmutz[0], K: z.schmutz[1], L: x(z.uhr), M: x(z.alarm[0]), N: x(z.alarm[1]), O: x(z.stoerung[0]), P: x(z.stoerung[1]), Q: z.art, S: z.bem, Y: z.name };
+      const lang = Math.ceil(String(v.S || '').length / 27); // zwei Zeilen Bemerkung passen in die Höhe der Vorlage
+      rows.push('<row r="' + r + '" spans="1:26" ht="' + (lang > 2 ? lang * 8 + 2 : 16.5) + '" customHeight="1">' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(function (c) { return cellXml(c + r, c === 'A' ? 225 : c >= 'S' && c <= 'X' ? 227 : 226, numOrStr(v[c])); }).join('') + '</row>');
+      ['B' + r + ':C' + r, 'Q' + r + ':R' + r, 'S' + r + ':X' + r, 'Y' + r + ':Z' + r].forEach(function (m) { merges.push('<mergeCell ref="' + m + '"/>'); });
+    }
+    xml = xml.replace('</sheetData>', rows.join('') + '</sheetData>').replace(/<mergeCells count="\d+">/, '<mergeCells>').replace('</mergeCells>', merges.join('') + '</mergeCells>').replace(/<dimension ref="[^"]*"\/>/, '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:Z' + (AMX_ZEILE1 + n - 1) + '"/>').replace('<pageSetup ', '<pageSetup fitToHeight="0" ');
+    zip.file(path, xml);
+    // Druck: eine Seite breit. Geht die Liste über eine Seite hinaus, steht der Tabellenkopf auch auf den nächsten
+    const w = 'xl/workbook.xml', name = function (t, b) { return '<definedName name="_xlnm.' + t + '" localSheetId="0">Betriebsbuch!' + b + '</definedName>'; };
+    zip.file(w, (await zip.file(w).async('string')).replace('</sheets>', '</sheets><definedNames>' + name('Print_Area', '$A$1:$Z$' + (AMX_ZEILE1 + n - 1)) + (n > AMX_ZEILEN ? name('Print_Titles', '$18:$21') : '') + '</definedNames>'));
+    return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
+  }
+  function datumSerial(v) { const m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569 : ''; }
+
+  window.MXExport = { prueflisteXlsx: prueflisteXlsx, amxBuchXlsx: amxBuchXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, akkuBlattXlsx: akkuBlattXlsx, akkuBlattPdf: akkuBlattPdf, bestelllisteXlsx: bestelllisteXlsx, einbauSerial: einbauSerial };
 })();

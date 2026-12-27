@@ -21,6 +21,7 @@ const TESTS = [
   ['ordner', 'Programmordner wechseln, doppelte Benutzer, Hinweise', 'ordner_test.js'],
   ['hilfe', 'Hilfe, Übungsordner mit sechs Aufgaben', 'hilfe_test.js'],
   ['akkus', 'Akkus, Fälligkeiten, Meldertausch, Bestellliste', 'akkus_test.js'],
+  ['amx', 'AMX mit Betriebsbuch, Löschanlagen', 'amx_test.js'],
   ['abgleich', 'Abgleich zweier PCs, gelöschte Kunden, doppelte Prüfungen', 'abgleich_test.js'],
   ['ausfall', 'Datensicherheit bei Ausfällen', 'ausfall_test.js'],
 ];
