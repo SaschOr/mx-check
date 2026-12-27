@@ -72,7 +72,7 @@ function amxPaar(a, m, feld, einheit) { const l = amxRohre(a).map(function (r, i
 // ---------- Betriebsbuch ----------
 function amxBuchDaten(z, a) {
   const w = function (m, f) { return amxRohre(a).map(function (r, i) { return m[f + (i + 1)]; }); };
-  return { kunde: (finde('kunden', z.kundeId) || {}).name || '', zentrale: zKurztitel(z), ort: a.ort, nr: a.nr, typ: a.typ, version: a.version, konfig: a.konfig, luefter: a.luefter, stoerung: amxStoerung(a), verzug: a.verzug, rohr: amxRohre(a),
+  return { kunde: (finde('kunden', z.kundeId) || {}).name || '', kuerzel: zKuerzel(z), zentrale: zKurztitel(z), ort: a.ort, nr: a.nr, typ: a.typ, version: a.version, konfig: a.konfig, luefter: a.luefter, stoerung: amxStoerung(a), verzug: a.verzug, rohr: amxRohre(a),
     zeilen: amxEintraege(a).sort(function (x, y) { return x.datum.localeCompare(y.datum) || (x.id < y.id ? -1 : 1); }).map(function (m) {
       return { datum: m.datum, volt: m.volt, temp: m.temp, anfang: w(m, 'la'), ende: w(m, 'le'), schmutz: w(m, 'v'), reset: m.reset, uhr: m.uhr, alarm: w(m, 'alarm'), stoerung: w(m, 'stoer'), art: amxArt(m) === 'Wartung' ? 'Wartung' : amxArt(m) ? 'Inspekt.' : '', bem: amxBemerkung(a, m), name: m.name || '' };
     }) };

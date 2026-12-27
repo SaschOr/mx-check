@@ -33,15 +33,24 @@
     const sm = m[1].match(/ s="(\d+)"/);
     return xml.replace(re, cellXml(ref, sm ? sm[1] : null, value));
   }
-  // Zellformat nr kopieren, dazu „An Zellgröße anpassen“ (shrinkToFit); Rückgabe: neue styles.xml und Nummer der Kopie
-  function stilKlein(stile, nr) {
-    const block = (stile.match(/<cellXfs[^>]*>[\s\S]*?<\/cellXfs>/) || [''])[0]; const xfs = block.match(/<xf\b[^>]*\/>|<xf\b[^>]*>[\s\S]*?<\/xf>/g) || [];
-    let xf = xfs[nr]; if (!xf) return null;
-    if (/<alignment\b/.test(xf)) xf = xf.replace('<alignment', '<alignment shrinkToFit="1"');
-    else if (/^<xf[^>]*\/>$/.test(xf)) xf = xf.replace('/>', '><alignment shrinkToFit="1"/></xf>');
-    else xf = xf.replace('>', '><alignment shrinkToFit="1"/>');
-    if (!/applyAlignment=/.test(xf)) xf = xf.replace('<xf', '<xf applyAlignment="1"');
-    return { nr: xfs.length, xml: stile.replace(block, function () { return block.replace(/count="\d+"/, 'count="' + (xfs.length + 1) + '"').replace('</cellXfs>', xf + '</cellXfs>'); }) };
+  // Zellformat nr kopieren und dabei ändern, die Formate der Vorlage bleiben unberührt. Rückgabe: neue styles.xml und Nummer der Kopie.
+  // o: { klein: „An Zellgröße anpassen“, mitte: waagerecht zentriert, farbe: Schriftfarbe (RRGGBB), grund: Farbe der Fläche }
+  function stilKopie(stile, nr, o) {
+    const teile = function (name, el) { const block = (stile.match(new RegExp('<' + name + '\\b[^>]*>[\\s\\S]*?</' + name + '>')) || [''])[0]; return { block: block, liste: block.match(new RegExp('<' + el + '\\b[^>]*/>|<' + el + '\\b[^>]*>[\\s\\S]*?</' + el + '>', 'g')) || [] }; };
+    const dazu = function (name, el, neu) { const t = teile(name, el); stile = stile.replace(t.block, function () { return t.block.replace(/count="\d+"/, 'count="' + (t.liste.length + 1) + '"').replace('</' + name + '>', neu + '</' + name + '>'); }); return t.liste.length; };
+    const setze = function (s, attr, wert) { const re = new RegExp('( ' + attr + '=")[^"]*"'), kopf = s.match(/^<[^>]*>/)[0]; return (re.test(kopf) ? kopf.replace(re, '$1' + wert + '"') : kopf.replace(/^<\w+/, '$& ' + attr + '="' + wert + '"')) + s.slice(kopf.length); };
+    let xf = teile('cellXfs', 'xf').liste[nr]; if (!xf) return null;
+    if (o.klein || o.mitte) {
+      if (!/<alignment\b/.test(xf)) xf = /^<xf[^>]*\/>$/.test(xf) ? xf.replace('/>', '><alignment/></xf>') : xf.replace('>', '><alignment/>');
+      xf = xf.replace(/<alignment\b[^>]*>/, function (a) { if (o.klein) a = setze(a, 'shrinkToFit', '1'); return o.mitte ? setze(a, 'horizontal', 'center') : a; });
+      xf = setze(xf, 'applyAlignment', '1');
+    }
+    if (o.farbe) {
+      const f = teile('fonts', 'font').liste[+xf.match(/ fontId="(\d+)"/)[1]].replace(/<color\b[^>]*\/>/, ''), farbe = '<color rgb="FF' + o.farbe + '"/>';
+      xf = setze(setze(xf, 'fontId', dazu('fonts', 'font', /<sz\b/.test(f) ? f.replace(/<sz\b[^>]*\/>/, '$&' + farbe) : f.replace('</font>', farbe + '</font>'))), 'applyFont', '1');
+    }
+    if (o.grund) xf = setze(setze(xf, 'fillId', dazu('fills', 'fill', '<fill><patternFill patternType="solid"><fgColor rgb="FF' + o.grund + '"/><bgColor indexed="64"/></patternFill></fill>')), 'applyFill', '1');
+    return { nr: dazu('cellXfs', 'xf', xf), xml: stile };
   }
   function numOrStr(v) {
     if (v === '' || v == null) return '';
@@ -52,10 +61,12 @@
   }
 
   // „Geprüft durch“: Namen, solange sie im PDF in einer Zeile mit mindestens 4,5 pt Platz haben, sonst Kürzel (wenn bekannt).
-  // Excel nimmt denselben Text, damit beide Dateien gleich sind; dort ist das Feld etwas breiter.
-  const GEPRUEFT_MM = 18.6, GEPRUEFT_PT = 4.5;
+  // Ab drei Namen immer Kürzel: Excel verkleinert den Text auf die Feldbreite, gedruckt wäre er nicht mehr lesbar.
+  // Excel nimmt denselben Text, damit beide Dateien gleich sind.
+  const GEPRUEFT_MM = 18.6, GEPRUEFT_PT = 4.5, GEPRUEFT_NAMEN = 3;
   function geprueftText(d, doc) {
     const t = String(d.geprueft || ''); if (!t || !d.geprueftKurz) return t;
+    if (d.geprueftKurz.split(', ').length >= GEPRUEFT_NAMEN) return d.geprueftKurz;
     if (!doc) doc = new window.jspdf.jsPDF();
     doc.setFont('helvetica', 'normal'); doc.setFontSize(GEPRUEFT_PT);
     return doc.getTextWidth(t) <= GEPRUEFT_MM ? t : d.geprueftKurz;
@@ -67,6 +78,7 @@
    * quartale: {1:{jahr,quartal,zeitraum,arbeitsauftrag,geprueft,geprueftKurz},...}
    * zeilen: [{relais,stgrp,gruppe,melder,typ,einbau,ebene,ort,q:{1:true..},modul,loop,adresse,bemerkung}]
    */
+  const Q_FARBEN = { J: '003A8C', K: '6A1B7A', L: '0B4F1A', M: '9C0000' }, Q_STILE = { J: 11, K: 12, L: 13, M: 14 }; // Spalten 1Q bis 4Q
   async function prueflisteXlsx(info, quartale, zeilen) {
     const zip = await JSZip.loadAsync(b64ToBytes(window.MX_VORLAGEN.pruefliste));
     const path = 'xl/worksheets/sheet1.xml';
@@ -94,19 +106,18 @@
       });
     });
 
-    // Zeitraum und „Geprüft durch“: „An Zellgröße anpassen“, sonst schneidet das Nachbarfeld langen Text ab (Maße bleiben wie in der Vorlage)
+    // Kopf je Quartal überall mittig (in der Vorlage nur das I. Quartal). Zeitraum und „Geprüft durch“ dazu „An Zellgröße anpassen“,
+    // sonst schneidet das Nachbarfeld langen Text ab (Maße bleiben wie in der Vorlage)
     let stile = await zip.file('xl/styles.xml').async('string');
-    const passend = {};
-    ['L', 'N', 'O', 'P'].forEach(function (c) { [qRows.zeitraum, qRows.geprueft].forEach(function (z) {
-      xml = xml.replace(new RegExp('(<c r="' + c + z + '"[^>]*? s=")(\\d+)"'), function (all, vor, alt) {
-        if (passend[alt] == null) { const neu = stilKlein(stile, +alt); if (!neu) return all; stile = neu.xml; passend[alt] = neu.nr; }
-        return vor + passend[alt] + '"';
-      });
-    }); });
+    const kopien = {}, stilNeu = function (alt, o) { const k = alt + JSON.stringify(o); if (kopien[k] == null) { const neu = stilKopie(stile, +alt, o); if (!neu) return alt; stile = neu.xml; kopien[k] = neu.nr; } return kopien[k]; };
+    const umstellen = function (ref, o) { xml = xml.replace(new RegExp('(<c r="' + ref + '"[^>]*? s=")(\\d+)"'), function (all, vor, alt) { return vor + stilNeu(alt, o) + '"'; }); };
+    ['L', 'N', 'O', 'P'].forEach(function (c) { Object.keys(qRows).forEach(function (k) { umstellen(c + qRows[k], k === 'zeitraum' || k === 'geprueft' ? { klein: true, mitte: true } : { mitte: true }); }); });
+    // Jedes Quartal hat seine Farbe, Überschrift und Kreuz gleich. Dunkle Töne, damit man sie auch in Schwarzweiß lesen kann (Vorlage: Blau, Weiß, Grün, Rot)
+    const kreuz = {}; Object.keys(Q_FARBEN).forEach(function (c) { umstellen(c + 20, { farbe: Q_FARBEN[c], grund: 'FFFFFF' }); kreuz[c] = stilNeu(Q_STILE[c], { farbe: Q_FARBEN[c] }); });
     zip.file('xl/styles.xml', stile);
 
     // Tabellenzeilen ab 21
-    const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, J: 11, K: 12, L: 13, M: 14, N: 10, O: 10, P: 10, Q: 15 };
+    const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, J: kreuz.J, K: kreuz.K, L: kreuz.L, M: kreuz.M, N: 10, O: 10, P: 10, Q: 15 };
     const rowsXml = [];
     const list = zeilen.length ? zeilen : [{}];
     list.forEach(function (r, i) {
@@ -432,16 +443,14 @@
   /*
    * Betriebsbuch einer AMX in die Vorlage AMX 5000 schreiben (1.10.0): ein Kopf, darunter fortlaufend eine Zeile je Prüfung.
    * Nur diese Funktion kennt das Layout. Ändert sich die Vorlage, bleiben die eingetragenen Werte (amx.js), wie sie sind.
-   * d: { kunde, zentrale, ort, nr, typ, version, konfig, luefter, stoerung ('114' oder '114 / 115'), verzug, rohr: [{ ssd, empf, einbau, gruppe }, …],
+   * d: { kunde, kuerzel, zentrale, ort, nr, typ, version, konfig, luefter, stoerung ('114' oder '114 / 115'), verzug, rohr: [{ ssd, empf, einbau, gruppe }, …],
    *      zeilen: [{ datum, volt, temp, anfang: [I, II], ende: [I, II], schmutz: [I, II], reset, uhr, alarm: [I, II], stoerung: [I, II], art, bem, name }] }
    */
   const AMX_TYP_ZEILE = { 5001: 7, 5002: 8, 5101: 9, 5102: 10 }, SSD_ZEILE = { 5005: 7, 5010: 8, 5020: 9 }, AMX_ZEILE1 = 22, AMX_ZEILEN = 31, AMX_HOEHE = 16.5;
-  // Höhe einer Zeile nach der Bemerkung (Arial 8): Breite grob je Zeichen geschätzt, umgebrochen wird an Leerzeichen. Im Zweifel etwas zu hoch, nie abgeschnitten
-  function zeilenHoehe(t) {
-    const breit = function (w) { return w.split('').reduce(function (b, c) { return b + (/[ iljtfrI.,:;!()'|\/-]/.test(c) ? 0.3 : /[mwMW%]/.test(c) ? 0.86 : /[A-ZÄÖÜ+]/.test(c) ? 0.68 : 0.55); }, 0); }, platz = 10.4;
-    let n = 1, l = 0; String(t || '').split(/\s+/).forEach(function (w) { const b = breit(w); if (l && l + 0.3 + b > platz) { n++; l = 0; } l += (l ? 0.3 : 0) + b; while (l > platz) { n++; l -= platz; } });
-    return n > 1 ? n * 11 : AMX_HOEHE;
-  }
+  // Bemerkung (Arial 8) selbst umbrechen: Excel lässt den Text sonst bis an die rechte Linie laufen, einen Abstand rechts kennt es bei
+  // linksbündigem Text nicht. Helvetica in jsPDF hat dieselben Zeichenbreiten wie Arial, das Feld ist innen etwa 88 pt breit.
+  const AMX_BEM_PT = 80;
+  function bemZeilen(t, doc) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); return doc.splitTextToSize(String(t || '').replace(/\s+/g, ' ').trim(), AMX_BEM_PT); }
   async function amxBuchXlsx(d) {
     const zip = await JSZip.loadAsync(b64ToBytes(window.MX_VORLAGEN.amx)), path = 'xl/worksheets/sheet1.xml'; let xml = await zip.file(path).async('string');
     const setze = function (ref, v) { xml = setCell(xml, ref, numOrStr(v)); }, r1 = d.rohr[0] || {}, r2 = d.rohr[1] || {};
@@ -453,16 +462,16 @@
     setze('Y13', r1.empf); setze('Y14', r2.empf); setze('Y15', d.luefter); setze('R16', d.version); setze('Y16', d.konfig);
     // Liste: mindestens so viele Zeilen, wie auf die erste Seite passen, darunter geht sie einfach weiter
     // Hohe Zeilen mit langen Bemerkungen verdrängen leere, so bleibt es bei einer Seite, solange die Einträge darauf passen
-    const x = function (v) { return v ? 'x' : ''; }, rows = [], merges = [], seite = AMX_ZEILEN * AMX_HOEHE; let hoehe = 0, n = 0;
+    const x = function (v) { return v ? 'x' : ''; }, rows = [], merges = [], seite = AMX_ZEILEN * AMX_HOEHE, mass = new window.jspdf.jsPDF({ unit: 'pt' }); let hoehe = 0, n = 0;
     for (; n < d.zeilen.length || hoehe + AMX_HOEHE <= seite; n++) {
       const i = n;
       const r = AMX_ZEILE1 + i, z = d.zeilen[i], v = !z ? {} : { A: datumSerial(z.datum), B: z.volt, D: z.temp, E: z.anfang[0], F: z.anfang[1], G: z.ende[0], H: z.ende[1], I: x(z.reset), J: z.schmutz[0], K: z.schmutz[1], L: x(z.uhr), M: x(z.alarm[0]), N: x(z.alarm[1]), O: x(z.stoerung[0]), P: x(z.stoerung[1]), Q: z.art, S: z.bem, Y: z.name };
-      const ht = zeilenHoehe(v.S); hoehe += ht;
+      const bem = bemZeilen(v.S, mass), ht = bem.length > 1 ? bem.length * 11 : AMX_HOEHE; hoehe += ht; if (v.S) v.S = bem.join('\n');
       rows.push('<row r="' + r + '" spans="1:26" ht="' + ht + '" customHeight="1">' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(function (c) { return cellXml(c + r, c === 'A' ? 225 : c >= 'S' && c <= 'X' ? 227 : 226, numOrStr(v[c])); }).join('') + '</row>');
       ['B' + r + ':C' + r, 'Q' + r + ':R' + r, 'S' + r + ':X' + r, 'Y' + r + ':Z' + r].forEach(function (m) { merges.push('<mergeCell ref="' + m + '"/>'); });
     }
     xml = xml.replace('</sheetData>', rows.join('') + '</sheetData>').replace(/<mergeCells count="\d+">/, '<mergeCells>').replace('</mergeCells>', merges.join('') + '</mergeCells>').replace(/<dimension ref="[^"]*"\/>/, '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:Z' + (AMX_ZEILE1 + n - 1) + '"/>').replace('<pageSetup ', '<pageSetup fitToHeight="0" ');
-    if (hoehe > seite) xml = xml.replace(/(<pageSetup [^>]*\/>)/, '$1<headerFooter><oddFooter>&amp;R&amp;8AMX ' + esc(String(d.nr || '').replace(/&/g, '&&')) + ' · Seite &amp;P von &amp;N</oddFooter></headerFooter>');
+    if (hoehe > seite) xml = xml.replace(/(<pageSetup [^>]*\/>)/, '$1<headerFooter><oddFooter>&amp;R&amp;8 ' + esc([String(d.kunde || '').slice(0, 90), d.kuerzel, 'AMX ' + (d.nr || '')].filter(Boolean).join(' · ').replace(/&/g, '&&')) + ' · Seite &amp;P von &amp;N</oddFooter></headerFooter>');
     zip.file(path, xml);
     // Druck: eine Seite breit. Geht die Liste über eine Seite hinaus, steht der Tabellenkopf auch auf den nächsten
     const w = 'xl/workbook.xml', name = function (t, b) { return '<definedName name="_xlnm.' + t + '" localSheetId="0">Betriebsbuch!' + b + '</definedName>'; };

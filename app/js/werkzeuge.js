@@ -665,8 +665,8 @@ async function zentraleAnlegen(kid, tp, name, file, res, rolle) {
 
 // ---------- Exporte ----------
 function prueflistenDaten(z, jahr) {
-  const pj = pruefjahr(z, jahr); const quartale = {};
-  [1, 2, 3, 4].forEach(function (q) { const g = geprueftFuer(D, z, pj, jahr, q); quartale[q] = Object.assign({}, pj.quartale[q] || {}, { geprueft: g.text, geprueftKurz: g.kurz }); });
+  const pj = pruefjahr(z, jahr); const quartale = {}, kopf = kopfFuerExport(D, z, pj, jahr);
+  [1, 2, 3, 4].forEach(function (q) { const g = geprueftFuer(D, z, pj, jahr, q); quartale[q] = Object.assign({}, kopf[q] || {}, { geprueft: g.text, geprueftKurz: g.kurz }); });
   const zeilen = z.melder.map(function (r) {
     const hk = pj.haken[r.id] || {};
     const bem = [pj.bem[r.id] || r.bemerkung || '', nmText(pj, r.id)].filter(Boolean).join(' · ');

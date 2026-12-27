@@ -42,15 +42,21 @@ Geändert:
 - Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt,
   ohne Knöpfe und doppelte Überschrift.
 - Drucken: Prüfliste und Melderliste einer Zentrale kommen auf A4 quer. Es fehlt keine
-  Spalte mehr, und der Tabellenkopf steht auf jeder Seite.
+  Spalte mehr, und der Tabellenkopf steht auf jeder Seite. Unten stehen Kunde und
+  Seitenzahl.
 - Prüfliste als Excel: Gedruckt ist die Schrift etwas größer. Tabellenkopf und
   Seitenzahl stehen auf jeder Seite.
+- Prüfliste als Excel: Die Kreuze sind dunkler und auch in Schwarzweiß gut zu lesen.
+  Jedes Quartal hat weiter seine Farbe, das 2. Quartal ist violett statt weiß.
+- Prüfliste als Excel und PDF: Bei "Geprüft durch" stehen ab drei Namen die Kürzel.
 - Belastung: In der Zeile "Gesamt" ist der freie Teil des Balkens besser zu erkennen.
 - Bereiche lassen sich nicht mehr zuklappen und verschieben, dafür gibt es die Tabs.
 Behoben:
 - Jahreswechsel: Eine Prüfung aus dem 4. Quartal, die im Januar noch läuft, fehlte im
   neuen Jahr im Hauptmenü und in den Quartalen auf dem Kundenblatt. Sie bleibt jetzt
   stehen, bis sie abgeschlossen ist.
+- Prüfliste als Excel und PDF: Jahr, Quartal, Zeitraum und Arbeitsauftrag fehlten,
+  solange die Prüfliste in diesem Quartal noch nicht geöffnet wurde.
 
 Version 1.9.1 – Sicherer Abgleich – 27.12.2026
 ----------------------------------------------

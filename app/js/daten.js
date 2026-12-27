@@ -134,6 +134,13 @@ function kopfVorbelegen(d, p, z, pj) {
   if (!k.zeitraum && beg) k.zeitraum = de(beg).slice(0, 6) + (end && end !== beg ? '–' + de(end).slice(0, 6) : '');
   if (!k.arbeitsauftrag && a && a.auftragsnummer) k.arbeitsauftrag = a.auftragsnummer;
 }
+// Kopf für Excel und PDF: Wurde die Prüfliste in einer offenen Prüfung noch nie geöffnet, sind die Felder noch leer. Hier auf einer
+// Kopie vorbelegt, der Export ändert keine Daten. Prüfungen mit eigenem Stand haben ihren Kopf schon.
+function kopfFuerExport(d, z, pj, jahr) {
+  const k = { quartale: kopie(pj.quartale || {}) }; if (z.standVon) return k.quartale;
+  (d.pruefungen || []).forEach(function (p) { if (!p.geloescht && !p.stand && p.kundeId === z.kundeId && String(p.jahr) === String(jahr)) kopfVorbelegen(d, p, z, k); });
+  return k.quartale;
+}
 // ---------- „Geprüft durch“ aus den gebuchten Stunden (1.7.2) ----------
 // Solange die Prüfung offen ist, wird das Feld nicht gespeichert, sondern bei jeder Anzeige und jedem Export aus den Zeiten der
 // Aufträge (Inspektion/Wartung) dieser Zentrale gebildet. Neue Buchungen, auch importierte, stehen dadurch von selbst drin.
