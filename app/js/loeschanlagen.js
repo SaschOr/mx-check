@@ -45,7 +45,8 @@ function lbGruppen(z) {
   }); });
   return m;
 }
-function lbMarke(nrn) { return (nrn || []).map(function (n) { return '<span class="lbm" title="Diese Meldegruppe gehört zu Löschbereich ' + h(n) + '">LB ' + h(n) + '</span>'; }).join(''); }
+// Am ersten Melder der Gruppe kräftig, an den übrigen blass
+function lbMarke(nrn, blass) { return (nrn || []).map(function (n) { return '<span class="lbm' + (blass ? ' blass' : '') + '" title="Diese Meldegruppe gehört zu Löschbereich ' + h(n) + '">LB ' + h(n) + '</span>'; }).join(''); }
 
 // ---------- Hinweis: eine kräftig gelbe Zeile, die Bereiche klappen auf ----------
 function loeschZeile(schluessel, titel, text, inhalt, knopf) {
@@ -55,7 +56,7 @@ function loeschZeile(schluessel, titel, text, inhalt, knopf) {
 function lbPruefenKnopf(z) { return '<button class="btn klein" data-a="lbDialog" data-id="' + z.id + '">Löschbereiche prüfen …</button>'; }
 function loeschHinweisListe(z) {
   const s = loeschStand(z); if (!s.da) return '';
-  return loeschZeile('z:' + z.id, loeschText(s), s.geprueft ? s.hinweis : 'aus den Meldertexten, noch nicht geprüft', (s.hinweis ? '<p>' + h(s.hinweis) + '</p>' : '') + (lbListe(s) || '<p>Keine Löschbereiche eingetragen.</p>'), s.geprueft ? '' : lbPruefenKnopf(z));
+  return loeschZeile('z:' + z.id, loeschText(s), s.geprueft ? s.hinweis : 'aus den Meldertexten, noch nicht geprüft', lbListe(s) || '<p>Keine Löschbereiche eingetragen.</p>', s.geprueft ? '' : lbPruefenKnopf(z));
 }
 function loeschHinweisPruefung(p) {
   const l = pruefungZentralen(p).map(function (z) { return { z: z, s: loeschStand(z) }; }).filter(function (x) { return x.s.da; }); if (!l.length) return '';
@@ -63,14 +64,16 @@ function loeschHinweisPruefung(p) {
   return loeschZeile('p:' + p.id, 'Löschanlage', l.map(kurz).join(' · '), l.map(function (x) { return '<div class="lbz"><b>' + h(kurz(x)) + '</b>' + (x.s.hinweis ? '<p>' + h(x.s.hinweis) + '</p>' : '') + lbListe(x.s) + (x.s.geprueft ? '' : lbPruefenKnopf(x.z)) + '</div>'; }).join(''));
 }
 
-// ---------- Zentrale: Bereich „Löschanlage“ ----------
-function loeschBereich(z) {
+// ---------- Zentrale: ganz oben in der Übersicht, ohne Löschanlage nur ein Bereich mit Knopf weiter unten ----------
+function loeschOben(z) {
   const s = loeschStand(z), nrn = function (l) { return l.slice(0, 4).map(function (b) { return 'LB ' + b.nr + (b.text ? ' ' + b.text : ''); }).join(', ') + (l.length > 4 ? ' und ' + mehrzahl(l.length - 4, 'weiterer', 'weitere') : ''); };
   const kasten = !s.geprueft && s.da ? '<b>Löschbereiche noch nicht geprüft</b><p>MX Check hat sie aus den Meldertexten vorgeschlagen: ' + h(nrn(s.bereiche)) + '.</p>' : s.geprueft && s.neu.length ? '<b>Neu in den Meldertexten: ' + mehrzahl(s.neu.length, 'Löschbereich', 'Löschbereiche') + '</b><p>' + h(nrn(s.neu)) + '</p>' : '';
-  return '<h3>Löschanlage <small>' + (s.da && s.geprueft ? h(loeschText(s)) : '') + '</small> ' + frage('loeschanlage') + '</h3>' +
-    (kasten ? '<div class="hinweisbox pruefen">' + kasten + '<div class="wahlgr">' + lbPruefenKnopf(z) + '<button class="btn klein dezent" data-a="loeschKeine" data-id="' + z.id + '">' + (s.geprueft ? 'So lassen' : 'Keine Löschanlage') + '</button></div></div>' : '') +
-    (s.geprueft && s.da ? (s.hinweis ? '<p>' + h(s.hinweis) + '</p>' : '') + lbListe(s) : '') +
-    (s.da && !s.geprueft ? '' : '<div class="leiste"><button class="btn' + (s.da ? '' : ' anlegen') + '" data-a="lbDialog" data-id="' + z.id + '">' + (s.da ? 'Löschanlage bearbeiten …' : '+ Löschanlage eintragen') + '</button>' + (s.keine ? '<span class="hinweis">Als „keine Löschanlage“ bestätigt.</span>' : '') + '</div>');
+  return (s.geprueft && s.da ? loeschZeile('z:' + z.id, loeschText(s), s.hinweis, lbListe(s) || '<p>Keine Löschbereiche eingetragen.</p>', '<button class="btn klein" data-a="lbDialog" data-id="' + z.id + '">Löschanlage bearbeiten …</button>' + frage('loeschanlage')) : '') +
+    (kasten ? '<div class="hinweisbox pruefen">' + kasten + '<div class="wahlgr">' + lbPruefenKnopf(z) + '<button class="btn klein dezent" data-a="loeschKeine" data-id="' + z.id + '">' + (s.geprueft ? 'So lassen' : 'Keine Löschanlage') + '</button>' + frage('loeschanlage') + '</div></div>' : '');
+}
+function loeschBereich(z) {
+  const s = loeschStand(z); if (s.da) return '';
+  return '<h3>Löschanlage ' + frage('loeschanlage') + '</h3><div class="leiste"><button class="btn anlegen" data-a="lbDialog" data-id="' + z.id + '">+ Löschanlage eintragen</button>' + (s.keine ? '<span class="hinweis">Als „keine Löschanlage“ bestätigt.</span>' : '') + '</div>';
 }
 function loeschSetzen(zid, x) { const z = finde('anlagen', zid); if (!z) return null; x.gesehen = lbVorschlag(z).map(function (b) { return b.nr; }); z.loeschanlage = x; feldStempel(z, 'loeschanlage'); touch(z); neuZeichnen(); return z; }
 // „Keine Löschanlage“ oder, wenn schon eine eingetragen ist, „So lassen“: die neuen Nummern nur als gesehen merken
@@ -84,7 +87,7 @@ function lbDialog(zid) {
     '<label class="feld breit3" id="laAndereFeld"' + (andere ? '' : ' hidden') + '><span>Andere Art</span><input id="laAndere" value="' + (andere ? h(art) : '') + '" placeholder="z. B. Pulverlöschanlage"></label></div>' +
     (gefunden ? '<div class="hinweisbox"><b>' + mehrzahl(gefunden, s.geprueft ? 'neuer Löschbereich' : 'Löschbereich', s.geprueft ? 'neue Löschbereiche' : 'Löschbereiche') + ' in den Meldertexten gefunden</b><p>MX Check hat nach „LB“ mit Nummer gesucht. Bitte vergleichen und ergänzen.</p></div>' : '') +
     '<div class="leiste"><button type="button" class="btn anlegen" id="laNeu">+ Löschbereich</button><button type="button" class="btn" id="laSuchen">Meldertexte neu durchsuchen</button><span class="hinweis" id="laInfo" aria-live="polite"></span></div>' +
-    '<div class="tabwrap latab"><table class="liste kompakt"><thead><tr><th>LB</th><th>Bezeichnung</th><th>Meldegruppen</th><th>Herkunft</th><th></th></tr></thead><tbody>' + l.map(zeile).join('') + '</tbody></table></div>' +
+    '<div class="tabwrap latab"><table class="liste kompakt"><thead><tr><th>LB</th><th>Bezeichnung</th><th>Meldegruppen</th><th>Herkunft</th><th></th></tr></thead><tbody>' + l.map(zeile).join('') + '</tbody></table></div><p class="hinweis lahilfe">Mehrere Gruppen mit Komma, z. B. 105, 107 oder 105-108</p>' +
     '<div class="leiste"><button class="btn primaer" value="ok">Speichern</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' + (s.da ? '<div class="gefahr"><button class="btn loeschen" value="keine">Keine Löschanlage</button></div>' : ''),
   Object.assign(function (dlg, w, e) {
     const y = loeschSetzen(zid, w === 'keine' ? { keine: true } : e); if (y) toast(zKurztitel(y) + (w === 'keine' ? ': keine Löschanlage.' : ': Löschanlage gespeichert.'), 'ok');
@@ -110,6 +113,6 @@ function lbDialog(zid) {
 async function loeschFrage(zid) {
   const z = finde('anlagen', zid), s = z && loeschStand(z); if (!s || !s.neu.length || s.keine) return; const x = s.neu.find(function (b) { return b.text; }) || s.neu[0];
   const w = await nachfragen('<h3>Löschbereiche gefunden <small class="hinweis">' + h(zKurztitel(z)) + '</small></h3><p>In den Meldertexten des Reports ' + (s.neu.length === 1 ? 'steht' : 'stehen') + ' <b>' + mehrzahl(s.neu.length, s.geprueft ? 'neuer Löschbereich' : 'Löschbereich', s.geprueft ? 'neue Löschbereiche' : 'Löschbereiche') + '</b>, zum Beispiel „LB ' + h(x.nr + (x.text ? ' ' + x.text : '')) + '“. Möchtest du ' + (s.neu.length === 1 ? 'ihn' : 'sie') + ' jetzt prüfen und ergänzen?</p>' +
-    '<p class="hinweis">Das geht auch später jederzeit: an der Zentrale im Bereich „Löschanlage“. Bis dahin steht dort ' + (s.geprueft ? '„Neu in den Meldertexten“' : '„noch nicht geprüft“') + '.</p><div class="leiste"><button class="btn primaer" value="ok">Jetzt prüfen</button><button class="btn" value="abbr">Später</button>' + (s.geprueft ? '' : '<button class="btn dezent" value="keine">Keine Löschanlage</button>') + '</div>');
+    '<p class="hinweis">Das geht auch später jederzeit: an der Zentrale, ganz oben in der „Übersicht“. Bis dahin steht dort ' + (s.geprueft ? '„Neu in den Meldertexten“' : '„noch nicht geprüft“') + '.</p><div class="leiste"><button class="btn primaer" value="ok">Jetzt prüfen</button><button class="btn" value="abbr">Später</button>' + (s.geprueft ? '' : '<button class="btn dezent" value="keine">Keine Löschanlage</button>') + '</div>');
   if (w === 'ok') lbDialog(zid); else if (w === 'keine') loeschSetzen(zid, { keine: true });
 }

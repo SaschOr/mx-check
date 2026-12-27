@@ -133,7 +133,7 @@ function bauer(D, vor, abNr) {
     // AMX (1.10.0). o = Felder wie in app/js/amx.js; werte = [[Prüfung, Mitarbeiter, Felder]]; tausch = [Datum, altes Einbaudatum]
     amx(z, nr, o, werte, tausch) {
       const rohr = x => Object.assign({ ssd: '', empf: '', einbau: '', einbauT: T, gruppe: '' }, x);
-      const a = Object.assign({ id: id('x'), nr: String(nr), ort: '', typ: '', version: '21.05.01', konfig: 'X01', luefter: 'III', stoergruppe: '', verzug: '300 s', messungen: [], tausche: [], angelegt: T, geaendert: T }, o, { r1: rohr(o.r1), r2: rohr(o.r2) });
+      const a = Object.assign({ id: id('x'), nr: String(nr), ort: '', typ: '', version: '21.05.01', konfig: 'X01', luefter: 'III', stoergruppe: '', stoergruppe2: '', verzug: '300 s', messungen: [], tausche: [], angelegt: T, geaendert: T }, o, { r1: rohr(o.r1), r2: rohr(o.r2) });
       (werte || []).forEach(([p, m, f]) => a.messungen.push(Object.assign({ id: 'p-' + p.id, pruefungId: p.id, art: p.art, datum: p.ende < TAG ? p.ende : plus(TAG, -1), maId: B.ma(m), name: D.mitarbeiter[m].kuerzel, geaendert: T }, f)));
       if (tausch) { const neu = tausch[0].slice(5, 7) + '/' + tausch[0].slice(0, 4); a.r1.einbau = neu; a.tausche.push({ id: id('t'), datum: tausch[0], rohre: 'I', alt: tausch[1], neu, geaendert: T }); }
       (z.amx = z.amx || []).push(a); return a; },
@@ -179,9 +179,9 @@ function teil1(D) {
   // AMX: volle Reihe über fünf Quartale, bei der Wartung mit Filtertausch; in der laufenden Wartung eine geprüft, eine nicht möglich, zwei offen
   const amxWerte = (i, ein, w2) => { const x = { volt: [26.8, 26.9, 27.1, 26.7, 27][i], temp: [21, 24.5, 23, 19.5, 18][i], la1: [97, 102, 99, 98, 101][i], le1: [97, 101, 99, 98, 100][i], v1: [8, 0, 3, 6, 0][i], alarm1: true, stoer1: true, uhr: true, reset: false, filter1: !!w2, filter2: false, alarm2: false, stoer2: false, bem: '' }; return ein ? x : Object.assign(x, { la2: x.la1 - 2, le2: x.le1 - 1, v2: x.v1, alarm2: true, stoer2: true, filter2: !!w2 }); };
   const frueher = ein => [-4, -3, -2, -1].map((n, i) => [vorher(P, n), [0, 1, 2, 0][i], amxWerte(i, ein, n === -3)]), zwei = (e, g1, g2, ssd) => ({ r1: { ssd, empf: 0.5, einbau: e, gruppe: g1 }, r2: { ssd, empf: 0.5, einbau: e, gruppe: g2 } });
-  B.amx(zr, 1, Object.assign({ ort: 'Hochregal Gasse 1 und 2', typ: '5002', stoergruppe: '112' }, zwei(vorJahren(5, 6), '110', '111', '5010')), frueher().concat([[p, 0, amxWerte(4, false, true)]]));
+  B.amx(zr, 1, Object.assign({ ort: 'Hochregal Gasse 1 und 2', typ: '5002', stoergruppe: '112' }, zwei(vorJahren(5, 6), '110', '111', '5010')), frueher().concat([[p, 0, Object.assign(amxWerte(4, false, true), { reset: true, le1: 100, le2: 100, bem: 'Ansaugrohre ausgeblasen' })]]));
   B.amx(zr, 2, { ort: 'Schaltraum Rollenlager', typ: '5001', stoergruppe: '114', r1: { ssd: '5020', empf: 0.2, einbau: vorJahren(9, 3), gruppe: '113' } }, frueher(true));
-  B.amx(zm, 3, Object.assign({ ort: 'Schaltschränke Antrieb', typ: '5102', stoergruppe: '308' }, zwei(vorJahren(4, 9), '306', '307', '5010')), frueher());
+  B.amx(zm, 3, Object.assign({ ort: 'Schaltschränke Antrieb', typ: '5102', stoergruppe: '308', stoergruppe2: '321' }, zwei(vorJahren(4, 9), '306', '307', '5010')), frueher());
   B.amx(zm, 4, { ort: 'Doppelboden Leitstand', typ: '5001', stoergruppe: '310', r1: { ssd: '5010', empf: 0.5, gruppe: '309' } }, frueher(true).concat([[p, 1, { nm: true, grund: 'Leitstand besetzt' }]]), [vorher(P, -3).ende, vorJahren(11, 4)]);
   zm.loeschanlage = { art: 'Gas', hinweis: 'Vor Arbeiten an der Trockenhaube die Löschanlage mit dem Werkschutz abschalten.', gesehen: LOESCH.slice(3).map(x => String(x[0])), bereiche: LOESCH.map(([nr, text, g], i) => ({ nr: String(nr), text, gruppen: String(g), her: i < 3 ? '' : 'text' })) }; zm.feldT = Object.assign({}, zm.feldT, { loeschanlage: B.T });
   const [k1, k2] = B.zs(K); B.vers(k1, 'Zentrale', { ah: 40, einbau: vorJahren(4, 6) }, [[vorher(K, -4), 610, 1050], [q, 620, 1080]]); B.vers(k2, 'Zentrale', { ah: 40, einbau: vorJahren(1, 9) }, [[vorher(K, -4), 580, 990]]);
