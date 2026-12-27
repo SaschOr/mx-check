@@ -851,7 +851,7 @@ VIEWS.stunden = function (pid, maId) {
   // Wochen-Gruppen
   const wGruppen = []; tage.forEach(function (t) { const k = kw(parseIso(t)); const g = wGruppen[wGruppen.length - 1]; if (g && g.kw === k) g.n++; else wGruppen.push({ kw: k, n: 1 }); });
   const fixK = '<th class="fix f1" rowspan="3">Zentrale</th><th class="fix f2" rowspan="3">Auftrag</th><th class="fix f3 r" rowspan="3">Gesamt</th>';
-  html += '<div id="ueberBox" data-id="' + pid + '"></div><div class="tabwrap stdwrap"><table class="stdblatt" data-id="' + pid + '" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
+  html += '<div id="ueberBox" data-id="' + pid + '"></div><p class="nurdruck">Hier stehen nur die Summen von ' + h(ma.name) + '. Die einzelnen Tage stehen in der Stundenliste (Excel), sie passt auf A4.</p><div class="tabwrap stdwrap"><table class="stdblatt" data-id="' + pid + '" data-ma="' + ma.id + '"><thead><tr>' + fixK + wGruppen.map(function (g) { return '<th class="woche" colspan="' + (g.n * 4) + '">KW ' + g.kw + '</th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function (t) { const d = parseIso(t); return '<th class="tagk' + (t === heute() ? ' heute' : '') + '" data-tag="' + t + '" colspan="4">' + WT[d.getDay()] + ' ' + de(t).slice(0, 6) + ' <button class="btn mini" data-a="stdVortag" data-d="' + t + '" title="Zeiten vom vorherigen Tag übernehmen">← wie Vortag</button></th>'; }).join('') + '</tr>' +
     '<tr>' + tage.map(function () { return '<th class="sub t0">Von</th><th class="sub">Bis</th><th class="sub">Pause</th><th class="sub std">Std.</th>'; }).join('') + '</tr></thead><tbody>';
   const zeile = function (a, label) {

@@ -78,3 +78,4 @@ Meldungen unten: Rote bleiben stehen, bis man sie bestätigt. Gelbe bleiben etwa
 - Der Block ab `DUNKEL-START` wird von Hand gepflegt. `.github/scripts/darkgen.py` liefert nur einen ersten Vorschlag für neue Teile, nie den ganzen Block ersetzen.
 - Dunkles Design: Seite `#121316`, Karten heller, darüberliegende Fenster und Listen `#23262d` mit Rand `#4a4f58`.
 - Gedruckt wird immer im hellen Design.
+- Alle Ausdrucke, Excel- und PDF-Dateien passen auf A4, hoch oder quer. Mehrere Seiten sind erlaubt. Rechts wird nichts abgeschnitten, die Schrift bleibt lesbar, der Tabellenkopf steht auf jeder Seite.
