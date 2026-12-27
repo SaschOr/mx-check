@@ -544,18 +544,20 @@ function melderNeuAufbauen(z) {
   const neu = MXReport.toRows(z.report, z.gwAnzahl).map(function (r) {
     r.id = zeilenId(r); const o = alt[r.id];
     // „4  3“ o. ä. als Ort stammt aus einem Lesefehler bis 1.2.4 (Zahlenspalten am Zeilenende) – nicht übernehmen
-    if (o) ['einbau', 'einbauT', 'tausche', 'ebene', 'bemerkung', 'relais', 'stgrp', 'typ', 'ort'].forEach(function (k) { if (o[k] !== '' && o[k] != null && !(k === 'ort' && /^\d+\s+\d+$/.test(String(o[k]).trim()))) r[k] = o[k]; });
+    if (z.zeilenWeg && z.zeilenWeg[r.id]) r.dazuT = Date.now(); // war entfernt, der Report bringt sie zurück
+    if (o) ['einbau', 'einbauT', 'tausche', 'feldT', 'dazuT', 'ebene', 'bemerkung', 'relais', 'stgrp', 'typ', 'ort'].forEach(function (k) { if (o[k] !== '' && o[k] != null && !(k === 'ort' && /^\d+\s+\d+$/.test(String(o[k]).trim()))) r[k] = o[k]; });
     return r;
   });
   z.melder = neu.concat(z.melder.filter(function (r) { return r.art === 'manuell'; }));
 }
 function reportAnwenden(z, res, file) {
+  const st = stempelMerken(z);
   z.report = { typ: res.typ || '5000', loopMelder: res.loopMelder, grenzwertLinien: res.grenzwertLinien, steuerLinien: res.steuerLinien, aktoren: res.aktoren, relais: res.relais, gruppenTexte: res.gruppenTexte, projekt: res.projekt };
   z.gwListe = res.grenzwertLinien; z.reportName = file.name; z.reportDatum = heute();
   if (!z.name && res.projekt.anlage) z.name = res.projekt.anlage;
   if (!z.zentrale) z.zentrale = res.typ === '6000' ? 'FMZ 6000' : 'FMZ 5000'; // von Hand gewählter Typ bleibt
   if (!z.installationsort) z.installationsort = [res.projekt.strasse, res.projekt.ort].filter(Boolean).join(', ');
-  melderNeuAufbauen(z); touch(z);
+  melderNeuAufbauen(z); st(); feldStempel(z, ['report', 'aufbau']); touch(z);
   toast((res.typ === '6000' ? 'FMZ 6000: ' : '') + res.loopMelder.length + ' Loop-Melder, ' + res.grenzwertLinien.length + ' Grenzwertlinien, ' + (res.steuerLinien.length + res.aktoren.length) + ' Steuergruppen/Aktoren übernommen.' + (res.hinweis ? ' ' + res.hinweis : ''), 'ok');
   if (res.warnungen && res.warnungen.length) reportWarnungen(res.warnungen, file);
 }

@@ -187,6 +187,7 @@ details summary{cursor:pointer}
 .qkarte.wartung{border-top:4px solid var(--rot)}
 .qkarte.inspektion{border-top:4px solid var(--blau)}
 .qkarte:hover:not(.leerq){box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.qmehrere{display:flex;flex-direction:column;gap:8px}
 .qtitel{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px}
 .qkarte small{color:var(--text3)}
 .tag.offen{background:#fff3c4}
@@ -883,6 +884,6 @@ html.dunkel table.stdblatt input.unvollst:focus{background:#1c1c1c!important}
 html.dunkel .hwkurz .sym{color:#f5b13d}html.dunkel .hwkurz .hwmehr{color:#93c5fd}
 /* Strg+P (1.9.0): Tabellen passen auf A4 hoch, Hinweise stehen ganz da statt mit Rollbalken */
 @media print{.breitwrap{overflow:visible}.avz td .btn{display:none}
-.autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken{display:none}.autab .tag{margin:0;padding:0;white-space:nowrap}
+.autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken,.autab .belastung{display:none}.autab .belastung+small,.autab .balken+small{font-size:inherit;line-height:inherit}.autab .tag{margin:0;padding:0;white-space:nowrap}
 textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible}
 .hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr,.hwkurz>a{display:none}}

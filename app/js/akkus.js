@@ -135,12 +135,14 @@ function dlgZu() { const d = $('#dialog'); d.onclose = null; return d.open ? new
 AKT.messungWeg = async function (b) {
   const z = finde('anlagen', b.dataset.id), v = versHolen(z, b.dataset.vers), m = v && (v.messungen || []).find(function (x) { return x.id === b.dataset.m; }); await dlgZu(); if (!m) return;
   const w = await nachfragen('<h3>Messung entfernen?</h3><p><b>' + h(versTitel(z, v)) + '</b>, gemessen ' + de(m.datum) + '</p><p>Danach gilt wieder die Messung davor.</p>' + dlgLeiste('Entfernen'));
-  if (w !== 'ok') return; m.ir = ''; m.ia = ''; m.geaendert = v.geaendert = Date.now(); touch(z); neuZeichnen(); toast('Messung entfernt: ' + versTitel(z, v), 'ok');
+  if (w !== 'ok') return; const y = versHolen(z, v.id), n = y && (y.messungen || []).find(function (q) { return q.id === m.id; }); if (!n) return neuZeichnen(); // neu holen, siehe versLoeschen
+  n.ir = ''; n.ia = ''; n.geaendert = y.geaendert = Date.now(); touch(z); neuZeichnen(); toast('Messung entfernt: ' + versTitel(z, v), 'ok');
 };
 AKT.versLoeschen = async function (b) {
   const z = finde('anlagen', b.dataset.id), v = versHolen(z, b.dataset.vers); await dlgZu(); if (!v) return;
   const w = await nachfragen('<h3>' + h(v.name) + ' löschen?</h3><p>' + h(versTitel(z, v)) + (v.bestimmung ? ' (' + h(v.bestimmung) + ')' : '') + '</p><p class="hinweis">Damit sind auch die Messwerte und der Verlauf dieser Versorgung weg. Abgeschlossene Prüfungen behalten ihren Stand.</p><div class="leiste"><button class="btn loeschen" value="ok">USV löschen</button><button class="btn dezent" value="abbr">Abbrechen</button></div>');
-  if (w !== 'ok') return; v.geloescht = true; v.geaendert = Date.now(); touch(z); neuZeichnen(); toast(versTitel(z, v) + ' gelöscht.');
+  // Neu holen: Kam bei offener Rückfrage eine Änderung eines Kollegen an, ist v nicht mehr der gespeicherte Eintrag
+  if (w !== 'ok') return; const y = versHolen(z, v.id); if (!y) return neuZeichnen(); y.geloescht = true; y.geaendert = Date.now(); touch(z); neuZeichnen(); toast(versTitel(z, v) + ' gelöscht.');
 };
 
 // ---------- Akkutausch ----------
@@ -162,11 +164,13 @@ AKT.akkuTausch = function (b) {
   }, { fehlertitel: 'Bitte prüfen', pruefen: function () { const am = tauschDatum('atAm'), ah = zahlLesen($('#atAh').value); if (!ah) throw new Error('Die Kapazität bitte als Zahl eintragen, z. B. 26 oder 7,2.'); return { am: am, ah: ah }; } }));
   $('#atAm').addEventListener('input', function () { $('#atBis').value = bis(this.value); });
 };
+function letzterAkkuTausch(v) { return v && (v.tausche || []).filter(function (y) { return !y.weg; }).sort(function (a, c) { return (c.geaendert || 0) - (a.geaendert || 0); })[0]; }
 AKT.akkuTauschZurueck = async function (b) {
-  const z = finde('anlagen', b.dataset.id), v = versHolen(z, b.dataset.vers), x = v && v.tausche.filter(function (y) { return !y.weg; }).sort(function (a, c) { return (c.geaendert || 0) - (a.geaendert || 0); })[0]; await dlgZu(); if (!x) return;
+  const z = finde('anlagen', b.dataset.id); let v = versHolen(z, b.dataset.vers), x = letzterAkkuTausch(v); await dlgZu(); if (!x) return;
   // Wurde das Einbaudatum danach von Hand geändert, bleibt es stehen
-  const gleich = v.einbau === x.neuEinbau, w = await nachfragen('<h3>Letzten Tausch rückgängig machen?</h3><p><b>' + h(versTitel(z, v)) + '</b>, eingetragen für ' + de(x.datum) + '</p><p>' + (gleich ? 'Danach gilt wieder: ' + h([akkuText(x.altAh), x.altEinbau ? 'Einbau ' + x.altEinbau : 'ohne Einbaudatum'].filter(Boolean).join(', ')) + '.' : 'Das Einbaudatum wurde inzwischen von Hand geändert und bleibt bei ' + h(v.einbau || 'leer') + '.') + ' Der Eintrag verschwindet aus dem Verlauf.</p>' + dlgLeiste('Rückgängig machen'));
-  if (w !== 'ok') return; const t = Date.now(); x.weg = true; x.geaendert = t;
+  let gleich = v.einbau === x.neuEinbau; const w = await nachfragen('<h3>Letzten Tausch rückgängig machen?</h3><p><b>' + h(versTitel(z, v)) + '</b>, eingetragen für ' + de(x.datum) + '</p><p>' + (gleich ? 'Danach gilt wieder: ' + h([akkuText(x.altAh), x.altEinbau ? 'Einbau ' + x.altEinbau : 'ohne Einbaudatum'].filter(Boolean).join(', ')) + '.' : 'Das Einbaudatum wurde inzwischen von Hand geändert und bleibt bei ' + h(v.einbau || 'leer') + '.') + ' Der Eintrag verschwindet aus dem Verlauf.</p>' + dlgLeiste('Rückgängig machen'));
+  if (w !== 'ok') return; const t = Date.now(), id = x.id; v = versHolen(z, v.id); x = letzterAkkuTausch(v); if (!x || x.id !== id) return neuZeichnen(); // neu holen, siehe versLoeschen
+  gleich = v.einbau === x.neuEinbau; x.weg = true; x.geaendert = t;
   if (gleich) { v.einbau = x.altEinbau; v.ah = x.altAh; v.einbauT = t; } v.geaendert = t; touch(z); neuZeichnen(); toast('Akkutausch rückgängig gemacht: ' + versTitel(z, v), 'ok');
 };
 

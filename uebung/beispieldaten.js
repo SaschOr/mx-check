@@ -67,6 +67,7 @@ const LANG = kd('Vereinigte Phantasiewerke für Sondermaschinenbau und Oberfläc
 const STAHL = kd('Stahlbau Phantasia AG', 'Hammerweg 7', '00707', 'Phantasia', ['Stella Stahl', 'Instandhaltung', '000 7070-1']);
 const KNIFFLIG = kd('Knifflig Reporttest GmbH', 'Umbruchweg 8', '00808', 'Sonderfeld'), GROSS = kd('Großanlage Sechshundert GmbH', 'Weitläufig 9', '00909', 'Vielmelden');
 const ZW1 = kd('Möbelhaus Zwilling GmbH', 'Doppelgasse 10', '00110', 'Zwillingen', ['Zoe Zwilling', 'Leitung']), ZW2 = kd('Möbelhaus Zwiling', 'Doppelgasse 10', '00110', 'Zwillingen'), LEER = kd('Leerfall ohne alles', '', '', ''), WEG = kd('Gelöschter Kunde Papierkorb', 'Tonnenweg 11', '00111', 'Weghausen');
+const DOPPEL = kd('Backstube Krümelreich GmbH', 'Teigweg 12', '00112', 'Krümelstadt', ['Berta Brösel', 'Backstubenleitung', '000 1120-1']), WIEDER = kd('Gärtnerei Immerwieder', 'Rückkehrweg 13', '00113', 'Nochmalingen');
 const stahlUz = n => ({ tp: '6-000707-000-07-00' + n, name: ['', 'Schweißerei', 'Lackiererei'][n], rolle: ['UZ', String(n)], r: r5(STAHL, 'stahl_uz' + n, 'UZ' + n, n + 1, false, { gruppen: g5000(3, [[n * 100 + 1, 'Halle ' + n, felder('Halle ' + n + ' Achse', 10)], [n * 100 + 2, 'Nebenraum ' + n, felder('Nebenraum', 4)], [n * 100 + 3, 'Handmelder ' + n, ['Tor', 'Flur'], HM]]) }) });
 const zwUz = (k, name) => ({ tp: '6-000110-000-10', name, tpDanach: true, rolle: ['EZ', '1'], r: r5(k, name === 'Möbelhaus' ? 'zwilling_a' : 'zwilling_b', 'EZ', 1, false, { gruppen: g5000(3, [[1, 'Ausstellung', felder('Ausstellung', 8)], [2, 'Handmelder', ['Eingang'], HM]]) }) });
 const TEIL2 = [
@@ -75,6 +76,8 @@ const TEIL2 = [
   { k: KNIFFLIG, z: [{ tp: '6-000808-000-08', name: 'Knifflig 5000', rolle: ['UZ', '1'], r: Object.assign({}, KNIFF.KNIFFLIG_5000, { datei: 'sonderfall_5000_knifflig.pdf', name: KNIFFLIG.name, anlage: 'Knifflig 5000', strasse: KNIFFLIG.strasse, ort: '00808 Sonderfeld' }) }, { tp: '6-000808-000-08-003', name: 'Knifflig 6000', rolle: ['UZ', '3'], r: Object.assign({}, KNIFF.KNIFFLIG_6000, { datei: 'sonderfall_6000_knifflig.pdf', name: KNIFFLIG.name }) }, { tp: '', name: 'Löschbereich ohne TP', rolle: ['SO', '', 'LÖSCH'], r: r5(KNIFFLIG, 'loesch', 'Löschbereich', 9, false, { gruppen: g5000(3, [[51, 'Löschbereich', felder('Löschbereich', 6)]]), sg: [{ schiene: 1, modul: 5, linien: [[1, 80, 'Löschventil']] }] }) }] },
   { k: GROSS, z: [{ tp: '6-000909-000-09', name: 'Großhalle', rolle: ['HZ', '1'], r: r5(GROSS, 'gross', 'Großhalle', 1, true, { gruppen: g5000(3, Array.from({ length: 62 }, (_, i) => [i + 1, 'Bereich ' + (i + 1), felder('Bereich ' + (i + 1) + ' Platz', 10)])) }) }] },
   { k: ZW1, z: [zwUz(ZW1, 'Möbelhaus')] }, { k: ZW2, z: [zwUz(ZW2, 'Moebelhaus')] }, { k: LEER, z: [] }, { k: WEG, z: [] },
+  { k: DOPPEL, z: [{ tp: '6-000112-000-12', name: 'Backstube', rolle: ['EZ', '1'], r: r5(DOPPEL, 'backstube', 'Backstube', 1, false, { gruppen: g5000(3, [[1, 'Backhalle', felder('Backhalle', 6)], [2, 'Mehllager', felder('Mehllager', 4)], [3, 'Handmelder', ['Verkauf', 'Hof'], HM]]) }) }] },
+  { k: WIEDER, z: [{ tp: '6-000113-000-13', name: 'Gewächshaus', rolle: ['EZ', '1'], r: r5(WIEDER, 'gewaechshaus', 'Gewächshaus', 1, false, { gruppen: g5000(3, [[1, 'Gewächshaus', felder('Gewächshaus', 5)], [2, 'Handmelder', ['Eingang'], HM]]) }) }] },
 ];
 // ---------- Was zeigt dieser Kunde / diese Zentrale? (gelber Kasten „Hinweise“, erscheint nicht im Export) ----------
 const HINWEISE = {
@@ -92,6 +95,8 @@ const HINWEISE = {
   [ZW2.name]: ['Sonderfall: Tippfehler-Doppel von „Möbelhaus Zwilling GmbH“. Auch Stefan und Stephan Beispielmann sind dieselbe Person und lassen sich zusammenführen.', { Moebelhaus: 'Zeigt: andere Haken als beim ersten Eintrag; beide bleiben nach dem Zusammenführen erhalten.' }],
   [LEER.name]: ['Sonderfall: Kunde ohne Ort, Ansprechpartner und Zentrale.', {}],
   [WEG.name]: ['Sonderfall: liegt im Papierkorb und lässt sich wiederherstellen.', {}],
+  [DOPPEL.name]: ['Sonderfall: Zwei Kollegen haben im selben Quartal dieselbe Inspektion angelegt. Beide stehen im Quartal untereinander, darunter fragt MX Check, ob sie zusammengehören. Zum Ausprobieren von „Zusammenführen“ bei Prüfungen.', { Backstube: 'Zeigt: Haken und Zeiten aus beiden Prüfungen; nach dem Zusammenführen ist alles in einer.' }],
+  [WIEDER.name]: ['Sonderfall: Ein Kollege hat diesen Kunden gelöscht, ein anderer danach noch daran gearbeitet. Darum ist er wieder da, mit einem gelben Kasten zum Behalten oder Löschen.', { Gewächshaus: 'Zeigt: Inspektion begonnen, während ein Kollege den Kunden gelöscht hat.' }],
 };
 const LEUTE2 = [['Karl', 'Doppel', 'KD'], ['Klara', 'Doppel', 'KD'], ['Max', 'Testmann', 'MT'], ['Mia', 'Traumann', 'MT'], ['Stefan', 'Beispielmann', 'SB'], ['Stephan', 'Beispielmann', 'SBE'], ['Gustav', 'Grenzfall', 'GG'], ['Hilde', 'Hinweis', 'HH'], ['Ingo', 'Inaktiv', 'II', false], ['Jana', 'Jubel', 'JJ'], ['Lara-Sophie', 'Langname-Beispielhausen', 'LL'], ['Olaf', 'Ohnekürzel', ''], ['Eddi', 'Eintag', 'ET']];
 
@@ -169,7 +174,7 @@ function teil1(D) {
   let n = 0; k1.melder.forEach(x => { if (x.art === 'loop' && x.gruppe !== 1010 && n < 14) { n++; x.einbau = n < 9 ? vorJahren(11, 11) : vorJahren(9, 7); } }); l2.melder.forEach(x => { if (x.gruppe === 22 || x.gruppe === 23) x.einbau = ''; });
 }
 function teil2(D) {
-  const B = bauer(D, 'sonder', 900000700); const [S, L, KN, G, Z1, Z2, LE, W] = TEIL2.map(x => x.k.name);
+  const B = bauer(D, 'sonder', 900000700); const [S, L, KN, G, Z1, Z2, LE, W, DO, WI] = TEIL2.map(x => x.k.name);
   B.zs(S).forEach((z, zi) => B.einbau(z, i => [vorJahren(12, 4), vorJahren(10, 1), vorJahren(9, 12), '', vorJahren(1, 2), String(+TAG.slice(0, 4) - 11)][(i + zi) % 6]));
   // Stahlbau: viele Kollegen, gleiche Nachnamen und Kürzel; Eddi nur einen Tag an einer Zentrale; Karl doppelt gebucht; Richtzeit überschritten
   const p = B.pruefung(S, 0, 'Wartung', 'offen', wo(-3), wo(4, 4), [0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 12], [10, 60, 60], [0.5, 0.8, 0.4]), a = p.auf;
@@ -189,6 +194,10 @@ function teil2(D) {
   // Zwillinge zum Zusammenführen: beide mit Prüfung, verschiedene Haken; Stefan und Stephan haben beide Zeiten
   const x = B.pruefung(Z1, -1, 'Inspektion', 'abgeschlossen', qTag(-1, 4), qTag(-1, 4), [4], 4, 1); B.buche(x.auf[0], 4, x.beginn, '08:00', '11:00', 0); const y = B.pruefung(Z2, 0, 'Inspektion', 'offen', wo(-1), wo(0), [5], 4, 0.5); B.buche(y.auf[0], 5, wo(-1, 3), '08:00', '10:00', 0);
   B.buche(a[0], 3, wo(-1, 2), '07:00', '99:99'); // Tippfehler aus einer Version vor 1.8.1: rot, zählt nicht mit
+  // dieselbe Inspektion zweimal angelegt; gelöschter Kunde, an dem danach noch gearbeitet wurde (1.9.1)
+  const d1 = B.pruefung(DO, 0, 'Inspektion', 'offen', wo(-1), wo(-1, 1), [0], 4, 0.7), d2 = B.pruefung(DO, 0, 'Inspektion', 'offen', wo(-1, 1), wo(-1, 2), [9], 4, 0); B.buche(d1.auf[0], 0, wo(-1), '08:00', '10:30', 0); B.buche(d2.auf[0], 9, wo(-1, 1), '13:00', '14:00', 0);
+  const w1 = B.pruefung(WI, 0, 'Inspektion', 'offen', wo(-1, 3), wo(-1, 3), [6], 3, 0.5); B.buche(w1.auf[0], 6, wo(-1, 3), '09:00', '11:00', 0);
+  B.k(WI).wiederDa = { am: wo(-1, 4) + 'T09:00:00.000Z', was: 'an der Zentrale EZ1 · Gewächshaus' };
   D.mitarbeiter[8].aktiv = false; Object.assign(B.k(W), { geloescht: true, geloeschtAm: new Date(plus(TAG, -3) + 'T10:00:00Z').toISOString() });
 }
 

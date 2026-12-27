@@ -107,13 +107,13 @@ function planungUmstellen(d, persoenlichLassen) {
 // wahlweise aktuellen Aufbau übernehmen (Stand wird verworfen, die Haken stehen ohnehin je Melder in der Zentrale).
 // Aufbau: p.stand = { am, migriert?, wiederGeoeffnet?, zentralen: [{ id, kopf: {…}, melder: […], pj: {…} }] }
 // Ältere Versionen kennen `stand` nicht und lassen das Feld unverändert stehen.
-const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum', 'versorgungen'];
+const STAND_KOPF = ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel', 'zentrale', 'objekt', 'installationsort', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum']; // dazu die Listen aus ZENTRALE_LISTEN
 function kopie(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 function standErzeugen(d, p) {
   const jahr = String(p.jahr);
   const zs = (d.anlagen || []).filter(function (z) { return z.kundeId === p.kundeId && !z.geloescht; });
   return { am: new Date().toISOString(), zentralen: zs.map(function (z) {
-    const kopf = {}; STAND_KOPF.forEach(function (f) { if (z[f] !== undefined) kopf[f] = kopie(z[f]); });
+    const kopf = {}; STAND_KOPF.concat(ZENTRALE_LISTEN.map(function (l) { return l.feld; })).forEach(function (f) { if (z[f] !== undefined) kopf[f] = kopie(z[f]); });
     // Kopf auch in der Prüfliste der Zentrale vorbelegen (wie bisher beim Öffnen), damit spätere Quartale ihn im Export zeigen
     z.pruefjahre = z.pruefjahre || {}; let lj = z.pruefjahre[jahr];
     if (!lj && (z.melder || []).length) lj = z.pruefjahre[jahr] = { quartale: {}, haken: {}, bem: {} };
@@ -187,7 +187,8 @@ function standEintrag(p, zid) { return p && p.stand && Array.isArray(p.stand.zen
 // Zentrale so, wie sie im Stand der Prüfung steht (Melder + Prüfliste des Jahres zeigen direkt in den Stand)
 function standZentrale(p, e) {
   const live = finde('anlagen', e.id) || {};
-  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], versorgungen: (e.kopf || {}).versorgungen || [], pruefjahre: {}, geloescht: false, standVon: p.id });
+  const z = Object.assign({}, live, e.kopf || {}, { id: e.id, melder: e.melder = e.melder || [], pruefjahre: {}, geloescht: false, standVon: p.id });
+  ZENTRALE_LISTEN.forEach(function (l) { z[l.feld] = (e.kopf || {})[l.feld] || []; });
   const pj = e.pj = e.pj || {}; pj.quartale = pj.quartale || {}; pj.haken = pj.haken || {}; pj.bem = pj.bem || {};
   z.gwAnzahl = z.gwAnzahl || {}; z.pruefjahre[String(p.jahr)] = pj;
   return z;
@@ -216,8 +217,7 @@ function standVergleich(p) {
 // Haken/n.m. je Melder und Quartal, Bemerkung je Melder, jedes Kopffeld je Quartal. Jede Änderung bekommt einen
 // Zeitstempel in pj.stempel ('h|melderId|q', 'b|melderId', 'k|q|feld'); gelöschte Haken behalten ihren Stempel.
 // Bei unterschiedlichen Einträgen gilt der neuere. Ohne Stempel (ältere Versionen) bleibt ein gesetzter Haken vor einem
-// leeren, und sind beide gesetzt, gilt der Stand der zuletzt geänderten Zentrale. Stammdaten und Melderliste der
-// Zentrale kommen weiter vom neueren Stand.
+// leeren, und sind beide gesetzt, gilt der Stand der zuletzt geänderten Zentrale.
 function stempeln(pj, key, t) { pj.stempel = pj.stempel || {}; pj.stempel[key] = t || Date.now(); }
 function leerWert(v) { return v == null || v === '' || v === false; }
 function pjZusammen(a, b, bNeuer, abw, ctx) {
@@ -266,23 +266,134 @@ function pjZusammen(a, b, bNeuer, abw, ctx) {
     erg.quartale[q] = erg.quartale[q] || {}; if (v != null) erg.quartale[q][f] = v;
   });
   if (!Object.keys(erg.nmGrund).length && !a.nmGrund && !b.nmGrund) delete erg.nmGrund;
+  // Reihenfolge wie auf dieser Seite (a), sonst sähe ein zweiter Import derselben Datei wie eine Änderung aus
+  const st = {}; Object.keys(sa).concat(Object.keys(erg.stempel)).forEach(function (k) { if (erg.stempel[k]) st[k] = erg.stempel[k]; }); erg.stempel = st;
   if (!Object.keys(erg.stempel).length) delete erg.stempel;
   return erg;
 }
+// Von Hand zusammenführen (Kunden, Prüfungen, Papierkorb, „Aufbau übernehmen“): gesetzt vor leer; sind beide gesetzt und verschieden,
+// gilt die gewählte Seite. wegGilt = true/false oder je Teil, z. B. { haken: true }. Entschiedenes bekommt vorher den Zeitstempel t, den
+// Rest macht pjZusammen wie beim Import. Ohne den Zeitstempel brächte ein Import alter Daten die verworfene Seite zurück.
+function pjWert(pj, key) {
+  const x = key.slice(2), i = x.lastIndexOf('|');
+  return key[0] === 'b' ? (pj.bem || {})[x] : key[0] === 'h' ? ((pj.haken || {})[x.slice(0, i)] || {})[x.slice(i + 1)] : ((pj.quartale || {})[x.slice(0, x.indexOf('|'))] || {})[x.slice(x.indexOf('|') + 1)];
+}
+function pjVereinen(ziel, weg, wegGilt, t) {
+  const a = kopie(ziel || {}), b = kopie(weg || {}), keys = {}, gilt = typeof wegGilt === 'object' ? wegGilt : { haken: wegGilt, bem: wegGilt, quartale: wegGilt };
+  [a, b].forEach(function (x) {
+    ['haken', 'bem', 'quartale', 'stempel'].forEach(function (f) { x[f] = x[f] || {}; });
+    Object.keys(x.haken).forEach(function (r) { Object.keys(x.haken[r] || {}).forEach(function (q) { keys['h|' + r + '|' + q] = 'haken'; }); });
+    Object.keys(x.bem).forEach(function (r) { keys['b|' + r] = 'bem'; });
+    Object.keys(x.quartale).forEach(function (q) { Object.keys(x.quartale[q] || {}).forEach(function (f) { keys['k|' + q + '|' + f] = 'quartale'; }); });
+    Object.keys(x.stempel).forEach(function (k) { keys[k] = keys[k] || { h: 'haken', b: 'bem', k: 'quartale' }[k[0]]; });
+  });
+  const grund = function (x, key) { const i = key.lastIndexOf('|'); return (x.nmGrund || {})[key.slice(2, i) + '_' + key.slice(i + 1)] || ''; };
+  Object.keys(keys).forEach(function (key) {
+    const va = pjWert(a, key), vb = pjWert(b, key), la = leerWert(va), lb = leerWert(vb), ta = a.stempel[key] || 0, tb = b.stempel[key] || 0; if (la && lb) return;
+    if (lb) { if (tb > ta) a.stempel[key] = t; return; } // ein gelöschter Eintrag (nur Zeitstempel) entfernt keinen vorhandenen
+    if (la) { if (ta > tb) b.stempel[key] = t; return; }
+    const ga = va === 'nm' && vb === 'nm' ? grund(a, key) : '', gb = ga && grund(b, key);
+    if (va === vb && (!gb || ga === gb)) return;
+    (gilt[keys[key]] ? b : a).stempel[key] = t;
+  });
+  return pjZusammen(a, b, false);
+}
+// ---------- Stammdaten je Feld abgleichen (1.9.1) ----------
+// Bis 1.9.0 galt der zuletzt geänderte Datensatz als Ganzes: Ein Haken verdrängte so den neuen Report eines Kollegen, eine neue
+// Telefonnummer die neue Adresse. Jetzt merkt sich jeder Kunde, jede Zentrale und jede Prüfung in feldT, wann welches Feld zuletzt
+// geändert wurde ({ name: Zeit, … }), ebenso jede Melderzeile und jeder Ansprechpartner. Je Feld gilt das jüngere. Steht auf beiden
+// Seiten kein oder derselbe Zeitstempel (Daten bis 1.9.0), gilt wie bisher der zuletzt geänderte Datensatz.
+// Dazu gibt es Sammelzeiten in feldT: `aufbau` für die Melderliste samt Report (AUFBAU_FELDER), `report` für das Einlesen eines
+// Reports, `status` für Abschließen und Wieder öffnen (siehe statusZeit), `geloescht` für Löschen und Wiederherstellen.
+// Neue Zeilen und Ansprechpartner tragen dazuT, entfernte stehen in zeilenWeg / kontakteWeg (id → Zeit).
+const AUFBAU_FELDER = ['melder', 'gwAnzahl', 'gwListe', 'report', 'reportName', 'reportDatum'];
+const FELD_SAMMEL = ['aufbau', 'report', 'status', 'geloescht'];
+function feldStempel(rec, felder, t) { const s = rec.feldT = rec.feldT || {}; [].concat(felder).forEach(function (f) { s[f] = t || Date.now(); }); }
+function feldZeit(rec, f) { return (rec.feldT || {})[f] || 0; }
+// Merkt sich einen Datensatz vor einer größeren Änderung. Der Aufruf des Ergebnisses stempelt, was sich geändert hat
+function stempelMerken(rec) {
+  const ohne = ['id', 'kundeId', 'geaendert', 'geloescht', 'geloeschtAm', 'geloeschtMit', 'feldT', 'zeilenWeg', 'kontakte', 'kontakteWeg', 'nichtGleich', 'pruefjahre'].concat(ZENTRALE_LISTEN.map(function (l) { return l.feld; }));
+  const bild = function () { const o = {}; Object.keys(rec).forEach(function (f) { if (ohne.indexOf(f) < 0) o[f] = JSON.stringify(rec[f]); }); return o; }, vor = bild();
+  return function (t) {
+    const nach = bild(); Object.keys(Object.assign({}, vor, nach)).forEach(function (f) {
+      if (vor[f] === nach[f]) return;
+      feldStempel(rec, f === 'stand' ? 'status' : f === 'report' ? ['report', 'aufbau'] : AUFBAU_FELDER.indexOf(f) >= 0 ? 'aufbau' : f, t);
+    });
+  };
+}
+// Kopie von `neuer`, dazu alle Felder, die in `andere` später geändert wurden (ohne solche Felder `neuer` selbst)
+function felderZusammen(neuer, andere) {
+  const s = Object.keys(andere.feldT || {}).filter(function (f) { return andere.feldT[f] > feldZeit(neuer, f); }); if (!s.length) return neuer;
+  const erg = Object.assign({}, neuer, { feldT: Object.assign({}, neuer.feldT) });
+  s.forEach(function (f) { erg.feldT[f] = andere.feldT[f]; if (FELD_SAMMEL.indexOf(f) >= 0) return; if (andere[f] === undefined) delete erg[f]; else erg[f] = andere[f]; });
+  return erg;
+}
+function spaetereZeiten(a, b) { const e = Object.assign({}, a); Object.keys(b || {}).forEach(function (k) { if (!(e[k] >= b[k])) e[k] = b[k]; }); return e; }
+// Liste mit ids (Melderzeilen, Ansprechpartner): Es gilt die Liste `gilt`. Gleiche Einträge vereint zeile(r, x), aus der anderen Liste
+// kommt dazu, was dazu(r) erlaubt, und was weg(r) meldet, fällt heraus. Doppelte ids zählen der Reihe nach.
+function listeZusammen(gilt, andere, zeile, dazu, weg) {
+  const mitNr = function (l) { const n = {}; return (l || []).map(function (r) { n[r.id] = (n[r.id] || 0) + 1; return [r.id + '#' + n[r.id], r]; }); }, m = {}, da = {}, al = mitNr(andere);
+  al.forEach(function (x) { m[x[0]] = x[1]; });
+  return mitNr(gilt).map(function (x) { da[x[0]] = true; return m[x[0]] ? zeile(x[1], m[x[0]]) : x[1]; })
+    .concat(al.filter(function (x) { return !da[x[0]] && dazu(x[1]); }).map(function (x) { return x[1]; })).filter(function (r) { return !weg(r); });
+}
 function anlageZusammen(lok, fr, abw) {
-  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
+  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, andere = neuer === fr ? lok : fr;
   if (neuer.entfernt || neuer.zusammengefuehrtMit) return neuer;
-  const erg = Object.assign({}, neuer); erg.pruefjahre = {};
+  const erg = Object.assign({}, andere.entfernt ? neuer : felderZusammen(neuer, andere)); erg.pruefjahre = {};
   const pa = lok.pruefjahre || {}, pb = fr.pruefjahre || {};
   Object.keys(pa).concat(Object.keys(pb)).forEach(function (j) {
     if (erg.pruefjahre[j]) return;
     erg.pruefjahre[j] = pjZusammen(pa[j], pb[j], neuer === fr, abw, { zentraleId: lok.id, kundeId: neuer.kundeId, jahr: j });
   });
-  if (lok.versorgungen || fr.versorgungen) erg.versorgungen = versorgungenZusammen(lok.versorgungen, fr.versorgungen);
-  erg.melder = einbauZusammen(neuer.melder, (neuer === fr ? lok : fr).melder);
+  ZENTRALE_LISTEN.forEach(function (l) { if (lok[l.feld] || fr[l.feld]) erg[l.feld] = l.zusammen(lok[l.feld], fr[l.feld]); });
+  if (!andere.entfernt) aufbauZusammen(erg, neuer, andere);
   erg.geaendert = Math.max(lok.geaendert || 0, fr.geaendert || 0);
   return erg;
 }
+// Melderliste und Report: Der später eingelesene Report gilt, bei demselben Report die spätere Änderung an der Liste. Einzelne Angaben,
+// Einbaudaten und von Hand angelegte Zeilen der anderen Seite kommen dazu.
+function aufbauZusammen(erg, neuer, andere) {
+  const f = ['report', 'aufbau'].find(function (x) { return feldZeit(neuer, x) !== feldZeit(andere, x); }), g = f && feldZeit(andere, f) > feldZeit(neuer, f) ? andere : neuer, a = g === neuer ? andere : neuer;
+  if (g !== neuer) AUFBAU_FELDER.forEach(function (x) { if (g[x] === undefined) delete erg[x]; else erg[x] = g[x]; });
+  if (f) { erg.feldT = Object.assign({}, erg.feldT); ['report', 'aufbau'].forEach(function (x) { if (feldZeit(g, x)) erg.feldT[x] = feldZeit(g, x); else delete erg.feldT[x]; }); }
+  if (g.zeilenWeg || a.zeilenWeg) erg.zeilenWeg = spaetereZeiten(neuer.zeilenWeg, andere.zeilenWeg);
+  const weg = erg.zeilenWeg || {}, report = feldZeit(g, 'report');
+  erg.melder = listeZusammen(g.melder, a.melder, zeileZusammen, function (r) { return r.art === 'manuell' && r.dazuT; }, function (r) { return weg[r.id] > Math.max(r.dazuT || 0, r.art === 'manuell' ? 0 : report); });
+}
+// Melderzeile: später geänderte Angaben, ein später gesetztes Einbaudatum und eingetragene Tausche der anderen Seite kommen dazu
+function zeileZusammen(r, x) {
+  const e = felderZusammen(r, x); if (!x.einbauT && !x.tausche) return e; const n = Object.assign({}, e);
+  if ((x.einbauT || 0) > (r.einbauT || 0)) { n.einbau = x.einbau; n.einbauT = x.einbauT; }
+  if (x.tausche || r.tausche) n.tausche = eintraegeZusammen(r.tausche, x.tausche); return n;
+}
+// Wann wurde zuletzt abgeschlossen oder wieder geöffnet? Auch aus dem Stand abgelesen: Versionen bis 1.9.0 setzen keinen eigenen Zeitstempel
+function statusZeit(p) {
+  const s = p.stand || {}, z = eingefroren(p) ? (s.migriert ? '' : s.am) : s.wiederGeoeffnet;
+  return Math.max(feldZeit(p, 'status'), (z && Date.parse(z)) || 0);
+}
+// 1.9.1: Eine abgeschlossene Prüfung geht nur über „Wieder öffnen“ auf, nicht mehr durch eine spätere Notiz auf einem anderen PC
+function pruefungRecZusammen(lok, fr) {
+  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, andere = neuer === fr ? lok : fr;
+  if (neuer.entfernt || andere.entfernt || neuer.zusammengefuehrtMit) return neuer;
+  const erg = Object.assign({}, felderZusammen(neuer, andere)), g = statusZeit(andere) > statusZeit(neuer) ? andere : neuer, a = g === neuer ? andere : neuer;
+  erg.status = g.status; if (g.stand) erg.stand = g.stand; else delete erg.stand;
+  // auf beiden Seiten wieder geöffnet: Korrekturen im Stand einzeln abgleichen
+  if (g.stand && a.stand && !eingefroren(g) && !eingefroren(a) && statusZeit(g) === statusZeit(a)) erg.stand = Object.assign({}, g.stand, { zentralen: g.stand.zentralen.map(function (e) {
+    const x = standEintrag(a, e.id), l = standEintrag(lok, e.id), f = standEintrag(fr, e.id); return x ? Object.assign({}, e, { pj: pjZusammen(l.pj, f.pj, neuer === fr) }) : e;
+  }) });
+  if (lok.nichtGleich || fr.nichtGleich) erg.nichtGleich = ohneDoppelte((neuer.nichtGleich || []).concat(andere.nichtGleich || []));
+  return erg;
+}
+// ---------- Listen an der Zentrale (1.9.1) ----------
+// Alles, was als Liste mit eigenen ids an einer Zentrale hängt, steht hier einmal. Import, Einfrieren, Zusammenführen und das Umhängen von
+// Messwerten gehen diese Tabelle durch. Eine neue Liste braucht nur eine Zeile:
+//   feld       Name an der Zentrale (kommt auch in den eingefrorenen Stand)
+//   zusammen   (hier, Import) → Liste: zwei Stände derselben Zentrale abgleichen
+//   vereinen   (ziel, weg, t): zwei Zentralen werden eine
+//   messwerte  Einträge haben messungen: [{ id, pruefungId, … }], die mit ihrer Prüfung umziehen
+const ZENTRALE_LISTEN = [{ feld: 'versorgungen', zusammen: versorgungenZusammen, vereinen: versorgungenVereinen, messwerte: true }];
+function listenVereinen(ziel, weg, t) { ZENTRALE_LISTEN.forEach(function (l) { l.vereinen(ziel, weg, t); }); }
 // ---------- Akkus und Einbaudaten einzeln abgleichen (1.9.0) ----------
 // Wie die Haken: Trägt einer Messwerte ein und ein anderer tauscht Akkus oder Melder, bleibt beides. Je Versorgung gelten die
 // zuletzt geänderten Angaben, Einbau und Kapazität gehen nach ihrem eigenen Zeitstempel einbauT. Messungen und Tausche werden
@@ -301,15 +412,6 @@ function versorgungenZusammen(a, b) {
   const rang = function (v) { return v.id === VERS_ZENTRALE ? 0 : 1; };
   return Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return rang(x) - rang(y) || (x.angelegt || 0) - (y.angelegt || 0) || (x.id < y.id ? -1 : 1); });
 }
-// Melderliste vom neueren Stand; ein später gesetztes Einbaudatum und eingetragene Tausche des anderen Stands kommen dazu
-function einbauZusammen(melder, andere) {
-  const m = {}; (andere || []).forEach(function (r) { if (r.einbauT || r.tausche) m[r.id] = r; });
-  return (melder || []).map(function (r) {
-    const x = m[r.id]; if (!x) return r; const e = Object.assign({}, r);
-    if ((x.einbauT || 0) > (r.einbauT || 0)) { e.einbau = x.einbau; e.einbauT = x.einbauT; }
-    if (x.tausche || r.tausche) e.tausche = eintraegeZusammen(r.tausche, x.tausche); return e;
-  });
-}
 // Zwei Zentralen werden eine (Kunden zusammenführen, Wiederherstellen): „Zentrale“ gehört zu „Zentrale“, USV mit gleichem Namen
 // zusammen, alle übrigen kommen dazu. Bei gemeinsamen gelten die Angaben von `ziel`, Leeres wird ergänzt.
 function versorgungenVereinen(ziel, weg, t) {
@@ -325,10 +427,10 @@ function versorgungenVereinen(ziel, weg, t) {
 }
 // Messwerte gehören zu einer Prüfung. Wird sie mit einer anderen vereint, ziehen sie mit um
 function messungenUmhaengen(z, neueId) {
-  let n = 0; (z.versorgungen || []).forEach(function (v) {
+  let n = 0; ZENTRALE_LISTEN.forEach(function (l) { if (l.messwerte) (z[l.feld] || []).forEach(function (v) {
     let hier = 0; (v.messungen || []).forEach(function (m) { const id = neueId(m.pruefungId); if (id && id !== m.pruefungId) { m.pruefungId = id; m.id = 'p-' + id; hier++; } });
     if (hier) { v.messungen = eintraegeZusammen(v.messungen, []); n += hier; }
-  }); return n;
+  }); }); return n;
 }
 // Einstellungen je Meldertyp und eigene Artikelnummern stehen in meta und gelten für alle; je Eintrag der neuere
 const META_LISTEN = ['meldertypen', 'artikel'];
@@ -473,6 +575,8 @@ function zentraleUmschluesseln(V, z, id) { // Zeilen-IDs entlang der Verweise id
   schritt(id); while (V.anlagen[id]) { id = V.anlagen[id]; schritt(id); }
   return id;
 }
+// Vor dem Vereinen mit dem Ziel: Entscheidungen beim Zusammenführen gehen vor, auch wenn das Feld hier einen Zeitstempel hat
+function ohneFeldzeiten(r) { delete r.feldT; delete r.zeilenWeg; (r.melder || []).forEach(function (m) { delete m.feldT; delete m.dazuT; }); return r; }
 // Datenstand d auf die Verweise V bringen. d2 = Gegenseite beim Import; t = Zeitstempel für geänderte Datensätze (nur beim
 // Zusammenführen selbst, beim Import bleibt geaendert unverändert). Rückgabe: Anzahl der Änderungen
 function verweiseAnwenden(d, V, d2, t) {
@@ -485,7 +589,7 @@ function verweiseAnwenden(d, V, d2, t) {
   const zumZiel = function (k, vorbereiten, zusammen) {
     d[k].slice().forEach(function (r) {
       if (!V[k][r.id] || r.geloescht) return;
-      const c = vorbereiten(kopie(r)); c.id = verweisZiel(V, k, r.id); c.geaendert = 0; n++;
+      const c = vorbereiten(ohneFeldzeiten(kopie(r))); c.id = verweisZiel(V, k, r.id); c.geaendert = 0; n++;
       const i = d[k].findIndex(function (x) { return x.id === c.id; });
       if (i < 0) d[k].push(c); else d[k][i] = zusammen(d[k][i], c);
     });
@@ -510,6 +614,7 @@ function verweiseAnwenden(d, V, d2, t) {
 // bleiben beim Import beide erhalten. Gelöschte Zeiten merkt sich der Auftrag in `zeitenGeloescht` (id -> Zeitpunkt).
 function auftragZusammen(lok, fr) {
   const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok;
+  if (neuer.entfernt) return neuer;
   const erg = Object.assign({}, neuer);
   const tomb = Object.assign({}, lok.zeitenGeloescht || {});
   Object.keys(fr.zeitenGeloescht || {}).forEach(function (k) { const v = fr.zeitenGeloescht[k]; if (!tomb[k] || v > tomb[k]) tomb[k] = v; });
@@ -545,27 +650,57 @@ function maRecZusammen(lok, fr) {
   return erg;
 }
 // 1.6.2: Kunde beim Import: der neuere gilt, „Sind verschiedene Kunden“ gilt von beiden Seiten
+// 1.9.1: Felder und Ansprechpartner einzeln
 function kundeRecZusammen(lok, fr) {
-  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, ng = ohneDoppelte((lok.nichtGleich || []).concat(fr.nichtGleich || []));
-  return ng.length > (neuer.nichtGleich || []).length ? Object.assign({}, neuer, { nichtGleich: ng }) : neuer;
+  const neuer = (fr.geaendert || 0) > (lok.geaendert || 0) ? fr : lok, andere = neuer === fr ? lok : fr, ng = ohneDoppelte((neuer.nichtGleich || []).concat(andere.nichtGleich || []));
+  let erg = neuer; const setzen = function (f, v) { if (JSON.stringify(erg[f]) !== JSON.stringify(v)) erg = Object.assign({}, erg, { [f]: v }); };
+  if (!neuer.entfernt && !andere.entfernt && !neuer.zusammengefuehrtMit) {
+    erg = felderZusammen(neuer, andere); if (lok.kontakteWeg || fr.kontakteWeg) setzen('kontakteWeg', spaetereZeiten(neuer.kontakteWeg, andere.kontakteWeg));
+    const weg = erg.kontakteWeg || {}; setzen('kontakte', listeZusammen(neuer.kontakte, andere.kontakte, felderZusammen, function (c) { return c.dazuT; }, function (c) { return weg[c.id] > (c.dazuT || 0); }));
+  }
+  if (ng.length) setzen('nichtGleich', ng); return erg;
+}
+// 1.9.1: Einer löscht den Kunden, ein anderer arbeitet danach (oder ohne davon zu wissen) dort weiter. Dann wäre die Zentrale nirgends
+// mehr zu finden. Der Kunde kommt deshalb samt allem, was mit ihm gelöscht wurde, zurück und bekommt mit wiederDa einen Hinweis.
+// Alle Zeiten kommen aus den Daten selbst, damit jeder PC auf dasselbe Ergebnis kommt.
+function geloeschteKundenHolen(inhalt, bearbeitet) {
+  let n = 0; const arten = ['anlagen', 'pruefungen', 'auftraege'], je = {};
+  arten.forEach(function (a) { D[a].forEach(function (r) { if (r.kundeId) ((je[r.kundeId] = je[r.kundeId] || {})[a] = je[r.kundeId][a] || []).push(r); }); });
+  D.kunden.forEach(function (k) {
+    if (k.zusammengefuehrtMit || !(k.geloescht || bearbeitet[k.id])) return;
+    const von = function (a) { return (je[k.id] || {})[a] || []; }, da = arten.map(function (a) { return von(a).filter(function (r) { return !r.geloescht; }).sort(function (x, y) { return (y.geaendert || 0) - (x.geaendert || 0) || (x.id < y.id ? -1 : 1); })[0]; });
+    if (k.geloescht && !da.some(Boolean)) return;
+    const mit = arten.reduce(function (l, a) { return l.concat(von(a).filter(function (r) { return r.geloescht && r.geloeschtMit === k.id && (!r.entfernt || inhalt[r.id]); })); }, []);
+    const t = Math.max.apply(null, [k].concat(da.filter(Boolean), mit).map(function (r) { return r.geaendert || 0; })) + 1;
+    const was = bearbeitet[k.id] ? 'an den Kundendaten' : da[0] ? 'an der Zentrale ' + zKurztitel(da[0]) : da[1] ? 'an der ' + pruefungTitel(da[1]) : 'am Auftrag ' + auftragNr(da[2]);
+    const zurueck = function (r) { if (r.entfernt) Object.assign(r, inhalt[r.id]); r.geloescht = false; ['geloeschtAm', 'geloeschtMit', 'entfernt'].forEach(function (f) { delete r[f]; }); r.geaendert = t; };
+    zurueck(k); k.kontakte = k.kontakte || []; feldStempel(k, ['geloescht', 'wiederDa'], t); k.wiederDa = { am: new Date(t).toISOString(), was: was }; n++;
+    mit.forEach(zurueck);
+  });
+  return n;
 }
 // 1.8.0: Datensatz an Ort und Stelle ersetzen. Wer ihn gerade in der Hand hat (offenes Fenster), arbeitet dann mit dem neuen Stand
 // weiter statt mit einer Kopie, die niemand mehr speichert.
 function recErsetzen(k, i, neu) { const alt = D[k][i]; if (alt === neu) return; Object.keys(alt).forEach(function (x) { delete alt[x]; }); Object.assign(alt, neu); }
+const REC_ZUSAMMEN = { kunden: kundeRecZusammen, anlagen: anlageZusammen, pruefungen: pruefungRecZusammen, auftraege: auftragZusammen, mitarbeiter: maRecZusammen };
 function zusammenfuehren(fremd) {
   fremd = normalisieren(fremd); const stat = { neu: 0, aktualisiert: 0, abweichungen: [] };
   const V = verweiseSammeln(D, fremd), D0 = { }; VERWEIS_ARTEN.forEach(function (k) { D0[k] = D[k]; }); // 1.6.2: zusammengeführte Kunden
   stat.aktualisiert += verweiseAnwenden(D, V, fremd); verweiseAnwenden(fremd, V, D0);
+  const inhalt = {}, bearbeitet = {}; // Inhalt von Datensätzen, die nur eine Seite schon endgültig entfernt hat; Kunden, die nach dem Löschen noch bearbeitet wurden
   KOLLEKTIONEN.forEach(function (k) { fremd[k].forEach(function (r) {
-    const i = D[k].findIndex(function (x) { return x.id === r.id; });
-    if (i < 0) { D[k].push(r); stat.neu++; }
-    else if (VERWEIS_ARTEN.indexOf(k) >= 0 && istVerweis(D[k][i]) !== istVerweis(r)) { if (istVerweis(r)) { recErsetzen(k, i, r); stat.aktualisiert++; } } // ein Verweis bleibt immer erhalten
-    else if (k === 'kunden') { const erg = kundeRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
-    else if (k === 'auftraege') { const erg = auftragZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
-    else if (k === 'anlagen') { const erg = anlageZusammen(D[k][i], r, stat.abweichungen); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
-    else if (k === 'mitarbeiter') { const erg = maRecZusammen(D[k][i], r); if (JSON.stringify(erg) !== JSON.stringify(D[k][i])) { recErsetzen(k, i, erg); stat.aktualisiert++; } }
-    else if ((r.geaendert || 0) > (D[k][i].geaendert || 0)) { recErsetzen(k, i, r); stat.aktualisiert++; }
+    const i = D[k].findIndex(function (x) { return x.id === r.id; }), lok = D[k][i];
+    if (i < 0) { D[k].push(r); stat.neu++; return; }
+    if (VERWEIS_ARTEN.indexOf(k) >= 0 && istVerweis(lok) !== istVerweis(r)) { if (istVerweis(r)) { recErsetzen(k, i, r); stat.aktualisiert++; } return; } // ein Verweis bleibt immer erhalten
+    const erg = REC_ZUSAMMEN[k] ? REC_ZUSAMMEN[k](lok, r, stat.abweichungen) : (r.geaendert || 0) > (lok.geaendert || 0) ? r : lok;
+    if (PK_ARTEN.indexOf(k) >= 0 && !lok.entfernt !== !r.entfernt) inhalt[r.id] = Object.assign({}, lok.entfernt ? r : lok);
+    if (k === 'kunden' && !lok.geloescht !== !r.geloescht) {
+      const tot = lok.geloescht ? lok : r, lebt = tot === lok ? r : lok;
+      if (!erg.geloescht && feldZeit(lebt, 'geloescht') <= feldZeit(tot, 'geloescht') && !tot.zusammengefuehrtMit) bearbeitet[r.id] = true;
+    }
+    if (erg !== lok && JSON.stringify(erg) !== JSON.stringify(lok)) { recErsetzen(k, i, erg); stat.aktualisiert++; }
   }); });
+  stat.wiederDa = geloeschteKundenHolen(inhalt, bearbeitet);
   if (metaZusammen(fremd.meta)) stat.aktualisiert++;
   typenVergessen();
   const vorM = D.mitarbeiter.filter(function (m) { return !m.geloescht; }).length;
