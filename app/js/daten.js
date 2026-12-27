@@ -392,7 +392,10 @@ function pruefungRecZusammen(lok, fr) {
 //   zusammen   (hier, Import) → Liste: zwei Stände derselben Zentrale abgleichen
 //   vereinen   (ziel, weg, t): zwei Zentralen werden eine
 //   messwerte  Einträge haben messungen: [{ id, pruefungId, … }], die mit ihrer Prüfung umziehen
-const ZENTRALE_LISTEN = [{ feld: 'versorgungen', zusammen: versorgungenZusammen, vereinen: versorgungenVereinen, messwerte: true }];
+const ZENTRALE_LISTEN = [
+  { feld: 'versorgungen', zusammen: versorgungenZusammen, vereinen: versorgungenVereinen, messwerte: true },
+  { feld: 'amx', zusammen: function (a, b) { return amxZusammen(a, b); }, vereinen: function (z, w, t) { amxVereinen(z, w, t); }, messwerte: true } // amx.js wird erst später geladen
+];
 function listenVereinen(ziel, weg, t) { ZENTRALE_LISTEN.forEach(function (l) { l.vereinen(ziel, weg, t); }); }
 // ---------- Akkus und Einbaudaten einzeln abgleichen (1.9.0) ----------
 // Wie die Haken: Trägt einer Messwerte ein und ein anderer tauscht Akkus oder Melder, bleibt beides. Je Versorgung gelten die

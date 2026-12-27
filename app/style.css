@@ -155,7 +155,9 @@ dialog .feld{margin-bottom:8px}
 .toastknoepfe{display:flex;gap:6px;align-items:center;flex:none}
 .toastzu{background:none;border:0;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.85}.toastzu:hover{opacity:1}
 details summary{cursor:pointer}
-@media print{header,.noprint,.leiste,.kopfzeile,.ktabs,.knapp .btn{display:none!important}.drucktitel{display:block;font-size:16px;font-weight:600;margin:8px 0}main{padding:0}body{background:#fff}
+@media print{header,.noprint,.leiste,.kopfzeile,.ktabs,.einzeilig .btn,.liste td .btn,.hwz>a{display:none!important}.drucktitel{display:block;font-size:16px;font-weight:600;margin:8px 0}
+/* Steht im Tab nur ein Abschnitt, wiederholt seine Überschrift den Namen des Tabs: gedruckt wird davon nur der Stand dahinter */
+.tabteil:only-child>h3{font-size:0;border:0;padding:0;margin:0 0 6px}.tabteil:only-child>h3 small{margin:0}main{padding:0}body{background:#fff}
 /* 1.9.0: Browser drucken keine Hintergründe, weiße Schrift käme blass: Spaltenköpfe dunkel auf weiß mit kräftiger Linie */
 .liste th,.liste.pruef th,table.stdblatt thead th,.plan2 thead th,.plan2 thead th.wer{background:#fff!important;color:#111!important;font-weight:700!important;border-bottom:2px solid #333!important}.liste th button.sortier{font-weight:700}#infofeld{display:none}}
 /* Ausdruck der Planung: A4 quer, ohne Farben; das Blatt liegt nur während des Druckens in der Seite */
@@ -369,7 +371,7 @@ table.liste.ohnetab{width:auto;min-width:min(560px,100%)}
 .hwkurz[open] .hwt{white-space:pre-wrap;overflow-wrap:anywhere}
 .hwkurz .hwmehr{flex:none;color:#1d4ed8;text-decoration:underline}
 .hwkurz .hwmehr::after{content:"mehr"}.hwkurz[open] .hwmehr::after{content:"weniger"}
-.hwkurz>a{display:inline-block;margin:2px 0 4px 22px}
+.hwz{display:flex;align-items:baseline;gap:10px;font-size:13px}.hwz .hwkurz{min-width:0}.hwz>a{flex:none}
 /* Anlegen-Knöpfe: alles mit „+“, das etwas Neues anlegt */
 .btn.anlegen{background:#eceef1;border:1.5px solid #8a919c}
 .btn.anlegen:hover{background:#dfe2e7}
@@ -378,6 +380,8 @@ details.augruppe table.liste{margin-top:8px}
 .balken.mini{display:inline-block;width:60px;vertical-align:middle}
 .prsumme{background:#f6f6f7}
 .balken.knapp i{background:#eab308}
+/* Auf getönten Flächen (Zeile „Gesamt“) eine Stufe dunkler, sonst sähe man den leeren Teil des Balkens nicht */
+.summe .balken,.prsumme .balken{background:#cdd2d9}
 .balken.ueber i{background:var(--rot)}
 table.liste.prtab{table-layout:fixed}
 table.liste.prtab td{overflow-wrap:anywhere}
@@ -535,9 +539,9 @@ header.winzig nav a{font-size:12px;padding:17px 4px}
 .kundenkarte .kwarn{color:var(--pruefen-titel);font-weight:600}
 @media screen{.drucktitel{display:none}}
 /* Hinweis in einer Zeile: Titel, Text, rechts der Knopf */
-.knapp{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:5px 12px;margin:6px 0}
-.knapp>.btn{margin-left:auto}
-.knapp.hwbox{flex-wrap:nowrap}.hwbox>b{flex:none}.hwbox .hwkurz{flex:1;min-width:0;font-size:inherit;color:inherit}.hwbox .btn{flex:none}
+.einzeilig{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:5px 12px;margin:6px 0}
+.einzeilig>.btn{margin-left:auto}
+.einzeilig.hwbox{flex-wrap:nowrap}.hwbox>b{flex:none}.hwbox .hwkurz{flex:1;min-width:0;font-size:inherit;color:inherit}.hwbox .btn{flex:none}
 .hwkurz.passt>summary{cursor:default}.hwkurz.passt .hwmehr{display:none}
 .hinweisneu{margin:4px 0 8px}
 .hinweisneu .btn{padding-left:0}
@@ -738,6 +742,27 @@ dialog h3 small{font-weight:400}
 #infofeld{position:absolute;top:44px;right:0;z-index:60;width:430px;max-width:calc(100vw / var(--zoom,1) - 16px);max-height:calc(100vh / var(--zoom,1) - 70px);overflow:auto;padding:14px 16px;border:1px solid var(--rand);border-radius:12px;background:#fff;color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:14px;outline:none}
 #infofeld h3{margin:0 0 8px}#infofeld h4{margin:16px 0 4px;font-size:14px}#infofeld .hinweisbox .btn{margin-top:4px}#infofeld .verl li>span:first-child{min-width:44px}#infofeld .verl li>span+span{overflow-wrap:anywhere}
 #infofeld .btn,#infofeld .btn:hover{color:var(--text)}
+/* 1.10.0: AMX und Löschanlagen */
+.wmarke.gelb{background:var(--pruefen-bg);color:var(--pruefen-titel)}
+.feld[hidden],.rohr [hidden]{display:none}
+.raster4{display:grid;grid-template-columns:1fr 1fr 1.4fr 1.15fr;gap:4px 12px;align-items:end}.raster3 .breit3{grid-column:1/-1}
+.rohr{border-collapse:collapse;width:100%;margin:8px 0}.rohr th{text-align:left;font-size:13px;color:var(--text2);font-weight:600;padding:4px 8px}
+.rohr td{padding:4px 8px;border-top:1px solid var(--rand);vertical-align:middle}.rohr td:first-child{width:30%}
+.rohr input:not([type=checkbox]){width:80px;text-align:right}
+.alt{color:var(--text3);font-size:12px;font-weight:400;margin-left:8px;white-space:nowrap}
+.wahlz{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:8px 0}.wahlz input,.rohr input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:middle}
+.labox{display:flex;align-items:baseline;flex-wrap:nowrap}.labox>details{flex:1;min-width:0}.labox>.btn{flex:none}
+.labox summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none}.labox summary::-webkit-details-marker{display:none}
+.labox summary>b{flex:none;display:inline-flex;align-items:center;gap:6px}.labox .hwt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.labox .lamehr{flex:none;color:#1d4ed8;text-decoration:underline;font-size:13px}.labox details:not([open]) .lamehr>:last-child,.labox [open]>summary .lamehr>:first-child{display:none}
+/* Knöpfe bleiben unten im Fenster sichtbar, auch wenn es höher ist als der Bildschirm */
+dialog:has(.haftet) form{background:inherit}.haftet{position:sticky;bottom:-20px;z-index:1;padding:8px 0 12px;background:inherit}
+@media print{.labox .hwt{white-space:pre-wrap;overflow:visible}.labox .lamehr{display:none}}
+.labox p{margin:4px 0}.lbz{margin-top:8px}
+.lbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px;margin:4px 0;padding:0;list-style:none;font-size:13px}
+.lbs li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rand)}.labox .lbs li{border-color:var(--pruefen-rand)}.lbs b{flex:none;min-width:42px}.lbs li small{margin-left:auto;color:var(--text2);text-align:right}
+.lbm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;font-size:12px;line-height:17px;font-weight:600;white-space:nowrap;background:var(--pruefen-bg);color:var(--pruefen-titel);border:1px solid var(--pruefen-rand)}
+.latab{max-height:40vh}.latab input{width:100%}.latab td:first-child{width:64px}.latab td:nth-child(3){width:150px}
 /* DUNKEL-START: Farben für das dunkle Design. Von Hand gepflegt: .github/scripts/darkgen.py liefert nur einen ersten Vorschlag, nie den ganzen Block ersetzen */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -747,6 +772,7 @@ html.dunkel dialog{background:#1e2126;color:var(--text)}
 html.dunkel header a{color:inherit}
 html.dunkel .wmarke.gut{background:#1c3e28;color:#92e7b2}
 html.dunkel .wmarke.schlecht{background:#3b1818;color:#e77676}
+html.dunkel .labox .lamehr{color:#93c5fd}
 html.dunkel .wmarke.offen{background:#2f3339}
 html.dunkel dialog input:disabled{background:#2f3339;color:var(--text2)}
 html.dunkel #infofeld{background:#23262d;border-color:#4a4f58}
@@ -779,6 +805,7 @@ html.dunkel tr.art-steuer td,html.dunkel tr.art-aktor td{background:#142134}
 html.dunkel tr.art-relais td{background:#1d2e20}
 html.dunkel .qkopf .akt{background:#33181b}
 html.dunkel .balken{background:#2b2b2b}
+html.dunkel .summe .balken,html.dunkel .prsumme .balken{background:#4b515a}
 html.dunkel .liste.pruef td.q.akt{background:#33181b}
 html.dunkel .haken{background:#1c1c1c;color:#80f5a7}
 html.dunkel .haken.an{background:#1c3e28}
@@ -897,4 +924,4 @@ html.dunkel .hwkurz .sym{color:#f5b13d}html.dunkel .hwkurz .hwmehr{color:#93c5fd
 @media print{.breitwrap{overflow:visible}.avz td .btn{display:none}
 .autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken,.autab .belastung{display:none}.autab .belastung+small,.autab .balken+small{font-size:inherit;line-height:inherit}.autab .tag{margin:0;padding:0;white-space:nowrap}
 textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible}
-.hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr,.hwkurz>a{display:none}}
+.hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr{display:none}}

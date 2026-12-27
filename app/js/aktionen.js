@@ -115,7 +115,7 @@ AKT.teamFertig = function () { ui.teamAuf = ''; neuZeichnen(); const f = $('[dat
 AKT.teamLeeren = function (b) { const p = finde('pruefungen', b.dataset.id); p.mitarbeiter = []; delete p.teamVorschlag; teamGeaendert(p); neuZeichnen(); };
 AKT.pruefungLoeschen = function (b) {
   const p = finde('pruefungen', b.dataset.id); const au = auftraegeDerPruefung(p).alle;
-  loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten']), null, function () {
+  loeschDialog(pruefungTitel(p) + ' löschen?', ['die Prüfung mit Team, Zeitraum und Notiz'].concat(au.length ? ['<i>Bleibt erhalten:</i> ' + mehrzahl(au.length, 'zugeordneter Auftrag', 'zugeordnete Aufträge') + ' (' + stdKurz(summen(au).ist) + ') – steht danach unter „Ohne Prüfung“'] : []).concat(['<i>Bleibt erhalten:</i> die Haken in den Prüflisten und die Einträge in den Betriebsbüchern der AMX']), null, function () {
     // „Geprüft durch“ kommt aus den Aufträgen der Prüfung und bliebe ohne sie leer
     if (!eingefroren(p)) zentralenVon(p.kundeId).forEach(function (z) { if ((z.pruefjahre || {})[p.jahr]) geprueftFestschreiben(D, z, z.pruefjahre[p.jahr], p.jahr, p.quartal); });
     inPapierkorb(p); speichern(); location.hash = '#/kunde/' + p.kundeId + '/pruefungen';
@@ -130,19 +130,20 @@ AKT.pruefungAbschliessen = function (b) {
   const fehlt = st.soll - st.ist, eine = p.art === 'Wartung' ? 'Melder ist' : 'Gruppe ist', viele = p.art === 'Wartung' ? 'Melder sind' : 'Gruppen sind';
   const warnung = fehlt > 0 ? '<div class="hinweisbox pruefen ungeprueft"><b>Bitte prüfen: ' + mehrzahl(fehlt, eine, viele) + ' noch nicht geprüft. Trotzdem abschließen?</b>' +
     '<ul class="umfang">' + st.offen.map(function (x) { return '<li>' + h(zKurztitel(x.z)) + ': ' + x.n + ' von ' + x.soll + ' offen</li>'; }).join('') + '</ul></div>' : '';
+  const ax = amxStand(p), axText = ax.offen.length ? '<div class="hinweisbox pruefen amxfehlt"><b>Bitte prüfen: ' + mehrzahl(ax.offen.length, 'AMX ist', 'AMX sind') + ' noch nicht eingetragen</b><ul class="umfang">' + ax.offen.map(function (x) { return '<li>' + h(amxTitel(x.z, x.a)) + (x.a.ort ? ' (' + h(x.a.ort) + ')' : '') + '</li>'; }).join('') + '</ul></div>' : '';
   // 1.7.0: nur ein Hinweis, ohne Namen; Abschließen geht auch so
   const pf = planOhneZeiten(p);
   const info = pf.tage ? '<div class="hinweisbox planfehlt"><b>An ' + mehrzahl(pf.tage, 'geplantem Tag', 'geplanten Tagen') + ' fehlen noch Zeiten</b><p><a href="#/stunden/' + p.id + '" data-a="planStundenblatt" data-id="' + p.id + '">Stundenblatt öffnen</a> · Abschließen geht auch so.</p></div>' : '';
-  dialog('<h3>' + h(pruefungTitel(p)) + ' abschließen?</h3>' + warnung + info +
+  dialog('<h3>' + h(pruefungTitel(p)) + ' abschließen?</h3>' + warnung + axText + info +
     '<p>Der heutige Stand wird eingefroren: ' + (p.stand ? 'der schon eingefrorene Melderstand vom ' + h(standDatum(p)) + ' mit den korrigierten Haken' : 'Melderliste, Haken und Kopf der Prüflisten') + ' (' + h(standUmfang(zs)) + (fehlt > 0 ? '' : ', ' + h(st.text)) + ').</p>' +
     '<p>Danach ändert sich die Prüfung und ihr Export nicht mehr, auch wenn die Zentralen später geändert oder neu aus einem Report eingelesen werden. Ansehen und Exportieren geht weiter; ändern lässt sie sich über „Wieder öffnen“.</p>' +
     '<p class="hinweis">Zeiten und Aufträge sind davon nicht betroffen.</p>' +
-    dlgLeiste(fehlt > 0 ? 'Trotzdem abschließen' : 'Abschließen'), function () {
+    dlgLeiste(fehlt > 0 || axText ? 'Trotzdem abschließen' : 'Abschließen'), function () {
     if (p.geloescht || eingefroren(p)) return neuZeichnen(); // inzwischen auf einem anderen PC gelöscht oder abgeschlossen
     if (p.stand) {
       p.stand.zentralen.forEach(function (e) {
         const vz = standZentrale(p, e), live = finde('anlagen', e.id); geprueftFestschreiben(D, vz, e.pj, p.jahr, p.quartal);
-        if (live && !live.geloescht) ZENTRALE_LISTEN.forEach(function (l) { if (live[l.feld]) { e.kopf = e.kopf || {}; e.kopf[l.feld] = kopie(live[l.feld]); } }); // Akkus und Messwerte sind nach „Wieder öffnen“ änderbar
+        if (live && !live.geloescht) ZENTRALE_LISTEN.forEach(function (l) { if (live[l.feld]) { e.kopf = e.kopf || {}; e.kopf[l.feld] = kopie(live[l.feld]); } }); // Akkus, AMX und ihre Messwerte sind nach „Wieder öffnen“ änderbar
         if (live && !live.geloescht) geprueftFestschreiben(D, live, pruefjahr(live, String(p.jahr)), p.jahr, p.quartal);
       });
       p.stand.am = new Date().toISOString(); delete p.stand.wiederGeoeffnet; delete p.stand.migriert;
@@ -406,7 +407,7 @@ function zentraleZusammen(alt, neu) {
     neu.melder = melderVereinen(neu.melder, zeilenUmschluesseln(kopie(alt.melder), um), t);
   } else if ((alt.melder || []).length) AUFBAU_FELDER.forEach(function (f) { if (alt[f] != null) neu[f] = kopie(alt[f]); });
   Object.keys(alt.pruefjahre || {}).forEach(function (j) { neu.pruefjahre[j] = pjVereinen(neu.pruefjahre[j], pjUmschluesseln(alt.pruefjahre[j], um), false, t); });
-  felderErgaenzen(neu, alt, ['name', 'zentrale', 'installationsort', 'objekt', 'notiz', 'hinweise']); listenVereinen(neu, alt, t); st(t);
+  felderErgaenzen(neu, alt, ['name', 'zentrale', 'installationsort', 'objekt', 'notiz', 'hinweise', 'loeschanlage']); listenVereinen(neu, alt, t); st(t);
   alt.zusammengefuehrtMit = neu.id; alt.geaendert = t; neu.geaendert = t;
 }
 function pruefungZusammen(alt, neu) {
@@ -649,7 +650,7 @@ function kundenZusammenAusfuehren(weg, ziel, wahl) {
     if (wegAufbau) ['report', 'gwAnzahl', 'gwListe', 'reportName', 'reportDatum'].forEach(function (f) { if (w[f] !== undefined) z[f] = w[f]; else if (f === 'gwAnzahl') z[f] = {}; else delete z[f]; });
     Object.keys(z.pruefjahre).forEach(function (j) { z.pruefjahre[j] = pjUmschluesseln(z.pruefjahre[j], umZ); });
     Object.keys(w.pruefjahre || {}).forEach(function (j) { z.pruefjahre[j] = pjVereinen(z.pruefjahre[j], pjUmschluesseln(w.pruefjahre[j], umW), wahl['liste:' + w.id] === 'weg', t); });
-    felderErgaenzen(z, w, ['name', 'zentrale', 'installationsort', 'objekt']); z.notiz = textZusammen(z.notiz, w.notiz, ' · '); z.hinweise = textZusammen(z.hinweise, w.hinweise, '\n');
+    felderErgaenzen(z, w, ['name', 'zentrale', 'installationsort', 'objekt', 'loeschanlage']); z.notiz = textZusammen(z.notiz, w.notiz, ' · '); z.hinweise = textZusammen(z.hinweise, w.hinweise, '\n');
     listenVereinen(z, w, t); st(t);
     verweis(w, z); if (Object.keys(umW).length) w.melderZuordnung = umW; if (Object.keys(umZ).length) w.melderZuordnungZiel = umZ;
     w.melder = []; w.pruefjahre = {}; w.gwAnzahl = {}; ZENTRALE_LISTEN.forEach(function (l) { delete w[l.feld]; }); delete w.report; delete w.gwListe; // Inhalt steht jetzt in der anderen Zentrale

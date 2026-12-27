@@ -30,7 +30,7 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     const ansichten = ['#/menu', '#/auftraege', '#/mitarbeiter', '#/daten', '#/einstellungen', '#/einstellungen/benutzer', '#/einstellungen/sicherung'];
     lebend('kunden').forEach(k => ansichten.push('#/kunde/' + k.id, ...['pruefungen', 'zentralen', 'fristen', 'daten'].map(t => '#/kunde/' + k.id + '/' + t)));
     lebend('anlagen').forEach(z => { ansichten.push('#/zentrale/' + z.id, '#/zentrale/' + z.id + '/bearbeiten'); Object.keys(z.pruefjahre || {}).forEach(j => ansichten.push('#/pruefliste/' + z.id + '/' + j)); });
-    lebend('pruefungen').forEach(p => ansichten.push('#/pruefung/' + p.id, ...['listen', 'akkus', 'stunden', 'abschluss'].map(t => '#/pruefung/' + p.id + '/' + t), '#/stunden/' + p.id));
+    lebend('pruefungen').forEach(p => ansichten.push('#/pruefung/' + p.id, ...['listen', 'amx', 'akkus', 'stunden', 'abschluss'].map(t => '#/pruefung/' + p.id + '/' + t), '#/stunden/' + p.id));
     lebend('auftraege').forEach(a => { ansichten.push('#/auftrag/' + a.id); if (!a.pruefungId) ansichten.push('#/stunden/' + a.id); });
     let text = ''; const auffaellig = [];
     for (const h of ansichten) {

@@ -1,4 +1,4 @@
-/* MX Check – Fristen (1.9.0): Meldertypen, Fälligkeiten, Meldertausch, Bestellliste, Infocenter */
+/* MX Check – Fristen (1.9.0): Meldertypen, Fälligkeiten (Melder, Akkus, AMX), Meldertausch, Bestellliste, Infocenter */
 // Teil des Hauptprogramms. Alle Teile teilen sich einen gemeinsamen Gültigkeitsbereich
 // und werden von app/start.js in fester Reihenfolge geladen. Die Reihenfolge dort nicht ändern.
 'use strict';
@@ -100,6 +100,11 @@ function fristenVon(kid) {
       const x = g[k] = g[k] || { art: 'melder', z: z, typ: i.key, was: i.name, s: f.status, n: 0, fs: [], melder: [], von: f.n, bis: f.n }; x.n++; x.fs.push(f.n); x.melder.push(r); x.von = Math.min(x.von, f.n); x.bis = Math.max(x.bis, f.n);
     });
     Object.keys(g).forEach(function (k) { o.push(g[k]); });
+    amxListe(z).forEach(function (a) { amxRohre(a).forEach(function (r, i) {
+      const f = amxFrist(r); if (!f || !f.status) return; const x = o.find(function (y) { return y.amx === a && y.s === f.status && y.ssd === r.ssd; });
+      if (x) { x.n++; x.fs.push(f.n); x.rohre.push(ROHR[i]); x.von = Math.min(x.von, f.n); x.bis = Math.max(x.bis, f.n); return; }
+      o.push({ art: 'amx', z: z, amx: a, ssd: r.ssd, rohre: [ROHR[i]], was: 'Sensor' + (r.ssd ? ' SSD ' + r.ssd : '') + ' (AMX)', wo: amxName(a) + (a.ort ? ', ' + a.ort : ''), s: f.status, n: 1, fs: [f.n], von: f.n, bis: f.n });
+    }); });
     versorgungen(z).forEach(function (v) { const f = akkuFrist(v); if (f && f.status) o.push({ art: 'akku', z: z, v: v, was: 'Akku 12 V' + (v.ah ? ' ' + zahlKurz(v.ah) + ' Ah' : ''), wo: v.name + (v.bestimmung ? ', ' + v.bestimmung : ''), s: f.status, n: 2, fs: [f.n, f.n], von: f.n, bis: f.n }); });
   });
   return o.sort(function (a, b) { return a.von - b.von; });
@@ -108,7 +113,7 @@ function fristenZahl(l) { const e = { ueber: 0, bald: 0 }; l.forEach(function (x
 VIEWS.faelligkeiten = function () {
   const f = (ui.filter.fristen || '').trim(), art = ui.fristArt || 'alles', nur = kundenWahl() === 'meine', meine = nur && meineKunden(); let weg = 0;
   const ks = alle('kunden').map(function (k) {
-    let l = fristenVon(k.id).filter(function (x) { return art === 'alles' || x.art === art; }), ohne = art === 'akku' ? 0 : melderOhneDatum(k.id);
+    let l = fristenVon(k.id).filter(function (x) { return art === 'alles' || x.art === art; }), ohne = art === 'akku' || art === 'amx' ? 0 : melderOhneDatum(k.id);
     if (f && !filterPasst([k.name, k.plz, k.ort], f)) { l = l.filter(function (x) { return filterPasst([k.name, k.ort, x.z.tp, x.z.name, zKuerzel(x.z), x.was, x.wo], f); }); ohne = 0; }
     return { k: k, l: l, ohne: ohne };
   }).filter(function (x) { if (!x.l.length && !x.ohne) return false; if (!f && meine && !meine[x.k.id]) { weg++; return false; } return true; })
@@ -123,8 +128,8 @@ VIEWS.faelligkeiten = function () {
   const klappe = function (s, titel, inhalt) { const offen = ui.auOffen[s] !== undefined ? ui.auOffen[s] : !!f; return '<details class="karte augruppe"' + (offen ? ' open' : '') + ' data-augrp="' + s + '" data-std="' + (f ? 1 : 0) + '"><summary>' + titel + '</summary>' + inhalt + '</details>'; };
   const mk = function (v, t) { const an = (v === 'meine') === nur; return '<button class="btn klein' + (an ? ' aktivbtn' : '') + '" data-a="kundenWahl" data-v="' + v + '" aria-pressed="' + an + '">' + t + '</button>'; };
   const info = f ? 'Die Suche findet immer alle Kunden.' : nur && !meine ? benutzerName(benutzer()) + ' steht nicht in der Mitarbeiterliste, darum werden alle Kunden gezeigt.' : weg ? mehrzahl(weg, 'anderer Kunde', 'andere Kunden') + ' ausgeblendet.' : '';
-  return '<h2>Fälligkeiten <small>Automatische Melder nach 10 Jahren, Akkus nach 4 Jahren · überfällig oder in den nächsten 12 Monaten</small> ' + frage('fristen') + '</h2>' +
-    '<div class="leiste"><input class="suche" placeholder="Kunde, Ort, TP, Typ …" aria-label="Fälligkeiten durchsuchen" data-filter="fristen" value="' + h(ui.filter.fristen || '') + '"><span class="wahlgr">' + mk('alle', 'Alle Kunden') + mk('meine', 'Nur meine Kunden') + '</span>' + wahlKnoepfe('fristArt', art, [['alles', 'Alles'], ['melder', 'Nur Melder'], ['akku', 'Nur Akkus']]) + (info ? '<span class="hinweis">' + h(info) + '</span>' : '') + '</div>' +
+  return '<h2>Fälligkeiten <small>Automatische Melder und AMX-Sensoren nach 10 Jahren, Akkus nach 4 Jahren · überfällig oder in den nächsten 12 Monaten</small> ' + frage('fristen') + '</h2>' +
+    '<div class="leiste"><input class="suche" placeholder="Kunde, Ort, TP, Typ …" aria-label="Fälligkeiten durchsuchen" data-filter="fristen" value="' + h(ui.filter.fristen || '') + '"><span class="wahlgr">' + mk('alle', 'Alle Kunden') + mk('meine', 'Nur meine Kunden') + '</span>' + wahlKnoepfe('fristArt', art, [['alles', 'Alles'], ['melder', 'Nur Melder'], ['akku', 'Nur Akkus'], ['amx', 'Nur AMX']]) + (info ? '<span class="hinweis">' + h(info) + '</span>' : '') + '</div>' +
     faellig.map(function (x) {
       return klappe('frist:' + x.k.id, kopf(x.k.name, x.z, '<a class="klein" href="#/kunde/' + x.k.id + '/fristen">zum Kunden</a>', '<button class="btn klein" data-a="bestellliste" data-id="' + x.k.id + '">Bestellliste</button>'), fristenTabelle(x.l) + (x.ohne ? ohneDatumHinweis(x.ohne) : ''));
     }).join('') +
@@ -135,7 +140,7 @@ VIEWS.faelligkeiten = function () {
 };
 function fristenTabelle(l) {
   return '<div class="breitwrap"><table class="liste avz fristtab"><thead><tr><th class="r">Anzahl</th><th>Was</th><th>Wo</th><th>Tausch bis</th><th></th></tr></thead><tbody>' + l.map(function (x) {
-    const knopf = x.art === 'akku' ? 'data-a="akkuTausch" data-id="' + x.z.id + '" data-vers="' + x.v.id + '"' : 'data-a="melderTausch" data-id="' + x.z.id + '" data-typ="' + h(x.typ) + '" data-s="' + x.s + '"';
+    const knopf = x.art === 'akku' ? 'data-a="akkuTausch" data-id="' + x.z.id + '" data-vers="' + x.v.id + '"' : x.art === 'amx' ? 'data-a="amxTausch" data-id="' + x.z.id + '" data-amx="' + x.amx.id + '"' : 'data-a="melderTausch" data-id="' + x.z.id + '" data-typ="' + h(x.typ) + '" data-s="' + x.s + '"';
     return '<tr><td class="r nowrap">' + x.n + ' ×</td><td>' + h(x.was) + '</td><td><a href="#/zentrale/' + x.z.id + '">' + h(zKurztitel(x.z)) + '</a>' + (x.wo ? ' · ' + h(x.wo) : '') + '</td><td>' + fristMarke({ n: x.von, text: monatText(x.von), status: x.s }, x.bis) + '</td><td class="r"><button class="btn klein' + (x.s === 'ueber' ? ' anlegen' : '') + '" ' + knopf + '>Getauscht …</button></td></tr>';
   }).join('') + '</tbody></table></div>';
 }
@@ -188,6 +193,7 @@ function bestellDaten(kid, wahl) {
   };
   fristenVon(kid).forEach(function (x) {
     if (x.art === 'akku') { if (x.von <= ende) { const a = akkuArtikel(x.v.ah); dazu(a, x.was, '', x.z, x.v.name, 2, x.von); } return; }
+    if (x.art === 'amx') { x.fs.forEach(function (f) { if (f <= ende) dazu({ key: 'amx|' + (x.ssd || 'ohne'), nr: '' }, x.was, '', x.z, amxName(x.amx), 1, f); }); return; }
     x.melder.forEach(function (r, i) { if (x.fs[i] > ende) return; const a = melderArtikel(x.z, r); dazu(a, a.name, a.art, x.z, '', 1, x.fs[i]); });
   });
   const schwach = []; zentralenVon(kid).forEach(function (z) { versorgungen(z).forEach(function (v) { const b = versBruecke(v); if (b.reicht === false) schwach.push({ wo: versTitel(z, v), text: versTitel(z, v) + ': ' + akkuText(v.ah) + ' reichen für ' + zahl(b.std) + ' h, Soll ' + b.soll + ' h. Nötig sind mindestens ' + zahlKurz(b.noetig) + ' Ah.' }); }); });

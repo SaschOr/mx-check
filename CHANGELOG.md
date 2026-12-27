@@ -4,7 +4,7 @@ _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert 
 
 ## Version 1.10.0 – Mehr Übersicht – 27.12.2026
 
-Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Deine Daten bleiben unverändert.
+Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Dazu kommen AMX mit Betriebsbuch und ein Hinweis auf Löschanlagen. Deine Daten bleiben unverändert.
 
 **Wo ist was:**
 
@@ -14,6 +14,9 @@ Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Deine Daten bleiben unve
 
 **Neu:**
 
+- AMX: Rauchansaugsysteme legst du an der Zentrale an. In der Prüfung trägst du im Tab "AMX" Luftstrom, Verschmutzung, Tests und Filtertausch ein. Beim Export der Prüflisten kommt je AMX ein Betriebsbuch als Excel-Datei mit.
+- AMX-Sensoren sind nach 10 Jahren fällig und stehen in "Fälligkeiten" und Bestellliste.
+- Löschanlagen: Eine gelbe Zeile in Prüfung und Prüfliste nennt die Löschbereiche, an den Meldegruppen steht zusätzlich z. B. "LB 1". MX Check schlägt sie aus den Meldertexten vor, prüfen und ergänzen kannst du sie jederzeit an der Zentrale.
 - Tabs: Zahlen zeigen den Stand, z. B. "Prüflisten 49/95". MX Check merkt sich den zuletzt benutzten Tab, bis du den Browser schließt.
 - Knopf "Stundenblatt": Er steht rechts neben den Tabs und bleibt beim Scrollen sichtbar. Auch in jeder Prüfliste gibt es ihn.
 - Tab "Abschluss": Oben steht, was vor dem Abschließen noch offen ist.
@@ -23,7 +26,9 @@ Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Deine Daten bleiben unve
 
 - Hinweise zu Kunden und Zentralen stehen in einer Zeile. "mehr" zeigt den ganzen Text.
 - Zeitraum und Team stehen in einer Zeile, geändert wird über "Ändern ...".
-- Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt.
+- Hauptmenü: Die Kundenkarte nennt eine nicht abgeschlossene Prüfung in einer Zeile.
+- Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt, ohne Knöpfe und doppelte Überschrift.
+- Belastung: In der Zeile "Gesamt" ist der freie Teil des Balkens besser zu erkennen.
 - Bereiche lassen sich nicht mehr zuklappen und verschieben, dafür gibt es die Tabs.
 
 **Behoben:**
