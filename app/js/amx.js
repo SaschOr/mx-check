@@ -4,8 +4,10 @@
 'use strict';
 
 // ---------- Daten ----------
-// zentrale.amx = [{ id, nr, ort, typ ('5001' … oder eigener Text), version, konfig, luefter, stoergruppe, verzug,
-//   r1, r2:    { ssd ('5005' …), empf (%/m), einbau (MM/JJJJ), einbauT, gruppe }   Rohr I und II, jedes mit eigenem Sensor
+// zentrale.amx = [{ id, nr, ort, typ ('5001' … oder eigener Text), version, konfig, luefter, verzug,
+//   stoergruppe, stoergruppe2: Meldegruppe Störung für Rohr I und II. Bis 1.10.0-vorab.2 gab es nur eine, sie steht darum bei Rohr I.
+//              Ist die zweite leer, gilt die erste für das ganze Gerät
+//   r1, r2:    { ssd ('5005' …), empf (%/m), einbau (MM/JJJJ), einbauT, gruppe (Feuer) }   Rohr I und II, jedes mit eigenem Sensor
 //   messungen: [{ id: 'p-<Prüfung>', pruefungId, datum, art, maId, name (Kürzel), volt, temp, la1, la2, le1, le2, v1, v2 (Luftstrom Anfang/Ende,
 //              Verschmutzung in %), alarm1, alarm2, stoer1, stoer2, filter1, filter2, uhr, reset (true/false), bem, nm, grund, geaendert, weg }]
 //              nm = nicht möglich; weg = Eintrag gelöscht (bleibt stehen, sonst brächte ein alter Export ihn zurück)
@@ -14,7 +16,7 @@
 const AMX_TYPEN = ['5001', '5002', '5101', '5102'], AMX_SSD = ['5005', '5010', '5020'], ROHR = ['I', 'II'];
 const AMX_ZAHLEN = ['volt', 'temp', 'la1', 'la2', 'le1', 'le2', 'v1', 'v2'], AMX_HAKEN = ['alarm1', 'alarm2', 'stoer1', 'stoer2', 'filter1', 'filter2', 'uhr', 'reset'];
 function amxRohrNeu() { return { ssd: '', empf: '', einbau: '', einbauT: 0, gruppe: '' }; }
-function amxNeu(id, nr) { return { id: id, nr: nr, ort: '', typ: '', version: '', konfig: 'X01', luefter: '', stoergruppe: '', verzug: '', r1: amxRohrNeu(), r2: amxRohrNeu(), messungen: [], tausche: [], angelegt: 0, geaendert: 0 }; }
+function amxNeu(id, nr) { return { id: id, nr: nr, ort: '', typ: '', version: '', konfig: 'X01', luefter: '', stoergruppe: '', stoergruppe2: '', verzug: '', r1: amxRohrNeu(), r2: amxRohrNeu(), messungen: [], tausche: [], angelegt: 0, geaendert: 0 }; }
 function amxListe(z) { const v = new Intl.Collator('de', { numeric: true }); return ((z && z.amx) || []).filter(function (a) { return !a.geloescht; }).sort(function (a, b) { return v.compare(a.nr, b.nr) || (a.id < b.id ? -1 : 1); }); }
 function amxHolen(zid, id) { const z = finde('anlagen', zid); return (z && (z.amx || []).find(function (a) { return a.id === id && !a.geloescht; })) || null; }
 function amxNaechsteNr(z) { const da = vonKunde('anlagen', z.kundeId).reduce(function (l, x) { return l.concat(amxListe(x).map(function (a) { return +a.nr || 0; })); }, []); return String(Math.max.apply(null, [0].concat(da)) + 1); }
@@ -23,6 +25,8 @@ function amxTitel(z, a) { return zKurztitel(z) + ', ' + amxName(a); }
 function amxTyp(t) { return !t ? '' : /^amx/i.test(t) ? t : 'AMX ' + t; }
 // 5001 und 5101 haben nur ein Rohr
 function amxRohre(a) { return (a.typ === '5001' || a.typ === '5101' ? [a.r1] : [a.r1, a.r2]).map(function (r) { return r || amxRohrNeu(); }); }
+// „114“ oder je Rohr „114 / 115“, so auch im Betriebsbuch
+function amxStoerung(a) { return a.stoergruppe2 && amxRohre(a).length > 1 ? (a.stoergruppe || '–') + ' / ' + a.stoergruppe2 : a.stoergruppe || ''; }
 function amxFrist(r) { return fristInfo(r.einbau, MELDER_JAHRE * 12); }
 function amxKopf(a) { return '<b>' + h(amxName(a)) + '</b>' + (a.ort ? '<small>' + h(a.ort) + '</small>' : ''); }
 
@@ -43,7 +47,8 @@ function amxVereinen(ziel, weg, t) {
   (weg.amx || []).forEach(function (a) {
     if (a.geloescht) return; const l = ziel.amx = ziel.amx || [], x = l.find(function (y) { return !y.geloescht && (y.id === a.id || normText(y.nr) === normText(a.nr)); });
     if (!x) { const alt = l.findIndex(function (y) { return y.id === a.id; }), c = Object.assign(kopie(a), { geaendert: t }); if (alt >= 0) l[alt] = c; else l.push(c); return; }
-    felderErgaenzen(x, a, ['ort', 'typ', 'version', 'konfig', 'luefter', 'stoergruppe', 'verzug']);
+    if (!x.stoergruppe && !x.stoergruppe2) { x.stoergruppe = a.stoergruppe || ''; x.stoergruppe2 = a.stoergruppe2 || ''; } // nur als Paar, sonst mischen sich zwei Geräte
+    felderErgaenzen(x, a, ['ort', 'typ', 'version', 'konfig', 'luefter', 'verzug']);
     ['r1', 'r2'].forEach(function (r) { x[r] = x[r] || amxRohrNeu(); if (!x[r].einbau && a[r] && a[r].einbau) { x[r].einbau = a[r].einbau; x[r].einbauT = t; } felderErgaenzen(x[r], a[r] || {}, ['ssd', 'empf', 'gruppe']); });
     x.messungen = eintraegeZusammen(a.messungen, x.messungen); x.tausche = eintraegeZusammen(a.tausche, x.tausche); x.geaendert = t;
     if (x.id !== a.id) l.push({ id: a.id, nr: a.nr, geloescht: true, geaendert: t }); // sonst brächte ein alter Export die AMX doppelt zurück
@@ -67,7 +72,7 @@ function amxPaar(a, m, feld, einheit) { const l = amxRohre(a).map(function (r, i
 // ---------- Betriebsbuch ----------
 function amxBuchDaten(z, a) {
   const w = function (m, f) { return amxRohre(a).map(function (r, i) { return m[f + (i + 1)]; }); };
-  return { zentrale: zKurztitel(z), ort: a.ort, nr: a.nr, typ: a.typ, version: a.version, konfig: a.konfig, luefter: a.luefter, stoergruppe: a.stoergruppe, verzug: a.verzug, rohr: amxRohre(a),
+  return { zentrale: zKurztitel(z), ort: a.ort, nr: a.nr, typ: a.typ, version: a.version, konfig: a.konfig, luefter: a.luefter, stoerung: amxStoerung(a), verzug: a.verzug, rohr: amxRohre(a),
     zeilen: amxEintraege(a).sort(function (x, y) { return x.datum.localeCompare(y.datum) || (x.id < y.id ? -1 : 1); }).map(function (m) {
       return { datum: m.datum, volt: m.volt, temp: m.temp, anfang: w(m, 'la'), ende: w(m, 'le'), schmutz: w(m, 'v'), reset: m.reset, uhr: m.uhr, alarm: w(m, 'alarm'), stoerung: w(m, 'stoer'), art: amxArt(m) === 'Wartung' ? 'Wartung' : amxArt(m) ? 'Inspekt.' : '', bem: amxBemerkung(a, m), name: m.name || '' };
     }) };
@@ -97,8 +102,8 @@ function amxBereich(z) {
   const l = amxListe(z), zeilen = function (a, f) { const t = amxRohre(a).map(f); return ohneDoppelte(t).length === 1 ? t[0] || '–' : t.map(function (x, i) { return ROHR[i] + ' ' + (x || '–'); }).join('<br>'); };
   return '<h3>Rauchansaugsysteme (AMX) <small>' + (l.length ? mehrzahl(l.length, 'Gerät', 'Geräte') : '') + '</small> ' + frage('amx') + '</h3><div class="leiste"><button class="btn anlegen" data-a="amxNeu" data-id="' + z.id + '">+ AMX hinzufügen</button></div>' +
     (l.length ? '<div class="breitwrap"><table class="liste avz"><thead><tr><th>AMX</th><th>Typ</th><th>Meldegruppen</th><th>Sensor</th><th>Tausch bis</th><th>Filter getauscht</th><th>Zuletzt geprüft</th><th></th></tr></thead><tbody>' + l.map(function (a) {
-      const gr = amxRohre(a).map(function (r, i) { return r.gruppe ? ROHR[i] + ' ' + h(r.gruppe) : ''; }).concat(a.stoergruppe ? 'Störung ' + h(a.stoergruppe) : '').filter(Boolean).join(' · '), m = amxZuletzt(a), f = amxLetzter(a, function (x) { return amxGetauscht(a, x).length; }), zu = 'data-id="' + z.id + '" data-amx="' + a.id + '"';
-      return '<tr><td>' + amxKopf(a) + '</td><td class="nowrap">' + (h(amxTyp(a.typ)) || '–') + '</td><td>' + (gr || '–') + '</td><td class="nowrap">' + zeilen(a, function (r) { return h(r.einbau); }) + '</td><td class="nowrap">' + zeilen(a, function (r) { return fristMarke(amxFrist(r)); }) + '</td><td>' + (f ? de(f.datum) : '–') + '</td><td>' + (m ? de(m.datum) + (m.name ? '<small>' + h(m.name) + '</small>' : '') : '–') + '</td>' +
+      const feuer = amxRohre(a).map(function (r) { return r.gruppe || '–'; }).join(' / '), st = amxStoerung(a), gr = [/[^–\/ ]/.test(feuer) ? 'Feuer ' + h(feuer) : '', st ? 'Störung ' + h(st) : ''].filter(Boolean).join('<br>'), m = amxZuletzt(a), f = amxLetzter(a, function (x) { return amxGetauscht(a, x).length; }), zu = 'data-id="' + z.id + '" data-amx="' + a.id + '"';
+      return '<tr><td>' + amxKopf(a) + '</td><td class="nowrap">' + (h(amxTyp(a.typ)) || '–') + '</td><td class="nowrap">' + (gr || '–') + '</td><td class="nowrap">' + zeilen(a, function (r) { return h(r.einbau); }) + '</td><td class="nowrap">' + zeilen(a, function (r) { return fristMarke(amxFrist(r)); }) + '</td><td>' + (f ? de(f.datum) : '–') + '</td><td>' + (m ? de(m.datum) + (m.name ? '<small>' + h(m.name) + '</small>' : '') : '–') + '</td>' +
         '<td class="r"><span class="wahlgr"><button class="btn klein" data-a="amxBearbeiten" ' + zu + '>Bearbeiten</button><button class="btn klein" data-a="amxBuch" ' + zu + '>Betriebsbuch</button></span></td></tr>';
     }).join('') + '</tbody></table></div>' : '');
 }
@@ -113,8 +118,9 @@ function amxDialog(z, a, neu) {
     jeRohr('SSD-Typ', function (r, n, t) { return '<select id="axSsd' + n + '" aria-label="' + t + '">' + opt(AMX_SSD.map(function (s) { return [s, 'SSD ' + s]; }), r.ssd, '– wählen –') + '</select>'; }) +
     jeRohr('Empfindlichkeit', function (r, n, t) { return '<input id="axEmpf' + n + '" inputmode="decimal" value="' + amxZahl(r.empf) + '" aria-label="' + t + '"> %/m'; }) +
     jeRohr('Sensor eingebaut (MM/JJJJ)', function (r, n, t) { return '<input id="axEinbau' + n + '" value="' + h(r.einbau) + '" placeholder="MM/JJJJ" aria-label="' + t + '"><span class="alt" id="axBis' + n + '">' + bis(r.einbau) + '</span>'; }) +
-    jeRohr('Meldegruppe', function (r, n, t) { return '<input id="axGruppe' + n + '" value="' + h(r.gruppe) + '" aria-label="' + t + '">'; }) + '</tbody></table>' +
-    '<div class="raster3">' + feld('Störungsgruppe', '<input id="axStg" value="' + h(a.stoergruppe) + '">') + feld('Störungsverzögerung', '<input id="axVerzug" value="' + h(a.verzug) + '" placeholder="z. B. 300 s">') + '</div>' +
+    jeRohr('Meldegruppe Feuer', function (r, n, t) { return '<input id="axGruppe' + n + '" value="' + h(r.gruppe) + '" aria-label="' + t + '">'; }) +
+    jeRohr('Meldegruppe Störung', function (r, n, t) { return '<input id="axStoer' + n + '" value="' + h((n === 1 ? a.stoergruppe : a.stoergruppe2) || '') + '"' + (n === 2 ? ' placeholder="wie Rohr I"' : '') + ' aria-label="' + t + '">'; }) + '</tbody></table>' +
+    '<div class="raster3">' + feld('Störungsverzögerung', '<input id="axVerzug" value="' + h(a.verzug) + '" placeholder="z. B. 300 s">') + '</div>' +
     '<p class="hinweis" id="axEinRohr">AMX 5001 und 5101 haben nur ein Rohr.</p>' + dlgLeiste(neu ? 'Anlegen' : 'Speichern') + (neu ? '' : '<div class="gefahr"><button type="button" class="btn loeschen" data-a="amxLoeschen" data-id="' + z.id + '" data-amx="' + a.id + '">AMX löschen</button></div>'),
   Object.assign(function (dlg, w, e) {
     const t = Date.now(), zz = finde('anlagen', z.id) || z; let x;
@@ -126,7 +132,8 @@ function amxDialog(z, a, neu) {
     if (!nr) throw new Error('Bitte die System-Nr. eintragen, z. B. 1.');
     if (amxListe(finde('anlagen', z.id)).some(function (x) { return x.id !== a.id && normText(x.nr) === normText(nr); })) throw new Error('AMX ' + nr + ' gibt es in dieser Zentrale schon.');
     if (w('axTyp') === 'x' && !typ) throw new Error('Bitte den Typ eintippen, z. B. 5004C.');
-    const e = { nr: nr, ort: w('axOrt'), typ: typ, version: w('axVersion'), konfig: w('axKonfig'), luefter: w('axLuefter'), stoergruppe: w('axStg'), verzug: w('axVerzug') }, ein = amxRohre({ typ: typ }).length === 1;
+    const e = { nr: nr, ort: w('axOrt'), typ: typ, version: w('axVersion'), konfig: w('axKonfig'), luefter: w('axLuefter'), stoergruppe: w('axStoer1'), stoergruppe2: w('axStoer2'), verzug: w('axVerzug') }, ein = amxRohre({ typ: typ }).length === 1;
+    if (ein || e.stoergruppe2 === e.stoergruppe) e.stoergruppe2 = '';
     [1, 2].forEach(function (n) {
       if (n === 2 && ein) { e.r2 = { ssd: '', empf: '', einbau: '', gruppe: '' }; return; } const d = einbauDatum(w('axEinbau' + n)), empf = amxLesen(w('axEmpf' + n));
       if (w('axEinbau' + n) && !d) throw new Error('Das Einbaudatum bei Rohr ' + ROHR[n - 1] + ' bitte als MM/JJJJ eintragen, z. B. 09/2025.'); if (empf === null) throw new Error('Die Empfindlichkeit bei Rohr ' + ROHR[n - 1] + ' bitte als Zahl eintragen, z. B. 0,5.');
@@ -178,11 +185,20 @@ function amxPruefBereich(p) {
     }).join('') + '</tbody></table></div>' : '<p class="hinweis">' + ICONS.haken + ' Alle AMX sind eingetragen.</p>') +
     '<p class="hinweis">Rohr I und II stehen mit Schrägstrich nebeneinander.' + (zu ? '' : ' Jede eingetragene AMX bekommt eine Zeile in ihrem Betriebsbuch, offene nicht.') + '</p>';
 }
-// Wer geprüft hat: Vorschlag ist der letzte in dieser Prüfung gewählte, sonst der Benutzer an diesem PC
-function amxPruefer(p, m) {
+// Wer geprüft hat: Vorschlag ist der letzte in dieser Prüfung gewählte, sonst der Benutzer an diesem PC.
+// Zur Auswahl stehen zuerst nur die Zugeteilten der Prüfung, „Andere …“ holt die übrigen dazu (amxPrueferAn)
+function amxPruefer(p, m, alle) {
   let id = (m && m.maId) || (ui.amxVon && ui.amxVon.p === p.id && ui.amxVon.ma) || (benutzerMa(benutzer()) || {}).id || ''; const x = id && finde('mitarbeiter', id); if (x && x.zusammengefuehrtMit) id = x.zusammengefuehrtMit;
-  const team = (p.mitarbeiter || []), l = aktiveMA(), da = function (y) { return team.indexOf(y.id) >= 0; }, opt = function (y) { return '<option value="' + y.id + '"' + (y.id === id ? ' selected' : '') + '>' + h(y.name) + '</option>'; }, ein = finde('mitarbeiter', id), fehlt = ein && !l.some(function (y) { return y.id === id; });
-  return '<select id="aeVon"><option value="">– wählen –</option>' + (fehlt ? opt(ein) : '') + l.filter(da).map(opt).join('') + l.filter(function (y) { return !da(y); }).map(opt).join('') + '</select>';
+  const team = (p.mitarbeiter || []).map(function (t) { const y = finde('mitarbeiter', t); return (y && y.zusammengefuehrtMit) || t; }), l = aktiveMA(), da = function (y) { return team.indexOf(y.id) >= 0; }, opt = function (y) { return '<option value="' + y.id + '"' + (y.id === id ? ' selected' : '') + '>' + h(y.name) + '</option>'; };
+  const ein = finde('mitarbeiter', id), oben = l.filter(da), rest = l.filter(function (y) { return !da(y); }), kurz = oben.length && !alle, vorn = ein && !oben.some(function (y) { return y.id === id; }) && (kurz || !rest.some(function (y) { return y.id === id; })) ? opt(ein) : '';
+  return '<select id="aeVon"><option value="">– wählen –</option>' + vorn + oben.map(opt).join('') + (!kurz ? rest.map(opt).join('') : rest.some(function (y) { return y.id !== id; }) ? '<option value="andere">Andere …</option>' : '') + '</select>';
+}
+function amxPrueferAn(p, m) {
+  const s = $('#aeVon'); let vorher = s.value;
+  s.addEventListener('change', function () {
+    if (s.value !== 'andere') { vorher = s.value; return; }
+    s.innerHTML = amxPruefer(p, m, true).replace(/^<select[^>]*>|<\/select>$/g, ''); s.value = vorher; s.focus(); try { s.showPicker(); } catch (e) { /* dann klappt man die Liste selbst auf */ }
+  });
 }
 AKT.amxEintragen = function (b) { amxEintragDialog(b.dataset.p, b.dataset.id, b.dataset.amx); };
 function amxEintragDialog(pid, zid, aid) {
@@ -193,8 +209,10 @@ function amxEintragDialog(pid, zid, aid) {
   const haken = function (t, f, mitAlt) { return '<tr><td>' + t + '</td>' + rohre.map(function (r, i) { const k = f + (i + 1); return '<td><input type="checkbox" id="ae_' + k + '"' + (o[k] ? ' checked' : '') + ' aria-label="' + t + ', Rohr ' + ROHR[i] + '">' + (mitAlt ? alt(k) : '') + '</td>'; }).join('') + '</tr>'; };
   dialog('<div class="dlgmittel"></div><h3>' + h(amxName(a)) + ' prüfen <small class="hinweis">' + h([a.ort, amxTyp(a.typ), zKurztitel(z)].filter(Boolean).join(' · ')) + '</small></h3><p class="hinweis">' + h(pruefungTitel(p)) + '. ' + (letzte ? 'Zuletzt geprüft am ' + de(letzte.datum) + (letzte.name ? ' (' + h(letzte.name) + ')' : '') + '.' : 'Noch keine früheren Werte.') + (m && m.nm ? ' Bisher steht hier: nicht möglich' + (m.grund ? ', ' + h(m.grund) : '') + '.' : '') + '</p>' +
     '<div class="raster4">' + feld('Datum', '<input type="date" id="aeAm" value="' + o.datum + '" max="' + heute() + '">') + feld('Geprüft von', amxPruefer(p, m)) + feld('Betriebsspannung ' + alt('volt'), '<span class="suf"><input id="ae_volt" inputmode="decimal" autocomplete="off" value="' + amxZahl(o.volt) + '"> V</span>') + feld('Temperatur ' + alt('temp'), '<span class="suf"><input id="ae_temp" inputmode="decimal" autocomplete="off" value="' + amxZahl(o.temp) + '"> °C</span>') + '</div>' +
-    '<table class="rohr"><thead><tr><th></th>' + rohre.map(function (r, i) { return '<th>Rohr ' + ROHR[i] + '</th>'; }).join('') + '</tr></thead><tbody>' + zahlen('Luftstrom am Anfang', 'la') + zahlen('Luftstrom am Ende', 'le') + zahlen('Verschmutzung', 'v') + haken('Alarmtest', 'alarm') + haken('Störungstest', 'stoer') + haken('Filter getauscht', 'filter', true) + '</tbody></table>' +
-    '<label class="wahlz"><input type="checkbox" id="ae_uhr"' + (o.uhr ? ' checked' : '') + '> Uhrzeit synchronisiert</label><label class="wahlz"><input type="checkbox" id="ae_reset"' + (o.reset ? ' checked' : '') + '> UR-Reset <span class="hinweis">setzt den aktuellen Luftstrom als neue 100 %, nur nach kompletter Reinigung</span></label>' +
+    '<table class="rohr"><thead><tr><th></th>' + rohre.map(function (r, i) { return '<th>Rohr ' + ROHR[i] + '</th>'; }).join('') + '</tr></thead><tbody>' + zahlen('Luftstrom am Anfang', 'la') + zahlen('Verschmutzung', 'v') + haken('Alarmtest', 'alarm') + haken('Störungstest', 'stoer') + haken('Filter getauscht', 'filter', true) +
+    // Der Luftstrom am Ende wird nach dem UR-Reset abgelesen, darum steht er zuletzt
+    '<tr><td><label for="ae_reset">UR-Reset</label></td><td colspan="' + rohre.length + '"><input type="checkbox" id="ae_reset"' + (o.reset ? ' checked' : '') + '><span class="alt">' + (rohre.length > 1 ? 'ganzes Gerät, ' : '') + 'nur nach kompletter Reinigung</span></td></tr>' + zahlen('Luftstrom am Ende', 'le') + '</tbody></table>' +
+    '<label class="wahlz"><input type="checkbox" id="ae_uhr"' + (o.uhr ? ' checked' : '') + '> Uhrzeit synchronisiert</label>' +
     feld('Bemerkung', '<input id="aeBem" value="' + h(o.bem || '') + '" placeholder="z. B. Luftstromsensor gereinigt">') + '<p class="hinweis">Getauschte Filter stehen im Betriebsbuch von selbst unter „Bemerkungen“.</p>' +
     '<div class="leiste haftet"><button class="btn primaer" value="ok">Speichern</button>' + (weitere.length ? '<button class="btn" value="naechste">Speichern und nächste AMX</button>' : '') + '<button class="btn" value="nm">Nicht möglich …</button><button class="btn dezent" value="abbr">Abbrechen</button></div>' + (m ? '<div class="gefahr"><button class="btn loeschen" value="weg">Eintrag löschen</button></div>' : ''),
   Object.assign(function (dlg, w, e) {
@@ -208,6 +226,7 @@ function amxEintragDialog(pid, zid, aid) {
     AMX_HAKEN.forEach(function (f) { const i = $('#ae_' + f); e[f] = !!(i && i.checked); if (e[f]) etwas = true; });
     if (!etwas) throw new Error('Es ist noch nichts eingetragen. Konnte die AMX nicht geprüft werden, nimm „Nicht möglich …“.'); return e;
   } }));
+  amxPrueferAn(p, m);
 }
 function amxNmDialog(pid, zid, aid) {
   const p = finde('pruefungen', pid), z = finde('anlagen', zid), a = amxHolen(zid, aid); if (!p || !a || eingefroren(p)) return neuZeichnen(); const m = amxEintrag(a, pid);
@@ -216,7 +235,7 @@ function amxNmDialog(pid, zid, aid) {
     feld('Geprüft von', amxPruefer(p, m)) + (m && !m.nm ? '<p class="hinweis">Die schon eingetragenen Werte dieser AMX fallen dabei weg.</p>' : '') + dlgLeiste('Als „nicht möglich“ eintragen'), function () {
     const e = { nm: true, grund: $('#nmGrund').value.trim(), maId: $('#aeVon').value, datum: messDatum(p) }; ui.amxVon = { p: pid, ma: e.maId }; if (amxSetzen(pid, zid, aid, e)) toast(amxTitel(z, a) + ': nicht möglich.', 'ok');
   });
-  $$('#dialog [data-grund]').forEach(function (b) { b.onclick = function () { $('#nmGrund').value = b.textContent; }; });
+  amxPrueferAn(p, m); $$('#dialog [data-grund]').forEach(function (b) { b.onclick = function () { $('#nmGrund').value = b.textContent; }; });
 }
 // Eintrag schreiben. Alles neu holen: Bei offenem Fenster kann eine Änderung eines Kollegen angekommen sein
 function amxSetzen(pid, zid, aid, e) {

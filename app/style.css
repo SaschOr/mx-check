@@ -70,9 +70,11 @@ table.liste{width:100%;border-collapse:collapse;background:#fff;border:1px solid
 .kennzahlen>div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:8px 16px;font-size:12px;color:var(--text3);min-width:120px}
 .kennzahlen b{display:block;font-size:22px;color:var(--text)}
 .kennzahlen .rot b{color:var(--rottext)}
-.tabs{display:flex;gap:4px;border-bottom:2px solid var(--rand);margin-bottom:12px}
-.tab{padding:8px 16px;text-decoration:none;color:var(--text2);border-bottom:3px solid transparent;margin-bottom:-2px}
-.tab.aktiv{color:var(--text);font-weight:600;border-bottom-color:var(--rot)}
+/* Tabs sehen überall aus wie Karteireiter (1.10.0): offener Reiter weiß mit rotem Strich oben, die anderen leicht grau */
+.tabs{display:flex;align-items:flex-end;gap:4px;margin-bottom:12px;padding-top:4px;border-bottom:1px solid #b9bec6}
+.tab{padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:var(--text2);background:#eceef1;border:1px solid #cfd3d9;border-bottom-color:#b9bec6;border-radius:8px 8px 0 0}
+.tab:hover{color:var(--text);background:#e2e5e9}
+.tab.aktiv{color:var(--text);font-weight:600;background:#fff;border-color:#b9bec6;border-bottom-color:#fff;box-shadow:inset 0 3px 0 var(--rot)}
 /* Melderliste */
 tr.art-grenzwert td{background:#fffbea}
 tr.art-steuer td,tr.art-aktor td{background:#eef5ff}
@@ -519,10 +521,10 @@ header.enger nav a{padding:16px 7px}
 header.enger .btn.fb{margin-right:0}
 header.winzig nav a{font-size:12px;padding:17px 4px}
 /* Tabs auf Kundenblatt und Prüfung (1.10.0): bleiben beim Scrollen oben, rechts der Knopf „Stundenblatt“ */
-.ktabs{position:sticky;top:calc(52px + var(--band,0px));z-index:5;background:#fafafa;margin:8px 0 12px;padding-top:4px;align-items:center;flex-wrap:wrap}
+.ktabs{position:sticky;top:calc(52px + var(--band,0px));z-index:5;background:#fafafa;margin:8px 0 12px;flex-wrap:wrap}
 .ktabs .tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .ktabs .anz{color:var(--text3);font-weight:400;font-size:13px}
-.ktabs .stdknopf{margin-left:auto;font-weight:600}
+.ktabs .stdknopf{margin:0 0 4px auto;font-weight:600}
 .stdknopf{display:inline-flex;align-items:center;gap:6px}.stdknopf svg{width:16px;height:16px}
 .stdname{margin-left:-2px}
 @media (max-width:1040px){.stdname{display:none}}
@@ -758,11 +760,13 @@ dialog h3 small{font-weight:400}
 /* Knöpfe bleiben unten im Fenster sichtbar, auch wenn es höher ist als der Bildschirm */
 dialog:has(.haftet) form{background:inherit}.haftet{position:sticky;bottom:-20px;z-index:1;padding:8px 0 12px;background:inherit}
 @media print{.labox .hwt{white-space:pre-wrap;overflow:visible}.labox .lamehr{display:none}}
+.labox [open]>summary{flex-wrap:wrap}.labox [open]>summary .hwt{white-space:pre-wrap;overflow:visible}
 .labox p{margin:4px 0}.lbz{margin-top:8px}
 .lbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px;margin:4px 0;padding:0;list-style:none;font-size:13px}
 .lbs li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rand)}.labox .lbs li{border-color:var(--pruefen-rand)}.lbs b{flex:none;min-width:42px}.lbs li small{margin-left:auto;color:var(--text2);text-align:right}
 .lbm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;font-size:12px;line-height:17px;font-weight:600;white-space:nowrap;background:var(--pruefen-bg);color:var(--pruefen-titel);border:1px solid var(--pruefen-rand)}
-.latab{max-height:40vh}.latab input{width:100%}.latab td:first-child{width:64px}.latab td:nth-child(3){width:150px}
+.lbm.blass{background:none;border-color:transparent;color:var(--text3);font-weight:400}
+.latab{max-height:40vh}.latab input{width:100%}.latab td:first-child{width:64px}.latab td:nth-child(3){width:190px}.lahilfe{margin:4px 0 12px;font-size:12px}
 /* DUNKEL-START: Farben für das dunkle Design. Von Hand gepflegt: .github/scripts/darkgen.py liefert nur einen ersten Vorschlag, nie den ganzen Block ersetzen */
 @media screen{
 html.dunkel{color-scheme:dark;--rand:#3a3f47;--text:#e5e7eb;--grau:#23272e}
@@ -895,6 +899,10 @@ html.dunkel .matab tr.maneu td{background:#202226}
 html.dunkel .matab input.kz.doppelt{background:#4f451e}
 html.dunkel #lokalBand{background:#3b1818;border-bottom:1px solid #943c3c;color:#e38585}
 html.dunkel .plleiste,html.dunkel .ktabs{background:#121316}
+html.dunkel .tabs{border-bottom-color:#4a4f58}
+html.dunkel .tab{background:#1d2026;border-color:#3a3f47;border-bottom-color:#4a4f58;color:#b6bcc6}
+html.dunkel .tab:hover{background:#262a31;color:var(--text)}
+html.dunkel .tab.aktiv{background:#2b3038;border-color:#5a606b;border-bottom-color:#2b3038;color:#fff}
 html.dunkel .ueberfaellig{background:#3b1818;color:#f19a9a}
 html.dunkel .ksuche input{background:#1c1c1c}
 html.dunkel .kliste{background:#23262d;border-color:#4a4f58}

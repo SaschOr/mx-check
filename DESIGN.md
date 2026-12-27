@@ -37,14 +37,15 @@ Mehrere Umschalter und Blätter-Knöpfe über einer Tabelle stehen in Gruppen mi
 
 ## Tabs (ab 1.10.0)
 
-Kundenblatt und Prüfung sind in Tabs aufgeteilt, alle anderen Seiten bleiben, wie sie sind. Die Prüfliste bekommt keine Tabs, dort wird durchgescrollt.
+Kundenblatt, Prüfung und Zentrale sind in Tabs aufgeteilt, ebenso die Einstellungen. Alle anderen Seiten bleiben, wie sie sind. Die Prüfliste bekommt keine Tabs, dort wird durchgescrollt.
 
+- Tabs sehen überall gleich aus, wie Karteireiter (`.tabs` und `.tab`): Der offene ist weiß mit rotem Strich oben, die anderen sind leicht grau mit feinem Rand. Keine eigenen Tab-Klassen.
 - Höchstens sieben Tabs, feste Reihenfolge, kurze Namen. Ein Tab ist höchstens etwa anderthalb Bildschirme lang.
 - Zahlen am Tab zeigen den Stand („49/95“), rot steht dort nur Überfälliges.
 - Rechts in der Leiste steht genau ein roter Knopf: „Stundenblatt“. Er wird täglich gebraucht und zählt nicht als Hauptaktion eines Bereichs. In einer abgeschlossenen Prüfung ist er nicht rot, in der Prüfliste ist er ein normaler Knopf.
 - Die Leiste bleibt beim Scrollen stehen. Der offene Tab steht in der Adresse, Links öffnen den passenden Tab.
 - Hinweise über den Tabs sind genau eine Zeile hoch (`hinweisbox einzeilig`), lange Texte klappen auf. Kästen mit mehreren Zeilen nur, wenn etwas zu entscheiden ist.
-- Löschanlagen sind als Einzige kräftig gelb (`hinweisbox pruefen einzeilig labox`), eine Zeile für alle Zentralen, über den übrigen Hinweisen. Marken in Tabellen („LB 1“) haben dieselbe Farbe.
+- Löschanlagen sind als Einzige kräftig gelb (`hinweisbox pruefen einzeilig labox`), eine Zeile für alle Zentralen, auf jeder Seite über den übrigen Hinweisen. Marken in Tabellen („LB 1“) haben dieselbe Farbe. Wiederholt sich eine Marke in den Zeilen darunter, steht sie dort blass ohne Rahmen (`.lbm.blass`).
 - Tabs, die nur manche Kunden brauchen (AMX), erscheinen nur dort.
 - Gedruckt wird nur der offene Tab, mit Kunde und Name des Tabs als Überschrift.
 
