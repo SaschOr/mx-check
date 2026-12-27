@@ -174,7 +174,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.9.1';
+const VERSION = '1.10.0-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -250,7 +250,7 @@ function esSpaeter() { if (esVersuche++ < 10) { clearTimeout(esTimer); esTimer =
 function esBenutzerDazu(ziel, quelle) { quelle.benutzer.forEach(function (b) { const i = ziel.benutzer.findIndex(function (x) { return x.id === b.id; }); if (i < 0) ziel.benutzer.push(b); else if ((b.geaendert || 0) > (ziel.benutzer[i].geaendert || 0)) ziel.benutzer[i] = b; }); }
 // 1.8.0: Jeder Browser vergibt eigene ids. Wählen zwei PCs denselben Namen, stand er bisher doppelt in der Datei. Gleicher Mitarbeiter
 // oder gleicher Name = derselbe Benutzer. Alle PCs behalten nach derselben Regel denselben Eintrag (kleinste id), die neueren
-// Einstellungen gelten, „Verstanden“ und die Anordnung der Bereiche gehen nicht verloren. true = es wurde etwas zusammengefasst
+// Einstellungen gelten, „Verstanden“ und die gemerkten Klapptexte gehen nicht verloren. true = es wurde etwas zusammengefasst
 function esEntdoppeln(e) {
   let anders = false; const bleibt = [], ersatz = {}, nameVon = function (b) { return normText(benutzerName(b)); };
   // Verweis auf den Mitarbeiter richtigstellen: Zusammengeführte und unbekannte ids zeigen auf den, der jetzt gemeint ist
@@ -277,7 +277,7 @@ async function esAusOrdner() {
   if (f) {
     const lokal = ES; const erg = esNormalisieren(kopie(f));
     esBenutzerDazu(erg, lokal);
-    // 1.6.0: Anordnung der Bereiche nicht verlieren, wenn der gültige Stand noch keine kennt
+    // 1.6.0: gemerkte Klapptexte nicht verlieren, wenn der gültige Stand noch keine kennt
     const vonAlt = function (ziel, quelle) { if (ziel && quelle && !ziel.bereiche && quelle.bereiche) ziel.bereiche = quelle.bereiche; };
     erg.benutzer.forEach(function (b) { [lokal, f].forEach(function (q) { vonAlt(b, q.benutzer.find(function (x) { return x.id === b.id; })); }); }); vonAlt(erg.gast, lokal.gast);
     if ((lokal.ordner.geaendert || 0) > (erg.ordner.geaendert || 0)) erg.ordner = lokal.ordner;
@@ -316,7 +316,6 @@ const ICONS = {
   strich: SYM('<path d="M3.5 8h9"/>'),
   uhr: SYM('<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/>'),
   warnung: SYM('<path d="M8 2.4l6 10.8H2z"/><path d="M8 6.6v3M8 11.5v.1"/>'),
-  auf: SVG('<path d="M6 9l6 6 6-6"/>'), hoch: SVG('<path d="M12 19V5M6 11l6-6 6 6"/>'), runter: SVG('<path d="M12 5v14M6 13l6 6 6-6"/>'),
   hell: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   dunkel: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   auto: SVG('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'),

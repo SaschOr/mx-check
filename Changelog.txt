@@ -1,6 +1,37 @@
 MX Check – Changelog
 ====================
 
+Version 1.10.0 – Mehr Übersicht – 27.12.2026
+--------------------------------------------
+Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Deine Daten bleiben
+unverändert.
+Wo ist was:
+- Kundenblatt: Prüfungen und Aufträge stehen im ersten Tab. Danach kommen "Zentralen",
+  "Akkus und Fristen" und "Kundendaten". Dort ist auch "Kunde verwalten".
+- Prüfung: Zeitraum, Team, Stunden, Planung und weitere Aufträge stehen zusammen im
+  Tab "Planung und Stunden". Export, Abschließen und Löschen findest du im Tab
+  "Abschluss".
+- "Wieder öffnen ..." steht bei einer abgeschlossenen Prüfung oben in der grünen
+  Zeile.
+Neu:
+- Tabs: Zahlen zeigen den Stand, z. B. "Prüflisten 49/95". MX Check merkt sich den
+  zuletzt benutzten Tab, bis du den Browser schließt.
+- Knopf "Stundenblatt": Er steht rechts neben den Tabs und bleibt beim Scrollen
+  sichtbar. Auch in jeder Prüfliste gibt es ihn.
+- Tab "Abschluss": Oben steht, was vor dem Abschließen noch offen ist.
+- Prüfung nicht abgeschlossen: Ist das geplante Ende vorbei, steht im Hauptmenü und
+  auf dem Kundenblatt ein Hinweis. Die Glocke erinnert 14 Tage danach, nur bei deinen
+  eigenen Kunden.
+Geändert:
+- Hinweise zu Kunden und Zentralen stehen in einer Zeile. "mehr" zeigt den ganzen Text.
+- Zeitraum und Team stehen in einer Zeile, geändert wird über "Ändern ...".
+- Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt.
+- Bereiche lassen sich nicht mehr zuklappen und verschieben, dafür gibt es die Tabs.
+Behoben:
+- Jahreswechsel: Eine Prüfung aus dem 4. Quartal, die im Januar noch läuft, fehlte im
+  neuen Jahr im Hauptmenü und in den Quartalen auf dem Kundenblatt. Sie bleibt jetzt
+  stehen, bis sie abgeschlossen ist.
+
 Version 1.9.1 – Sicherer Abgleich – 27.12.2026
 ----------------------------------------------
 Diese Version verbessert das Zusammenführen, wenn mehrere Kollegen an denselben

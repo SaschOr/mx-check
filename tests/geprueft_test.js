@@ -19,7 +19,7 @@ D0.anlagen.forEach(z => { if (z.kundeId === P.kundeId) z.pruefjahre[J].quartale[
   const geh = (h, p) => (p || page).evaluate(h => { location.hash = h; }, h).then(() => (p || page).waitForTimeout(150));
   const klick = (s, p) => (p || page).$eval(s, b => b.click()).then(() => (p || page).waitForTimeout(200));
   const feldSel = z => `input[data-q="${z}:${J}:${Q}:geprueft"]`;
-  const oeffnen = async (z, p) => { p = p || page; await geh('#/pruefung/' + P.id, p); await klick(`[data-a="prueflisteOeffnen"][data-z="${z}"]`, p); if (!await p.$(feldSel(z))) await klick('.plkopf .klappkopf, .plkopf summary, .plkopf button', p); };
+  const oeffnen = async (z, p) => { p = p || page; await geh('#/pruefung/' + P.id + '/listen', p); await klick(`[data-a="prueflisteOeffnen"][data-z="${z}"]`, p); if (!await p.$(feldSel(z))) await klick('.plkopf .klappkopf, .plkopf summary, .plkopf button', p); };
   const feld = async (z, p) => { await oeffnen(z, p); return (p || page).$eval(feldSel(z), e => e.value); };
   const tippen = (z, t) => page.$eval(feldSel(z), (e, t) => { e.value = t; e.dispatchEvent(new Event('change', { bubbles: true })); return e.value; }, t);
   const buchen = (aid, z) => page.evaluate(([aid, z]) => { const a = MXApp.daten.auftraege.find(a => a.id === aid); a.zeiten.push(z); a.geaendert = Date.now(); }, [aid, z]);
@@ -63,7 +63,7 @@ D0.anlagen.forEach(z => { if (z.kundeId === P.kundeId) z.pruefjahre[J].quartale[
   await oeffnen(Z2); await tippen(Z2, '');
 
   // ---- Abschließen, wieder öffnen ----
-  const zu = async () => { await geh('#/pruefung/' + P.id); await klick('[data-a="pruefungAbschliessen"]'); await klick('#dialog button[value="ok"]'); };
+  const zu = async () => { await geh('#/pruefung/' + P.id + '/abschluss'); await klick('[data-a="pruefungAbschliessen"]'); await klick('#dialog button[value="ok"]'); };
   await zu(); await buchen(A2.id, zeit('t8', 2));
   await page.evaluate(() => { const m = MXApp.daten.mitarbeiter.find(m => m.id === 'test-ma-1'); m.kuerzel = 'XX'; });
   await oeffnen(Z2); ok(await page.$eval(feldSel(Z2), e => e.value) === 'Beispiel, Vorlage' && await gespeichert(Z2) === 'Beispiel, Vorlage', 'abgeschlossen: festgeschrieben, neue Buchung ändert nichts');
@@ -90,7 +90,7 @@ D0.anlagen.forEach(z => { if (z.kundeId === P.kundeId) z.pruefjahre[J].quartale[
   await alteListe(Z2); ok(await wert(Z2) === '', 'vor 1.7.2 abgeschlossen und leer: bleibt leer');
   // offene Prüfung löschen: die Namen bleiben in der Prüfliste
   await p2.evaluate(([aid, z]) => { MXApp.daten.auftraege.find(a => a.id === aid).zeiten.push(z); }, [A2.id, zeit('t9', 4)]);
-  await geh('#/pruefung/' + P.id, p2); await klick('[data-a="pruefungLoeschen"]', p2); await klick('#dialog button[value="ok"]', p2);
+  await geh('#/pruefung/' + P.id + '/abschluss', p2); await klick('[data-a="pruefungLoeschen"]', p2); await klick('#dialog button[value="ok"]', p2);
   ok(await gespeichert(Z2, p2) === 'Vorlage', 'Prüfung gelöscht: „Geprüft durch“ bleibt in der Prüfliste');
   ok(!log.length, 'keine Fehler im Browser ' + log.join(' | '));
   await browser.close(); srv.close(); ende();

@@ -47,7 +47,7 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
   const breite = await page.evaluate(() => {
     const p = MXApp.daten.pruefungen.find(p => p.status === 'offen'); p.beginn = '2026-11-16'; p.ende = '2026-12-23'; p.mitarbeiter = MXApp.daten.mitarbeiter.slice(0, 3).map(m => m.id);
     p.plan = { an: true, von: '2026-11-16', bis: '2026-12-25' }; for (let d = 16; d < 28; d += 3) MXApp.daten.planung.push({ id: 't' + d, pruefungId: p.id, mitarbeiterId: p.mitarbeiter[0], datum: '2026-11-' + d, kat: 'geplant', geaendert: 1 }, { id: 'u' + d, pruefungId: p.id, mitarbeiterId: p.mitarbeiter[0], datum: '2026-12-' + String(d - 14).padStart(2, '0'), kat: 'geplant', geaendert: 1 });
-    location.hash = '#/pruefung/' + p.id; return p.id;
+    location.hash = '#/pruefung/' + p.id + '/stunden'; return p.id;
   });
   await page.waitForTimeout(400);
   const passt = sel => page.evaluate(sel => { const e = [...document.querySelectorAll(sel + ' .plan2 tfoot th.wer')].find(e => e.textContent === 'Mitarbeiter vor Ort'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); return { frei: Math.floor(e.getBoundingClientRect().right - r.getBoundingClientRect().right), schrift: getComputedStyle(e).fontFamily.split(',')[0], tage: +e.closest('table').dataset.tage, b: e.clientWidth }; }, sel);

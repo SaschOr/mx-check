@@ -25,8 +25,7 @@ const EINST_ANSICHT = {
       '<div class="leiste"><button class="btn" data-a="benutzerWechseln">' + (b ? 'Benutzer wechseln …' : 'Name wählen …') + '</button></div></div>' +
       '<div class="karte"><h3>Darstellung</h3>' + einstOrtHinweis('Gilt für ' + (b ? h(benutzerName(b)) : 'die Arbeit ohne Namen') + '. Auch über das Symbol oben rechts umschaltbar. Exporte und Ausdrucke bleiben immer hell.') +
       '<div class="designwahl">' + Object.keys(DESIGNS).map(function (k) { return '<label class="designopt' + (k === w ? ' aktiv' : '') + '"><input type="radio" name="design" value="' + k + '" data-einst="design"' + (k === w ? ' checked' : '') + '>' + ICONS[k] + '<span>' + DESIGNS[k] + '</span></label>'; }).join('') + '</div>' +
-      '<h4>Schriftgröße</h4>' + radios('schrift', SCHRIFTEN, schriftWahl()) + '<p class="hinweis">Zusätzlich geht jederzeit Strg + Mausrad.</p>' +
-      '<h4>Bereiche auf Kundenblatt und Prüfung</h4><p class="hinweis">Bereiche lassen sich dort einklappen und mit den Pfeilen verschieben. MX Check merkt sich das je Benutzer.</p><div class="leiste"><button class="btn" data-a="bereicheZurueck">Bereiche zurücksetzen</button></div></div>' +
+      '<h4>Schriftgröße</h4>' + radios('schrift', SCHRIFTEN, schriftWahl()) + '<p class="hinweis">Zusätzlich geht jederzeit Strg + Mausrad.</p>'  + '</div>' +
       '<div class="karte"><h3>Export-Erinnerung</h3><p>Erinnert daran, die Daten regelmäßig zu exportieren (Abgleich mit anderen PCs und Kopie außerhalb des Sticks). ' + h(exportText()) + '.</p>' +
       radios('exportHinweis', EXPORT_HINWEIS, einst('exportHinweis')) +
       (st.stufen ? '<p class="hinweis">Ab ' + st.stufen[0] + ' Tagen ein dezenter Hinweis (für den Tag ausblendbar), ab ' + st.stufen[1] + ' Tagen ein gelbes Band, ab ' + st.stufen[2] + ' Tagen ein rotes Band, das erst nach einem Export verschwindet.</p>' : '<p class="hinweis">Keine Erinnerung. Der letzte Export steht trotzdem oben rechts im Kopf.</p>') +

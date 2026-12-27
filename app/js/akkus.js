@@ -74,7 +74,7 @@ function versorgungBereich(z) {
     l.map(function (v) {
       return '<tr><td>' + versName(v) + (v.bemerkung ? '<small>' + h(v.bemerkung) + '</small>' : '') + '</td><td class="nowrap">' + (akkuText(v.ah) || '–') + '</td><td>' + (h(v.einbau) || '–') + '</td><td>' + (fristMarke(akkuFrist(v)) || '–') + '</td><td>' + (h(v.stoergruppe) || '–') + '</td><td>' + (h(v.netzteil) || '–') + '</td>' + strom(v, 'ir') + strom(v, 'ia') + '<td class="nowrap">' + brueckeHtml(v) + '</td>' +
         '<td class="r"><span class="wahlgr"><button class="btn klein" data-a="versBearbeiten" data-id="' + z.id + '" data-vers="' + v.id + '">Bearbeiten</button>' + akkuTauschKnopf(z, v) + '</span></td></tr>';
-    }).join('') + '</tbody></table></div><p class="hinweis">Ruhe- und Alarmstrom trägst du in der Prüfung im Bereich „Akkus“ ein oder hier unter „Bearbeiten“.</p>';
+    }).join('') + '</tbody></table></div><p class="hinweis">Ruhe- und Alarmstrom trägst du in der Prüfung unter „Akkus“ ein oder hier unter „Bearbeiten“.</p>';
 }
 // Netzteile, die bei Zentralen desselben Typs schon eingetragen sind (keine mitgelieferte Liste)
 function netzteilVorschlaege(z) {
@@ -213,7 +213,7 @@ function messwerteZeigen(p, el) {
     const x = $('input', td), y = $('input', n[i]); if (!x) { if (!$('button, a', td) && td.innerHTML !== n[i].innerHTML) td.innerHTML = n[i].innerHTML; return; }
     x.placeholder = y.placeholder; if (x === el) x.value = y.value; $('small', td).textContent = $('small', n[i]).textContent;
   });
-  const kopf = $('.berkopf small', b); if (kopf) kopf.textContent = akkuPruefText(p);
+  const x = akkuPruefStand(p), kopf = $('h3 small', b), zahl = $('.ktabs [data-tab="akkus"] .anz'); if (kopf) kopf.textContent = akkuPruefText(p); if (zahl) zahl.textContent = x.gemessen + '/' + x.n;
 }
 
 // ---------- Kundenblatt: Akkus und Fristen ----------

@@ -37,17 +37,19 @@ async function bilder(zeigen) {
   const hin = async h => { await p.evaluate(h => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); location.hash = h; }, h); await p.waitForTimeout(350); await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); scrollTo(0, 0); }); };
   await hin('#/menu'); await nimm('menu', 520);
   await p.click('[data-a="kundeNeuDialog"]'); await p.fill('#dKName', 'Kaufhaus Testlingen'); await p.fill('#dKStr', 'Marktgasse 3'); await p.fill('#dKPlz', '00303'); await p.fill('#dKOrt', 'Testlingen'); await p.fill('#dTP', '6-000303-000-03'); await p.evaluate(() => document.activeElement.blur()); await nimm('neuerkunde', '#dialog');
-  await hin('#/kunde/' + id.papier); await p.click('[data-a="zentraleNeuDialog"]'); await p.fill('#dTP', '6-000101-000-01-004'); await p.fill('#dName', 'Sprinklerzentrale'); await p.evaluate(() => document.activeElement.blur()); await nimm('zentraleneu', '#dialog');
+  await hin('#/kunde/' + id.papier + '/zentralen'); await p.click('[data-a="zentraleNeuDialog"]'); await p.fill('#dTP', '6-000101-000-01-004'); await p.fill('#dName', 'Sprinklerzentrale'); await p.evaluate(() => document.activeElement.blur()); await nimm('zentraleneu', '#dialog');
   await hin('#/zentrale/' + id.z[1] + '/bearbeiten'); await nimm('zentrale', 700);
-  await hin('#/pruefung/' + id.p); await nimm('pruefung', 740);
-  await p.evaluate(() => document.documentElement.classList.add('kopfaus')); await nimm('export', '[data-bereich="pruefung:export"]'); await nimm('planung', '[data-bereich="pruefung:planung"]'); await p.evaluate(() => { const l = [...document.querySelectorAll('[data-bereich="pruefung:akkus"] tbody tr')], i = l.findIndex((r, n) => r.classList.contains('zkopf') && l.slice(0, n).filter(x => x.classList.contains('zkopf')).length === 2); l.slice(i).forEach(r => r.remove()); }); await nimm('akkus', '[data-bereich="pruefung:akkus"]'); // nur die ersten beiden Zentralen await p.evaluate(() => document.documentElement.classList.remove('kopfaus'));
+  await hin('#/pruefung/' + id.p + '/listen'); await nimm('pruefung', 740);
+  await p.evaluate(() => document.documentElement.classList.add('kopfaus')); await hin('#/pruefung/' + id.p + '/abschluss'); await nimm('export', '[data-bereich="pruefung:export"]');
+  await hin('#/pruefung/' + id.p + '/stunden'); await nimm('planung', '[data-bereich="pruefung:planung"]'); await hin('#/pruefung/' + id.p + '/akkus'); await p.evaluate(() => { const l = [...document.querySelectorAll('[data-bereich="pruefung:akkus"] tbody tr')], i = l.findIndex((r, n) => r.classList.contains('zkopf') && l.slice(0, n).filter(x => x.classList.contains('zkopf')).length === 2); l.slice(i).forEach(r => r.remove()); }); await nimm('akkus', '[data-bereich="pruefung:akkus"]'); // nur die ersten beiden Zentralen
+  await p.evaluate(() => document.documentElement.classList.remove('kopfaus'));
   // breiter als die übrigen, damit Kästchen, „n.m.“ und Bemerkung zusammen zu sehen sind; in Zeile 3 steht ein Grund, in Zeile 5 eine eigene Bemerkung
   await p.evaluate(([zid, pid]) => { const z = finde('anlagen', zid), pj = pruefjahr(z, '2026'), r = z.melder, setzen = (i, v) => { pj.haken[r[i].id] = Object.assign({}, pj.haken[r[i].id], { 4: v }); }; setzen(2, 'nm'); delete pj.bem[r[2].id]; pj.nmGrund = Object.assign({}, pj.nmGrund, { [r[2].id + '_4']: 'Raum verschlossen' }); setzen(3, null); setzen(4, true); pj.bem[r[4].id] = 'Sockel erneuert'; setzen(5, null); }, [id.z[1], id.p]);
   await p.setViewportSize({ width: 1400, height: 760 }); await hin('#/pruefliste/' + id.z[1] + '/2026/' + id.p); await nimm('pruefliste', { y: 145, height: 400 }, 1400); await p.setViewportSize({ width: BREITE, height: 760 });
   await hin('#/faelligkeiten'); await p.click('details[data-augrp="frist:' + id.papier + '"] > summary b'); await nimm('fristen', 620); // sonst ist alles zugeklappt
   await hin('#/stunden/' + id.p); await nimm('stunden', 640);
   await hin('#/auftrag/' + id.a); await nimm('auftrag', 640);
-  await hin('#/pruefung/' + id.klinik); await p.click('[data-a="pruefungAbschliessen"]'); await nimm('abschliessen', '#dialog');
+  await hin('#/pruefung/' + id.klinik + '/abschluss'); await p.click('[data-a="pruefungAbschliessen"]'); await nimm('abschliessen', '#dialog');
   // Sicherungen gibt es nur mit Programmordner: im Testspeicher des Browsers einen anlegen
   await p.evaluate(async () => { const g = await (await navigator.storage.getDirectory()).getDirectoryHandle('MX Check', { create: true }); ordnerHandle = g; for (const a of ['taeglich', 'manuell', 'vor-import']) await sicherungAnlegen(JSON.stringify(D), a); });
   await hin('#/daten'); await nimm('daten', 560);
@@ -55,7 +57,7 @@ async function bilder(zeigen) {
   await hin('#/einstellungen/mitarbeiter'); await nimm('mitarbeiter', '#main .karte');
   await hin('#/einstellungen/meldertypen'); await nimm('meldertypen', '#main .karte');
   await hin('#/einstellungen/sicherung'); await nimm('sicherung', 740);
-  await hin('#/kunde/' + id.papier); await p.evaluate(() => { OFFEN.andere = [{ name: 'Bernd Muster', datei: 'x' }]; offenBandZeigen(); }); await nimm('gemeinsam', 330); await p.evaluate(() => { OFFEN.andere = []; offenBandZeigen(); });
+  await hin('#/kunde/' + id.papier + '/pruefungen'); await p.evaluate(() => { OFFEN.andere = [{ name: 'Bernd Muster', datei: 'x' }]; offenBandZeigen(); }); await nimm('gemeinsam', 330); await p.evaluate(() => { OFFEN.andere = []; offenBandZeigen(); });
   // Papierkorb und doppelter Kunde: erst hier, weil sich die Daten dafür ändern
   await p.evaluate(kid => { inPapierkorb(alle('auftraege').find(a => a.kundeId === kid && a.art === 'Reparatur' && !a.zeiten.length)); const kd = alle('kunden').find(k => k.name.indexOf('Holzhandel') === 0); inPapierkorb(kd); ['anlagen', 'pruefungen', 'auftraege'].forEach(c => D[c].forEach(x => { if (x.kundeId === kd.id) inPapierkorb(x, kd.id); })); const m = { id: 'bild-ma', vorname: 'Theo', nachname: 'Tippfehler', name: 'Theo Tippfehler', aktiv: false, geaendert: 1 }; D.mitarbeiter.push(m); inPapierkorb(m); }, id.papier);
   await hin('#/einstellungen/papierkorb'); await nimm('papierkorb', '#main .karte');

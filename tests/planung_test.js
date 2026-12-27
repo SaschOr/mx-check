@@ -46,7 +46,7 @@ const SOLL = 'A1:geplant:: | A5:bes:TÜV: | A7:bes:Aufzug prüfen: | A8:buero::O
     const v1 = await page.evaluate(d => { const n = MXApp.normalisieren(d); return [n, JSON.stringify(MXApp.normalisieren(JSON.parse(JSON.stringify(n)))) === JSON.stringify(n)]; }, Object.assign(kopie(d), { planung: [['b1', 'tuev', 'ab 8 Uhr'], ['b2', 'sv', ''], ['b3', 'sonst', 'Stillstand'], ['b4', 'sonst', ''], ['b5', 'anst', '']].map(b => ({ id: b[0], pruefungId: M.p, datum: '2026-11-18', bis: '2026-11-19', kat: 'bes', art: b[1], text: b[2], geaendert: 50 })) }));
     ok(v1[1] && lebend(v1[0]) === 'b1:bes:TÜV:ab 8 Uhr | b2:bes:Sachverständiger: | b3:bes:Stillstand: | b4:bes:Sonstiges: | b5:bes:Ansteuerungen:' && v1[0].planung.every(e => e.geaendert === 51 && !('art' in e) && e.bis === '2026-11-19'), 'Besonderheiten aus vorab.1 werden Text: ' + lebend(v1[0]));
     // alte Datei noch einmal importieren, vorher einen umgestellten Tag wieder ausplanen
-    await geh(page, '#/pruefung/' + M.p); await klick(page, '[data-a="planTag"][data-ma="test-ma-1"][data-d="2026-11-18"], [data-a="planBes"][data-e="A5"]').catch(() => {});
+    await geh(page, '#/pruefung/' + M.p + '/stunden'); await klick(page, '[data-a="planTag"][data-ma="test-ma-1"][data-d="2026-11-18"], [data-a="planBes"][data-e="A5"]').catch(() => {});
     await H.fensterZu(page); await page.evaluate(() => { const e = MXApp.daten.planung.find(e => e.id === 'A1'); e.geloescht = true; e.geaendert = Date.now(); });
     const st = await page.evaluate(d => { const s = MXApp.zusammenfuehren(d); return s.neu; }, kopie(alt)); d = await stand(page);
     ok(!st && lebend(d) === SOLL.replace('A1:geplant:: | ', '') && !VERTRAULICH.some(t => JSON.stringify(d).includes(t)), 'Import der alten Datei bringt nichts zurück: ' + lebend(d));
@@ -58,10 +58,9 @@ const SOLL = 'A1:geplant:: | A5:bes:TÜV: | A7:bes:Aufzug prüfen: | A8:buero::O
   Object.assign(P, { beginn: '2026-12-14', ende: '2026-12-23', mitarbeiter: ['test-ma-1', 'test-ma-2', 'test-ma-3'] }); AU.forEach(a => { a.zeiten = []; });
   AU[0].zeiten.push({ id: 'z1', datum: '2026-12-15', mitarbeiterId: 'test-ma-1', von: '07:00', bis: '15:00', pauseMin: 30, std: 7.5, notiz: '', geaendert: T }, { id: 'z2', datum: '2026-12-15', mitarbeiterId: 'test-ma-4', von: '07:00', bis: '09:00', pauseMin: 0, std: 2, notiz: '', geaendert: T });
   const page = await auf(D0), B = '[data-bereich="pruefung:planung"] ', feld = (m, d) => `[data-a="planTag"][data-ma="test-ma-${m}"][data-d="${d}"]`;
-  await geh(page, '#/pruefung/' + P.id);
-  ok(/Planung anlegen\?/.test(await page.innerText(B)) && /noch keine/.test(await page.innerText(B)), 'Ohne Planung: Frage in der Zeile „noch keine“');
-  await klick(page, '[data-a="planSpaeter"]'); ok(!await page.$(B + '.berinhalt'), '„Später“: Bereich ist eingeklappt');
-  await klick(page, B + '.berschalter'); ok(!await page.$('[data-a="planSpaeter"]'), 'später ohne zweite Nachfrage anlegen'); await klick(page, '[data-a="planAnlegen"]');
+  await geh(page, '#/pruefung/' + P.id + '/stunden');
+  ok(/Planung anlegen\?/.test(await page.innerText(B)), 'Ohne Planung: Frage „Planung anlegen?“');
+  await klick(page, '[data-a="planSpaeter"]'); ok(/Noch keine Planung/.test(await page.innerText(B)) && !await page.$('[data-a="planSpaeter"]') && await page.evaluate(() => document.activeElement.dataset.a) === 'planAnlegen', '„Später“: nur noch eine kurze Zeile'); await klick(page, '[data-a="planAnlegen"]');
   const wochen = () => page.$$eval(B + '.plan2 thead tr:first-child th', l => l.map(t => t.innerText.replace(/\s+/g, ' ').trim()).filter(t => /KW/.test(t)).join(', '));
   ok(await wochen() === 'KW 51, KW 52' && await page.$$eval(B + '.plan2 thead tr:nth-child(2) th', l => l.length) === 10 && await page.$$eval(B + '.plan2 thead th.wer', l => l.map(t => t.rowSpan).join()) === '2', 'Zeitraum aus der Prüfung, Mo bis Fr: ' + await wochen());
   ok(await page.$$eval(B + 'tbody th.wer', l => l.map(t => t.innerText).join()) === 'Besonderheiten,Anna Beispiel,Bernd Muster,Carla Probe,Dieter Vorlage', 'Team und wer Stunden hat');
@@ -110,12 +109,13 @@ const SOLL = 'A1:geplant:: | A5:bes:TÜV: | A7:bes:Aufzug prüfen: | A8:buero::O
   const drucken = async () => { await klick(page, '[data-a="planDrucken"]'); return page.evaluate(() => [window.__druck, window.__hell && document.documentElement.classList.contains('dunkel') && !document.querySelector('#druck')]); };
   let dr = await drucken(); if (process.env.ZEIG) console.log(dr);
   ok(/Planung Papierwerk/.test(dr[0]) && /✓ = geplant/.test(dr[0]) && /TÜV/.test(dr[0]) && dr[1] && !/earbeitet/.test(dr[0]) && /geleistete Stunden/.test(dr[0]), 'Ausdruck hell, danach wieder dunkel');
+  await geh(page, '#/pruefung/' + P.id + '/abschluss'); ok(/An 3 geplanten Tagen fehlen Zeiten|An \d geplante. Tag/.test(await page.innerText('[data-bereich="pruefung:offen"]')), 'Abschluss: ' + (await page.innerText('[data-bereich="pruefung:offen"]')).replace(/\s+/g, ' '));
   await klick(page, '[data-a="pruefungAbschliessen"]'); ok(/An 3 geplanten Tagen fehlen noch Zeiten/.test(await page.innerText('.planfehlt')) && !/Anna|Bernd/.test(await page.innerText('.planfehlt')), 'Abschließen: Info ohne Namen: ' + (await page.innerText('.planfehlt')).split('\n')[0]);
   await klick(page, '.planfehlt a'); ok(await page.evaluate(() => location.hash) === '#/stunden/' + P.id + '/test-ma-1' && !await page.$('dialog[open]') && await page.evaluate(() => { const f = document.activeElement, w = f.closest('.stdwrap').getBoundingClientRect(), r = f.getBoundingClientRect(); return f.dataset.d === '2026-12-16' && f.dataset.f === 'von' && r.left >= w.left && r.right <= w.right; }), 'Link öffnet das Stundenblatt am ersten fehlenden Tag');
   const gepl = () => page.$$eval('.stdplan', l => l.map(e => e.closest('th').dataset.tag).join()), z16 = f => `tr[data-auf="${AU[0].id}"] .sv[data-d="2026-12-16"][data-f="${f}"]`; ok(await gepl() === '2026-12-16', 'Stundenblatt: „geplant“ am Tag ohne Zeiten');
   await page.fill(z16('von'), '7'); await page.fill(z16('bis'), '9'); await page.keyboard.press('Tab'); await page.waitForTimeout(60); const weg = await gepl(); await page.fill(z16('von'), ''); await page.fill(z16('bis'), ''); await page.keyboard.press('Tab'); await page.waitForTimeout(60);
   ok(weg === '' && await gepl() === '2026-12-16', '„geplant“ verschwindet mit den Zeiten und kommt ohne sie zurück'); await klick(page, '.mareiter [href$="/test-ma-4"], .mareiter [data-id="test-ma-4"], .mareiter :text("Dieter")'); ok(await gepl() === '', 'nur für den gewählten Mitarbeiter');
-  await geh(page, '#/pruefung/' + P.id); await klick(page, '[data-a="pruefungAbschliessen"]'); await klick(page, '#dialog .btn.primaer');
+  await geh(page, '#/pruefung/' + P.id + '/abschluss'); await klick(page, '[data-a="pruefungAbschliessen"]'); await klick(page, '#dialog .btn.primaer'); await geh(page, '#/pruefung/' + P.id + '/stunden');
   ok(await page.$$eval(B + 'tbody .z.offen', l => l.length) === 3 && !await page.$(B + 'tbody button.z') && !await page.$('[data-plan]') && /war geplant, keine Zeiten/.test(await page.innerText(B)), 'Rückblick: „geplant“ ohne Zeiten, nur ansehen');
   ok(await tage() === '1|||1' || await tage() === '1|1||1', 'Spalte „Tage“ nach dem Abschluss: nur geleistete: ' + await tage());
   dr = await drucken(); ok(!/geplant|✓/.test(dr[0]) && /7,5/.test(dr[0]) && !/KW\s*2\b/.test(dr[0]), 'Ausdruck danach nur mit Gebuchtem');
@@ -180,7 +180,7 @@ const SOLL = 'A1:geplant:: | A5:bes:TÜV: | A7:bes:Aufzug prüfen: | A8:buero::O
     for (let i = 0; i < 9; i++) { e.value = i % 2 ? '09:00' : '09:30'; eingabe.push(uhr(() => e.dispatchEvent(new Event('change', { bubbles: true })))); }
     const hinweis = document.querySelectorAll('#ueberBox .wzeile').length;
     for (let i = 0; i < 5; i++) seite.push(uhr(() => { neuZeichnen(); ueberAnzeigen(); }));
-    MXApp.daten.pruefungen.find(p => p.id === 'gp199').plan = { an: true }; location.hash = '#/pruefung/gp199'; await pause(); await pause();
+    MXApp.daten.pruefungen.find(p => p.id === 'gp199').plan = { an: true }; location.hash = '#/pruefung/gp199/stunden'; await pause(); await pause();
     for (let i = 0; i < 5; i++) planung.push(uhr(() => neuZeichnen()));
     return { n, treffer, hinweis, suche: mittel(suche), eingabe: mittel(eingabe), seite: mittel(seite), planung: mittel(planung) };
   });

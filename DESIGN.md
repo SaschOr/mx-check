@@ -16,7 +16,7 @@ Gilt ab 1.6.0 für alle Seiten und Fenster.
 | Dunkelgrau | Kopfzeile, Tabellenkopf, gewählter Umschalter | Aktionen |
 | Grautöne | Nebensache, gesperrt, nur lesen | |
 
-Streifen links auf der Kundenkarte (Stand im laufenden Quartal, immer auch als Wort): grau nichts angelegt, blau angelegt, gelb begonnen, grün abgeschlossen.
+Streifen links auf der Kundenkarte (Stand im laufenden Quartal, gibt es dort keine Prüfung, zählt eine ältere offene; immer auch als Wort): grau nichts angelegt, blau angelegt, gelb begonnen, grün abgeschlossen.
 
 Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte, blaues Band, blaue Marke „ÜBUNG“ und blaue Aufgabenleiste im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
 
@@ -34,6 +34,17 @@ Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Stre
 `klein` und `gross` ändern nur die Größe. In Fenstern steht die Hauptaktion links, „Abbrechen“ rechts daneben.
 
 Mehrere Umschalter und Blätter-Knöpfe über einer Tabelle stehen in Gruppen mit leicht getönter Fläche (`.stdsteuer` im Stundenblatt).
+
+## Tabs (ab 1.10.0)
+
+Kundenblatt und Prüfung sind in Tabs aufgeteilt, alle anderen Seiten bleiben, wie sie sind. Die Prüfliste bekommt keine Tabs, dort wird durchgescrollt.
+
+- Höchstens sieben Tabs, feste Reihenfolge, kurze Namen. Ein Tab ist höchstens etwa anderthalb Bildschirme lang.
+- Zahlen am Tab zeigen den Stand („49/95“), rot steht dort nur Überfälliges.
+- Rechts in der Leiste steht genau ein roter Knopf: „Stundenblatt“. Er wird täglich gebraucht und zählt nicht als Hauptaktion eines Bereichs. In einer abgeschlossenen Prüfung ist er nicht rot, in der Prüfliste ist er ein normaler Knopf.
+- Die Leiste bleibt beim Scrollen stehen. Der offene Tab steht in der Adresse, Links öffnen den passenden Tab.
+- Hinweise über den Tabs sind genau eine Zeile hoch (`hinweisbox knapp`), lange Texte klappen auf. Kästen mit mehreren Zeilen nur, wenn etwas zu entscheiden ist.
+- Gedruckt wird nur der offene Tab, mit Kunde und Name des Tabs als Überschrift.
 
 ## Hinweis-Kästen
 
@@ -56,7 +67,7 @@ Meldungen unten: Rote bleiben stehen, bis man sie bestätigt. Gelbe bleiben etwa
 - Nach einem Seitenwechsel steht der Fokus im Inhalt.
 - Ab 933 px Fensterbreite ragt nichts aus der Seite.
 
-`tests/design_test.js` prüft diese Punkte.
+`tests/design_test.js` und `tests/tabs_test.js` prüfen diese Punkte.
 
 ## Technik
 

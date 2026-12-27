@@ -60,7 +60,7 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
   ok(!await zweit.$(box), 'auch auf dem zweiten PC nach dem Abgleich'); await zweit.context().close();
 
   // 2. Fenster
-  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, 'W'); await page.waitForTimeout(150); await klick(page, '[data-k="kunde:daten"]');
+  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, 'W'); await page.waitForTimeout(150); await klick(page, '.ktabs [data-tab="daten"]');
   ok(!await page.isVisible('[data-a="kundeZusammen"]') && !await page.isVisible('[data-a="kundeLoeschen"]'), '„Kunde verwalten“ ist eingeklappt'); await klick(page, '.verwalten summary');
   ok(await page.isVisible('[data-a="kundeLoeschen"]'), 'Aufgeklappt: Zusammenführen und Löschen'); await page.$eval('.verwalten', x => x.scrollIntoView({ block: 'center' })); await page.screenshot({ path: OUT + '/7_verwalten.png' }); await klick(page, '[data-a="kundeZusammen"]');
   ok(await page.$eval('#dialog button[value="ok"]', b => b.disabled), 'Ohne gewähltes Ziel ist „Zusammenführen“ gesperrt');
@@ -152,7 +152,7 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
   }
 
   // 8. Hinweis bei schon vorhandener Auftragsnummer
-  await page.evaluate(id => { location.hash = '#/kunde/' + id; }, M.k); await page.waitForTimeout(150); await klick(page, '[data-a="auftragNeu"][data-art="Reparatur"]');
+  await page.evaluate(id => { location.hash = '#/kunde/' + id + '/pruefungen'; }, M.k); await page.waitForTimeout(150); await klick(page, '[data-a="auftragNeu"][data-art="Reparatur"]');
   await page.fill('#dANr', '90000010'); ok(!await page.$('#dialog .nrdoppelt'), 'Neue Nummer: kein Hinweis');
   await page.fill('#dANr', '900000104'); ok(/Auftragsnummer 900000104 gibt es schon[\s\S]*Papierwerk Musterhafen GmbH · HZ7/.test(await page.innerText('#dialog .nrdoppelt')), 'Vorhandene Nummer: Hinweis mit Kunde und Zentrale'); await page.screenshot({ path: OUT + '/6_nummer.png' });
   await klick(page, '#dialog button[value="ok"]'); ok(/gibt es schon/.test(await page.innerText('#main .nrdoppelt')) && !!await page.$('#main .nrdoppelt a[href^="#/auftrag/"]'), 'Anlegen geht trotzdem, Auftragsseite zeigt den Hinweis mit Verweis');
@@ -180,7 +180,7 @@ const std = d => lebend(d, 'auftraege').reduce((s, a) => s + a.zeiten.reduce((t,
   // 10. Warnung beim Abschließen
   const W = await page.evaluate(() => MXApp.daten.pruefungen.filter(p => !p.geloescht && p.status === 'offen').map(p => ({ id: p.id, art: p.art, n: pruefungStand(p).soll - pruefungStand(p).ist })));
   for (const art of ['Inspektion', 'Wartung']) {
-    const p = W.find(x => x.art === art && x.n > 1); await page.evaluate(id => { location.hash = '#/pruefung/' + id; }, p.id); await page.waitForTimeout(150); await klick(page, '[data-a="pruefungAbschliessen"]');
+    const p = W.find(x => x.art === art && x.n > 1); await page.evaluate(id => { location.hash = '#/pruefung/' + id + '/abschluss'; }, p.id); await page.waitForTimeout(150); await klick(page, '[data-a="pruefungAbschliessen"]');
     const t = await page.innerText('#dialog'); ok(t.includes(p.n + (art === 'Wartung' ? ' Melder' : ' Gruppen') + ' sind noch nicht geprüft. Trotzdem abschließen?') && !!await page.$('#dialog .hinweisbox.pruefen'), art + ': Warnung mit ' + p.n);
     await page.screenshot({ path: OUT + '/4_warnung_' + art + '.png' }); await klick(page, '#dialog button[value="abbr"]');
     await page.evaluate(id => { const p = finde('pruefungen', id); pruefungZentralen(p).forEach((z, i) => { const pj = pruefjahr(z, String(p.jahr)); z.melder.forEach((m, j) => { if (i || j) pj.haken[m.id] = Object.assign({}, pj.haken[m.id], { [p.quartal]: j % 2 ? 'nm' : true }); else delete pj.haken[m.id]; }); }); neuZeichnen(); }, p.id);

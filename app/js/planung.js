@@ -102,14 +102,11 @@ function planBesText(x) { // „Mi 16.12. TÜV, Ansteuerungen (Aufzüge und Lüf
 function planKuerzelText(x) { // nur die, die auch vorkommen
   return Object.keys(BES_SCHNELL).filter(function (k) { return BES_SCHNELL[k] !== k && x.bes.some(function (b) { return b.was === k; }); }).map(function (k) { return BES_SCHNELL[k] + ' = ' + k; }).join(', ');
 }
-// Bereich „Planung“ auf der Prüfungsseite
-function planBereich(p) {
+// Abschnitt „Planung“ in der Prüfung, Tab „Planung und Stunden“
+function planTeil(p) {
   const x = planDaten(p), spaeter = p.plan && p.plan.spaeter;
-  const b = { id: 'planung', titel: 'Planung', klein: x.an ? (x.zu ? 'abgeschlossen' : 'wer ist wann vor Ort') : x.zu ? 'keine' : 'noch keine' };
-  if (x.an) return Object.assign(b, { merk: 'plan', inhalt: function () { return planInhalt(p, x); } });
-  if (x.zu) return Object.assign(b, { merk: 'plankeine', zu: true, inhalt: function () { return '<p class="hinweis">Für diese ' + h(p.art) + ' wurde keine Planung angelegt.</p>'; } });
-  return Object.assign(b, { merk: spaeter ? 'planspaeter' : 'planfrage', zu: !!spaeter, inhalt: function () {
-    return '<div class="leiste planfrage"><span>Planung anlegen? Dann siehst du hier, wer an welchem Tag vor Ort ist.</span><button class="btn" data-a="planAnlegen" data-id="' + p.id + '">Ja, anlegen</button>' + (spaeter ? '' : '<button class="btn dezent" data-a="planSpaeter" data-id="' + p.id + '">Später</button>') + '</div>'; } });
+  return tabTeil('pruefung:planung', 'Planung', x.an ? (x.zu ? 'abgeschlossen' : 'wer ist wann vor Ort') : '', x.an ? planInhalt(p, x) : x.zu ? '<p class="hinweis">Für diese ' + h(p.art) + ' wurde keine Planung angelegt.</p>' :
+    '<div class="leiste planfrage"><span>' + (spaeter ? 'Noch keine Planung.' : 'Planung anlegen? Dann siehst du hier, wer an welchem Tag vor Ort ist.') + '</span><button class="btn" data-a="planAnlegen" data-id="' + p.id + '">' + (spaeter ? 'Planung anlegen' : 'Ja, anlegen') + '</button>' + (spaeter ? '' : '<button class="btn dezent" data-a="planSpaeter" data-id="' + p.id + '">Später</button>') + '</div>');
 }
 function planInhalt(p, x) {
   const druck = '<button class="btn" data-a="planDrucken" data-id="' + p.id + '">Drucken / PDF</button>';
@@ -118,7 +115,7 @@ function planInhalt(p, x) {
     '<div class="leiste planwerk"><span class="hinweis">Zeitraum</span>' + datum('von') + '<span class="hinweis">bis</span>' + datum('bis') + '<button class="btn" data-a="planWoche" data-id="' + p.id + '" title="Zeitraum um eine Woche verlängern">+ 1 Woche</button><label class="chk"><input type="checkbox" data-filterchk="planWE"' + (ui.planWE ? ' checked' : '') + '> Sa/So zeigen</label><span class="abst"></span>' + druck + '</div>' +
     '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal = leer. Mehrere Tage: Maus gedrückt halten und ziehen.</span><button class="btn anlegen" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
   const kz = planKuerzelText(x);
-  return '<div class="planbox">' + kopf + (x.leute.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt. Wer dabei ist, wählst du oben unter „Zeitraum und Team“.</p>') +
+  return '<div class="planbox">' + kopf + (x.leute.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt. Wer dabei ist, wählst du oben bei „Zeitraum und Team“.</p>') +
     '<div class="tabwrap planwrap">' + planTabelle(p, x, planWochen(p, x), { summen: true }) + '</div>' + (x.bes.length ? '<p class="besliste"><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
     '<div class="planleg"><span><span class="z ist">8</span>geleistete Stunden aus dem Stundenblatt</span>' + (x.zu ? '<span><span class="z offen"><span class="lg">geplant</span><span class="kz">–</span></span>war geplant, keine Zeiten</span>' : '<span><span class="z plan">✓</span>geplant</span>') + '<span>Leeres Feld = nicht geplant</span>' + (kz ? '<span class="nurkurz">' + h(kz) + '</span>' : '') + '</div></div>';
 }
@@ -134,8 +131,8 @@ window.addEventListener('resize', function () { if (D) planMessen(); });
 
 // ---------- Aktionen ----------
 function planOffen(id) { const p = finde('pruefungen', id); return p && !p.geloescht && !eingefroren(p) ? p : null; }
-AKT.planAnlegen = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { an: true }); delete p.plan.spaeter; berOffenSetzen('pruefung:plan', true); feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('.plan2 button.z'); if (f) f.focus({ preventScroll: true }); };
-AKT.planSpaeter = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { spaeter: true }); berOffenSetzen('pruefung:planspaeter', false); feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('[data-bereich="pruefung:planung"] .berschalter'); if (f) f.focus({ preventScroll: true }); };
+AKT.planAnlegen = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { an: true }); delete p.plan.spaeter; feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('.plan2 button.z'); if (f) f.focus({ preventScroll: true }); };
+AKT.planSpaeter = function (b) { const p = planOffen(b.dataset.id); if (!p) return; p.plan = Object.assign({}, p.plan, { spaeter: true }); feldStempel(p, 'plan'); touch(p); neuZeichnen(); const f = $('[data-a="planAnlegen"]'); if (f) f.focus({ preventScroll: true }); };
 AKT.planTag = function (b) { const p = planOffen(b.dataset.id); if (!p) return; planSetzen(p, b.dataset.ma, b.dataset.d, b.getAttribute('aria-pressed') !== 'true'); speichern(); neuZeichnen(); };
 function planSetzen(p, ma, d, soll) {
   const da = D.planung.filter(function (e) { return e.pruefungId === p.id && e.kat === 'geplant' && e.mitarbeiterId === ma && e.datum === d; }), an = da.filter(function (e) { return !e.geloescht; });
@@ -207,9 +204,9 @@ document.addEventListener('keydown', function (e) {
   if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
 // ---------- Abschließen, Zusammenführen ----------
-// Tage, an denen ein Geplanter keine Zeiten hat (Anzahl Tage, nicht Kollegen), und wo es losgeht
-function planOhneZeiten(p) {
-  const x = planDaten(p), l = Object.keys(x.geplant).filter(function (k) { return !x.std[k]; }).map(function (k) { const t = k.split('|'); return { ma: t[0], d: t[1] }; }).sort(function (a, b) { return a.d.localeCompare(b.d); });
+// Tage, an denen ein Geplanter keine Zeiten hat (Anzahl Tage, nicht Kollegen), und wo es losgeht. bis: spätere Tage zählen nicht mit
+function planOhneZeiten(p, bis) {
+  const x = planDaten(p), l = Object.keys(x.geplant).filter(function (k) { return !x.std[k]; }).map(function (k) { const t = k.split('|'); return { ma: t[0], d: t[1] }; }).filter(function (e) { return !bis || e.d <= bis; }).sort(function (a, b) { return a.d.localeCompare(b.d); });
   return { tage: l.map(function (e) { return e.d; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).length, erster: l[0] };
 }
 AKT.planStundenblatt = function (b) { const e = planOhneZeiten(finde('pruefungen', b.dataset.id)).erster, dlg = b.closest('dialog'); if (dlg) dlg.close('abbr'); if (e) stundenblattZeigen(b.dataset.id, e.ma, e.d); };

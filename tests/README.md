@@ -22,6 +22,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `stundenliste_test.js` | Uhrzeiten, die es nicht gibt, Steuerleiste im Stundenblatt, Stundenberechnung als Excel |
 | `startfenster_test.js` | Schritte und Hinweise beim Start, Einstellungsdatei gesperrt, weg oder beschädigt, Ausdruck immer hell |
 | `design_test.js` | Bedienung, Tastatur, Fensterbreiten, Kontrast und Schriftgrößen in Hell und Dunkel |
+| `tabs_test.js` | Tabs im Kundenblatt und in der Prüfung: Adresse, Merken, Zurück, Drucken, Knopf „Stundenblatt“, Hinweise in einer Zeile, offene Prüfungen im neuen Jahr samt Glocke |
 | `ordner_test.js` | Programmordner in den Einstellungen wechseln, derselbe Benutzer an zwei PCs, Willkommen-Fenster, Hinweis bei ausgeschalteter Sicherung |
 | `gemeinsam_test.js` | zwei PCs auf derselben Datendatei, Hinweis „gerade auch geöffnet“, Suche, „Nur meine Kunden“, Stand beim Feedback |
 | `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, alle sechs Aufgaben durchspielen, Zurücksetzen, keine Vermischung mit echten Daten |

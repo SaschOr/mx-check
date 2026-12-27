@@ -67,7 +67,7 @@ const { ok, ende } = H.zaehler(), MIN = 60000, T0 = Date.now() - 60 * MIN;
   e = await f(async ({ t, MIN }) => {
     const zu = async (d, t) => T.arbeitet(d, t, async () => { AKT.pruefungAbschliessen({ dataset: { id: T.p } }); $('#dialog button[value="ok"]').click(); await warten(80); });
     const auf = async (d, t) => T.arbeitet(d, t, async () => { AKT.pruefungWiederOeffnen({ dataset: { id: T.p } }); $('#dialog button[value="ok"]').click(); await warten(80); });
-    const A = await zu(T.basis, t), B = await T.arbeitet(T.basis, t + MIN, () => { T.ansicht('#/pruefung/' + T.p); T.ein('[data-b="pruefung:' + T.p + ':notiz"]', 'Schlüssel fehlt'); }), x = T.beide(A, B), p = T.pr(x.d);
+    const A = await zu(T.basis, t), B = await T.arbeitet(T.basis, t + MIN, () => { T.ansicht('#/pruefung/' + T.p + '/stunden'); AKT.teamAendern({ dataset: { id: T.p } }); T.ein('[data-b="pruefung:' + T.p + ':notiz"]', 'Schlüssel fehlt'); }), x = T.beide(A, B), p = T.pr(x.d);
     const alt = T.ohneZeiten(A); T.pr(alt).stand.am = new Date(t).toISOString(); const y = T.beide(alt, T.ohneZeiten(B));
     const O = await auf(x.d, t + 2 * MIN), N = await T.arbeitet(x.d, t + 3 * MIN, () => { finde('pruefungen', T.p).notiz = 'später'; feldStempel(finde('pruefungen', T.p), 'notiz'); touch(finde('pruefungen', T.p)); }), o = T.beide(O, N), Z = await zu(o.d, t + 4 * MIN), w = T.beide(Z, N);
     return { f: x.f + y.f + o.f + w.f, status: p.status, stand: !!p.stand, notiz: p.notiz, alt: T.pr(y.d).status, offen: T.pr(o.d).status + T.pr(o.d).notiz, wieder: T.pr(w.d).status };
@@ -85,7 +85,7 @@ const { ok, ende } = H.zaehler(), MIN = 60000, T0 = Date.now() - 60 * MIN;
 
   // 3. Kundendaten einzeln
   e = await f(async ({ t, MIN }) => {
-    const an = () => { berOffenSetzen('kunde:daten', true); T.ansicht('#/kunde/' + T.k); };
+    const an = () => { T.ansicht('#/kunde/' + T.k + '/daten'); };
     const A = await T.arbeitet(T.basis, t, () => { an(); T.ein('[data-b="kunde:' + T.k + ':strasse"]', 'Neue Straße 1'); T.ein('[data-b="kunde:' + T.k + ':hinweise"], [data-b="kunde:' + T.k + ':notiz"]', 'von A'); });
     const B = await T.arbeitet(T.basis, t + MIN, () => { an(); T.ein('[data-kontakt="' + T.k + ':1:telefon"]', '222'); AKT.kontaktNeu({ dataset: { id: T.k } }); T.ein('[data-kontakt="' + T.k + ':2:name"]', 'Nina Neu'); });
     const x = T.beide(A, B), k = T.ku(x.d), W = await T.arbeitet(x.d, t + 2 * MIN, () => { AKT.kontaktWeg({ dataset: { id: T.k, i: '2' } }); }), y = T.beide(W, B);
@@ -121,7 +121,7 @@ const { ok, ende } = H.zaehler(), MIN = 60000, T0 = Date.now() - 60 * MIN;
       D.auftraege.push({ id: 'AU' + id, kundeId: T.k, zentraleId: T.z, pruefungId: id, auftragsnummer: '90077' + id.length, beschreibung: '', art: 'Inspektion', richtzeit: '8', beginn: '', ende: '', status: 'geplant', notiz: '', mitarbeiter: ['test-ma-1'], zeiten: [{ id: 'z' + id, datum: '2027-02-0' + id.length, mitarbeiterId: 'test-ma-1', von: '08:00', bis: '10:00', pauseMin: 0, std: 2, notiz: '', geaendert: t }], geaendert: t });
     });
     T.A5 = await neu('P1', t, { beginn: '2027-02-02', ende: '2027-02-03', mitarbeiter: ['test-ma-1'], notiz: 'von A' }); T.B5 = await neu('P22', t + MIN, { beginn: '2027-02-01', ende: '2027-02-02', mitarbeiter: ['test-ma-2'], art: 'Wartung' });
-    const x = T.beide(T.A5, T.B5); T.X5 = x.d; T.laden(x.d); ui.jahr[T.k] = 2027; T.ansicht('#/kunde/' + T.k); return x.f;
+    const x = T.beide(T.A5, T.B5); T.X5 = x.d; T.laden(x.d); ui.jahr[T.k] = 2027; T.ansicht('#/kunde/' + T.k + '/pruefungen'); return x.f;
   }, zeit);
   const karten = () => seite.$$eval('.quartale a.qkarte', l => l.map(x => x.getAttribute('href')));
   ok(!doppelt && JSON.stringify(await karten()) === JSON.stringify(['#/pruefung/P1', '#/pruefung/P22']) && await seite.$('[data-a="pruefungZusammen"]') !== null, '5. Das Kundenblatt zeigt beide Prüfungen und bietet Zusammenführen an');
@@ -131,7 +131,7 @@ const { ok, ende } = H.zaehler(), MIN = 60000, T0 = Date.now() - 60 * MIN;
   await seite.selectOption('#pzArt', 'Wartung'); await Promise.all([seite.waitForEvent('download'), seite.click('#dialog button[value="ok"]')]); await seite.waitForTimeout(400);
   e = await f(() => { const d = kopie(D), p = d.pruefungen.find(x => x.id === 'P1'), y = T.beide(d, T.B5), v = T.beide(d, T.X5), g = x => x.auftraege.filter(a => /^AUP/.test(a.id)).every(a => a.pruefungId === 'P1') && x.pruefungen.filter(a => /^P\d+$/.test(a.id) && !a.geloescht).length === 1; return { f: v.f, p: [p.art, p.beginn, p.ende, p.mitarbeiter.join('+'), p.notiz].join(' '), g: g(d) && g(y.d) && g(v.d) && g(T.dazu(T.B5, d).d) }; });
   ok(!e.f && e.p === 'Wartung 2027-02-01 2027-02-03 test-ma-1+test-ma-2 von A' && e.g && (await karten()).length === 1 && await seite.$('[data-a="pruefungZusammen"]') === null, '5. Danach eine Prüfung mit allem von beiden, auch nach dem Import der alten Dateien ' + JSON.stringify(e));
-  await f(() => { T.laden(T.X5); T.ansicht('#/kunde/' + T.k); }); await seite.click('[data-a="pruefungNichtGleich"]');
+  await f(() => { T.laden(T.X5); T.ansicht('#/kunde/' + T.k + '/pruefungen'); }); await seite.click('[data-a="pruefungNichtGleich"]');
   ok((await karten()).length === 2 && await seite.$('[data-a="pruefungZusammen"]') === null && await f(() => { const n = kopie(D); return (T.beide(T.X5, n).d.pruefungen.find(p => p.id === 'P1').nichtGleich || []).length === 1; }), '5. „Sind verschiedene Prüfungen“ wird gemerkt und kommt beim anderen an');
   e = await f(async ({ t, MIN }) => { // beide abgeschlossen: ein gemeinsamer Stand; eine offen: wieder offen
     const zu = (d, id) => T.arbeitet(d, t + 5 * MIN, async () => { AKT.pruefungAbschliessen({ dataset: { id } }); $('#dialog button[value="ok"]').click(); await warten(80); }), eins = await zu(T.X5, 'P1'), zwei = await zu(eins, 'P22');
