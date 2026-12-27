@@ -933,3 +933,17 @@ html.dunkel .hwkurz .sym{color:#f5b13d}html.dunkel .hwkurz .hwmehr{color:#93c5fd
 .autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken,.autab .belastung{display:none}.autab .belastung+small,.autab .balken+small{font-size:inherit;line-height:inherit}.autab .tag{margin:0;padding:0;white-space:nowrap}
 textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible}
 .hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr{display:none}}
+/* Strg+P auf A4 (1.10.0): lange Listen quer und ganz, Tabellenkopf auf jeder Seite, Karten und Zeilen nicht über zwei Seiten geteilt.
+   Wochenplan und Stundenblatt sind breiter als jedes Blatt, dafür gibt es eigene Ausdrucke: „Drucken / PDF“ und die Stundenliste */
+.nurdruck{display:none}
+#laHinweis{field-sizing:content;min-height:52px;max-height:112px}.raster3:has(#laHinweis){align-items:start}
+@page quer{size:A4 landscape;margin:9mm}
+@media print{body:has(#main .tabwrap :is(.eingabe,.pruef,.kompakt)){page:quer}
+.tabwrap,.stdwrap{overflow:visible!important;max-height:none!important;border:0}.liste th{position:static!important}.liste thead{display:table-header-group}
+.liste tr,.karte,.kundenkarte,.hinweisbox,.stdblatt tr{break-inside:avoid}h2,h3,h4{break-after:avoid}
+.tabwrap .liste:is(.eingabe,.kompakt,.pruef){width:100%;font-size:11px}.tabwrap .liste:is(.eingabe,.kompakt,.pruef) :is(th,td){padding:2px 3px;font-size:11px}
+.tabwrap .liste:is(.eingabe,.pruef) :is(input,select){font-size:11px;padding:1px 2px;min-width:0!important;border:0;background:none}.tabwrap .liste.pruef td.ort{min-width:170px}
+.tabwrap .liste.eingabe{table-layout:fixed}#main .tabwrap .eingabe :is(th,td):last-child{display:none}#main .tabwrap .eingabe th:nth-child(1){width:4%}#main .tabwrap .eingabe th:nth-child(2){width:4.5%}#main .tabwrap .eingabe th:nth-child(3){width:5%}#main .tabwrap .eingabe th:nth-child(4){width:4.5%}#main .tabwrap .eingabe th:nth-child(5){width:15%}#main .tabwrap .eingabe th:nth-child(6){width:6%}#main .tabwrap .eingabe th:nth-child(7){width:6%}#main .tabwrap .eingabe th:nth-child(8){width:4.5%}#main .tabwrap .eingabe th:nth-child(9){width:27%}#main .tabwrap .eingabe th:nth-child(10){width:5%}#main .tabwrap .eingabe th:nth-child(11){width:3.5%}#main .tabwrap .eingabe th:nth-child(12){width:5%}#main .tabwrap .eingabe th:nth-child(13){width:10%}
+#main .planwrap,.stdblatt :is(th,td):not(.fix),.stdblatt .fix::after,.planleg,#lokalBand{display:none!important}.stdblatt .trenner td{display:table-cell!important}.nurdruck{display:block;font-size:12px}
+.liste th button.sortier{display:contents}.liste.pruef .nmtext{width:auto;min-width:0;white-space:normal;overflow:visible}table.liste.prtab{table-layout:auto}.prtab col{width:auto!important}.liste.prtab td{overflow-wrap:normal!important;word-break:normal!important;hyphens:none}#main .gefahr{display:none}
+.stdblatt{width:100%}.stdblatt .fix{position:static!important;max-width:none!important}}

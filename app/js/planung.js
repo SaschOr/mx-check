@@ -116,7 +116,7 @@ function planInhalt(p, x) {
     '<div class="leiste planwerk"><span class="hinweis">Feld anklicken = geplant, nochmal = leer. Mehrere Tage: Maus gedrückt halten und ziehen.</span><button class="btn anlegen" data-a="planBesNeu" data-id="' + p.id + '">+ Besonderheit …</button></div>';
   const kz = planKuerzelText(x);
   return '<div class="planbox">' + kopf + (x.leute.length ? '' : '<p class="hinweis">Noch kein Team ausgewählt. Wer dabei ist, wählst du oben bei „Zeitraum und Team“.</p>') +
-    '<div class="tabwrap planwrap">' + planTabelle(p, x, planWochen(p, x), { summen: true }) + '</div>' + (x.bes.length ? '<p class="besliste"><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
+    '<div class="tabwrap planwrap">' + planTabelle(p, x, planWochen(p, x), { summen: true }) + '</div><p class="nurdruck">Den Wochenplan druckst du mit „Drucken / PDF“ bei der Planung, dann passt er auf A4 quer.</p>' + (x.bes.length ? '<p class="besliste"><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
     '<div class="planleg"><span><span class="z ist">8</span>geleistete Stunden aus dem Stundenblatt</span>' + (x.zu ? '<span><span class="z offen"><span class="lg">geplant</span><span class="kz">–</span></span>war geplant, keine Zeiten</span>' : '<span><span class="z plan">✓</span>geplant</span>') + '<span>Leeres Feld = nicht geplant</span>' + (kz ? '<span class="nurkurz">' + h(kz) + '</span>' : '') + '</div></div>';
 }
 // Beschriftung nach Platz: schmale Spalten zeigen Kürzel (Besonderheiten), noch schmalere auch kurze Tage. Beim ersten Anzeigen beginnt eine

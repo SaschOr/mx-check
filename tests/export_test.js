@@ -24,6 +24,7 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
   ok(felder.every(f => /<alignment[^>]* shrinkToFit="1"/.test(neu.xf[stil(neu, f)]) && ohne(neu.xf[stil(neu, f)]) === ohne(vorlage.xf[stil(vorlage, f)])), 'Zeitraum und Geprüft durch: „An Zellgröße anpassen“, sonst Format der Vorlage');
   ok(neu.zahl === neu.xf.length && JSON.stringify(neu.xf.slice(0, vorlage.xf.length)) === JSON.stringify(vorlage.xf), 'alle Formate der Vorlage unverändert, ' + (neu.zahl - vorlage.zahl) + ' dazu');
   ok(['L5', 'P8', 'P14', 'D5'].every(f => stil(neu, f) === stil(vorlage, f)) && neu.blatt.match(/<cols>.*<\/cols>/)[0] === vorlage.blatt.match(/<cols>.*<\/cols>/)[0], 'andere Felder und Spaltenbreiten wie in der Vorlage');
+  { const z = await JSZip.loadAsync(x); ok(/Print_Titles[^>]*>Tabelle1!\$20:\$20</.test(await z.file('xl/workbook.xml').async('string')) && /Seite &amp;P von &amp;N/.test(await z.file('xl/worksheets/sheet1.xml').async('string')), 'Prüfliste: Tabellenkopf und Seitenzahl auf jeder gedruckten Seite'); }
   ok(await page.evaluate(async b => { const w = new ExcelJS.Workbook(); await w.xlsx.load(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer); const c = w.worksheets[0].getCell('P11'); return c.value === '14.12.–22.12.' && c.alignment.shrinkToFit === true; }, x.toString('base64')), 'Datei lässt sich lesen, Text ungekürzt');
 
   // ---- PDF ----

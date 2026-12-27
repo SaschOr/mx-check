@@ -127,6 +127,8 @@
     xml = xml.replace('</sheetData>', rowsXml.join('') + '</sheetData>');
     xml = xml.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A1:S' + last + '"/>');
     xml = xml.replace(/<selection [^>]*\/>/, '<selection pane="bottomLeft" activeCell="B21" sqref="B21"/>');
+    // Druck auf A4 quer: schmale Ränder, damit die Schrift größer wird, dazu die Seitenzahl
+    xml = xml.replace(/<pageMargins [^>]*\/>/, '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.55" header="0.2" footer="0.25"/>').replace(/<headerFooter[\s\S]*?<\/headerFooter>|<headerFooter\/>/, '').replace(/(<pageSetup [^>]*\/>)/, '$1<headerFooter><oddFooter>&amp;R&amp;8Seite &amp;P von &amp;N</oddFooter></headerFooter>');
     zip.file(path, xml);
 
     // Tabelle + Druckbereich anpassen
@@ -136,6 +138,7 @@
     zip.file(tPath, t);
     let wb = await zip.file('xl/workbook.xml').async('string');
     wb = wb.replace(/Tabelle1!\$A\$1:\$R\$\d+/, 'Tabelle1!$A$1:$R$' + (last + 1));
+    wb = wb.replace('</definedNames>', '<definedName name="_xlnm.Print_Titles" localSheetId="0">Tabelle1!$$20:$$20</definedName></definedNames>'); // Tabellenkopf auf jeder gedruckten Seite
     zip.file('xl/workbook.xml', wb);
 
     return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
@@ -429,7 +432,7 @@
   /*
    * Betriebsbuch einer AMX in die Vorlage AMX 5000 schreiben (1.10.0): ein Kopf, darunter fortlaufend eine Zeile je Prüfung.
    * Nur diese Funktion kennt das Layout. Ändert sich die Vorlage, bleiben die eingetragenen Werte (amx.js), wie sie sind.
-   * d: { zentrale, ort, nr, typ, version, konfig, luefter, stoerung ('114' oder '114 / 115'), verzug, rohr: [{ ssd, empf, einbau, gruppe }, …],
+   * d: { kunde, zentrale, ort, nr, typ, version, konfig, luefter, stoerung ('114' oder '114 / 115'), verzug, rohr: [{ ssd, empf, einbau, gruppe }, …],
    *      zeilen: [{ datum, volt, temp, anfang: [I, II], ende: [I, II], schmutz: [I, II], reset, uhr, alarm: [I, II], stoerung: [I, II], art, bem, name }] }
    */
   const AMX_TYP_ZEILE = { 5001: 7, 5002: 8, 5101: 9, 5102: 10 }, SSD_ZEILE = { 5005: 7, 5010: 8, 5020: 9 }, AMX_ZEILE1 = 22, AMX_ZEILEN = 31, AMX_HOEHE = 16.5;
@@ -442,7 +445,7 @@
   async function amxBuchXlsx(d) {
     const zip = await JSZip.loadAsync(b64ToBytes(window.MX_VORLAGEN.amx)), path = 'xl/worksheets/sheet1.xml'; let xml = await zip.file(path).async('string');
     const setze = function (ref, v) { xml = setCell(xml, ref, numOrStr(v)); }, r1 = d.rohr[0] || {}, r2 = d.rohr[1] || {};
-    setze('M2', d.zentrale); setze('T2', d.ort); setze('A14', d.nr);
+    setze('M2', d.kunde); setze('M3', d.zentrale); setze('T3', d.ort); setze('A14', d.nr);
     // Ein Typ, den die Vorlage nicht zum Ankreuzen hat, steht über der System-Nummer
     if (AMX_TYP_ZEILE[d.typ]) setze('P' + AMX_TYP_ZEILE[d.typ], 'x'); else if (d.typ) setze('A12', /^AMX/i.test(d.typ) ? d.typ : 'AMX ' + d.typ);
     if (SSD_ZEILE[r1.ssd]) setze('U' + SSD_ZEILE[r1.ssd], 'x'); if (SSD_ZEILE[r2.ssd]) setze('Z' + SSD_ZEILE[r2.ssd], 'x');
@@ -459,6 +462,7 @@
       ['B' + r + ':C' + r, 'Q' + r + ':R' + r, 'S' + r + ':X' + r, 'Y' + r + ':Z' + r].forEach(function (m) { merges.push('<mergeCell ref="' + m + '"/>'); });
     }
     xml = xml.replace('</sheetData>', rows.join('') + '</sheetData>').replace(/<mergeCells count="\d+">/, '<mergeCells>').replace('</mergeCells>', merges.join('') + '</mergeCells>').replace(/<dimension ref="[^"]*"\/>/, '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:Z' + (AMX_ZEILE1 + n - 1) + '"/>').replace('<pageSetup ', '<pageSetup fitToHeight="0" ');
+    if (hoehe > seite) xml = xml.replace(/(<pageSetup [^>]*\/>)/, '$1<headerFooter><oddFooter>&amp;R&amp;8AMX ' + esc(String(d.nr || '').replace(/&/g, '&&')) + ' · Seite &amp;P von &amp;N</oddFooter></headerFooter>');
     zip.file(path, xml);
     // Druck: eine Seite breit. Geht die Liste über eine Seite hinaus, steht der Tabellenkopf auch auf den nächsten
     const w = 'xl/workbook.xml', name = function (t, b) { return '<definedName name="_xlnm.' + t + '" localSheetId="0">Betriebsbuch!' + b + '</definedName>'; };

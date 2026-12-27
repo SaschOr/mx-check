@@ -16,7 +16,8 @@ Wo ist was:
 Neu:
 - AMX: Rauchansaugsysteme legst du an der Zentrale an. In der Prüfung trägst du im Tab
   "AMX" Luftstrom, Verschmutzung, Tests und Filtertausch ein. Beim Export der
-  Prüflisten kommt je AMX ein Betriebsbuch als Excel-Datei mit.
+  Prüflisten kommt je AMX ein Betriebsbuch als Excel-Datei mit. Es passt auf A4 und
+  darf mehrere Seiten haben.
 - AMX: Die Meldegruppen für Feuer und Störung trägst du je Rohr ein. Hat das Gerät nur
   eine Störungsgruppe, reicht sie bei Rohr I.
 - AMX-Sensoren sind nach 10 Jahren fällig und stehen in "Fälligkeiten" und Bestellliste.
@@ -40,6 +41,10 @@ Geändert:
   Löschanlage, Akkus und AMX.
 - Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt,
   ohne Knöpfe und doppelte Überschrift.
+- Drucken: Prüfliste und Melderliste einer Zentrale kommen auf A4 quer. Es fehlt keine
+  Spalte mehr, und der Tabellenkopf steht auf jeder Seite.
+- Prüfliste als Excel: Gedruckt ist die Schrift etwas größer. Tabellenkopf und
+  Seitenzahl stehen auf jeder Seite.
 - Belastung: In der Zeile "Gesamt" ist der freie Teil des Balkens besser zu erkennen.
 - Bereiche lassen sich nicht mehr zuklappen und verschieben, dafür gibt es die Tabs.
 Behoben:

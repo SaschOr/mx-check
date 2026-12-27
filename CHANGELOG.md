@@ -14,7 +14,7 @@ Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Dazu kommen AMX mit Betr
 
 **Neu:**
 
-- AMX: Rauchansaugsysteme legst du an der Zentrale an. In der Prüfung trägst du im Tab "AMX" Luftstrom, Verschmutzung, Tests und Filtertausch ein. Beim Export der Prüflisten kommt je AMX ein Betriebsbuch als Excel-Datei mit.
+- AMX: Rauchansaugsysteme legst du an der Zentrale an. In der Prüfung trägst du im Tab "AMX" Luftstrom, Verschmutzung, Tests und Filtertausch ein. Beim Export der Prüflisten kommt je AMX ein Betriebsbuch als Excel-Datei mit. Es passt auf A4 und darf mehrere Seiten haben.
 - AMX: Die Meldegruppen für Feuer und Störung trägst du je Rohr ein. Hat das Gerät nur eine Störungsgruppe, reicht sie bei Rohr I.
 - AMX-Sensoren sind nach 10 Jahren fällig und stehen in "Fälligkeiten" und Bestellliste.
 - Löschanlagen: Eine gelbe Zeile in Prüfung und Prüfliste nennt die Löschbereiche, an den Meldern steht zusätzlich z. B. "LB 1". MX Check schlägt sie aus den Meldertexten vor, prüfen und ergänzen kannst du sie jederzeit an der Zentrale.
@@ -30,6 +30,8 @@ Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Dazu kommen AMX mit Betr
 - Hauptmenü: Die Kundenkarte nennt eine nicht abgeschlossene Prüfung in einer Zeile.
 - Zentrale: Die Tabs heißen "Übersicht" und "Stammdaten und Melder" (bisher "Ansehen" und "Bearbeiten"). In der Liste der Zentralen öffnet "Öffnen" die Übersicht mit Löschanlage, Akkus und AMX.
 - Drucken: Auf dem Kundenblatt und in der Prüfung wird nur der offene Tab gedruckt, ohne Knöpfe und doppelte Überschrift.
+- Drucken: Prüfliste und Melderliste einer Zentrale kommen auf A4 quer. Es fehlt keine Spalte mehr, und der Tabellenkopf steht auf jeder Seite.
+- Prüfliste als Excel: Gedruckt ist die Schrift etwas größer. Tabellenkopf und Seitenzahl stehen auf jeder Seite.
 - Belastung: In der Zeile "Gesamt" ist der freie Teil des Balkens besser zu erkennen.
 - Bereiche lassen sich nicht mehr zuklappen und verschieben, dafür gibt es die Tabs.
 
