@@ -21,7 +21,8 @@ function uebungZeigen() {
   if (band) return;
   uebWarSchmal = uebSchmal(); uebLeisteZeigen();
   band = bandAnlegen('uebungBand'); band.className = 'noprint';
-  band.innerHTML = '<b>ÜBUNG</b><span>Hier ist alles erfunden. Du kannst nichts kaputt machen.</span><button type="button" class="btn klein" data-a="hilfe" data-id="uebung">Übungsaufgaben</button><button type="button" class="btn klein" data-a="uebungZurueck">Auf Anfang zurücksetzen …</button>';
+  const alt = uebungAlt();
+  band.innerHTML = '<b>ÜBUNG</b><span>' + (alt ? 'Diese Übung ist ' + (alt === 1 ? 'vom letzten Quartal' : 'von einem früheren Quartal') + '. <a href="' + HILFE_LINKS.uebung + '" target="_blank" rel="noopener">Neuen Übungsordner herunterladen</a>' : 'Hier ist alles erfunden. Du kannst nichts kaputt machen.') + '</span><button type="button" class="btn klein" data-a="hilfe" data-id="uebung">Übungsaufgaben</button><button type="button" class="btn klein" data-a="uebungZurueck">Auf Anfang zurücksetzen …</button>';
 }
 AKT.uebungZurueck = function () {
   if (!istUebung()) return;
@@ -42,7 +43,7 @@ function uebungMischt(fremd) {
   return true;
 }
 // ---------- Aufgabenleiste ----------
-// Die sechs Aufgaben (Texte aus hilfetexte.js) stehen beim Arbeiten am rechten Rand, in schmalen Fenstern als Zeile unten. „Überprüfen“ nennt
+// Die Aufgaben (Texte aus hilfetexte.js) stehen beim Arbeiten am rechten Rand, in schmalen Fenstern als Zeile unten. „Überprüfen“ nennt
 // immer nur den ersten Punkt, der noch fehlt. Aufgabe, Haken und auf/zu merkt sich nur der Browser, in den Daten steht davon nichts.
 const UEB_KEY = 'mxcheck-uebleiste' + PROFIL, UEB_NR = '123456789', UEB_BERND = 'Export von Bernd Muster.json', UEB_BERND_KUNDE = 'uebung-bernd-kunde'; // Datei und Kunde legt uebung/bauen.js an
 const UEB_AUFGABEN = (hilfeThema('uebung') || {}).aufgaben || [];
@@ -137,8 +138,35 @@ const UEB_PRUEFUNG = [
     if (!k) return uebFehlt(s.gesichert ? 'Das Kaufhaus ist gelöscht. Stelle jetzt unter Einstellungen, „Sicherungen“ deine Sicherung wieder her.' : 'Das Kaufhaus ist gelöscht, aber du hast vorher keine Sicherung angelegt. Hole es unter Einstellungen, „Papierkorb“ zurück und beginne dann mit „Jetzt sichern“.');
     if (!s.gesichert) return uebFehlt('Es gibt noch keine eigene Sicherung. Klicke unter Einstellungen, „Sicherungen“ auf „Jetzt sichern“.');
     return uebFehlt(s.papierkorb ? 'Das Kaufhaus kam aus dem Papierkorb zurück. Gefragt ist die Sicherung: Lösche es noch einmal und stelle dann deine Sicherung wieder her.' : 'Die Sicherung ist da. Lösche jetzt das Kaufhaus und stelle danach die Sicherung wieder her.');
+  },
+  function () {
+    const name = 'Papierwerk Musterhafen', k = uebKunde(name); if (!k) return uebKundeWeg(name);
+    const z = uebRollenlager(k), a = z && amxListe(z).find(function (x) { return x.nr === '2'; }); if (!a) return uebFehlt('Die AMX 2 im Rollenlager gibt es gerade nicht. Mit „Auf Anfang zurücksetzen …“ holst du sie zurück.');
+    const p = uebOffenePruefung(k, 'Wartung'); if (!p) return uebFehlt('Die Wartung beim Papierwerk ist abgeschlossen. Öffne sie mit „Wieder öffnen …“ oder setze alles auf Anfang zurück.');
+    const m = amxEintrag(a, p.id); if (!m) return uebFehlt('Bei AMX 2 im Rollenlager ist in dieser Wartung noch nichts eingetragen.');
+    if (m.nm) return uebFehlt('AMX 2 steht auf „nicht möglich“. Klicke auf „Ändern …“ und trage die Werte ein.');
+    const zahl_ = function (v) { return v !== '' && v != null; }, fehlt = [!zahl_(m.la1) && 'der Luftstrom am Anfang', !m.alarm1 && 'der Haken bei Alarmtest', !m.stoer1 && 'der Haken bei Störungstest', !zahl_(m.le1) && 'der Luftstrom am Ende'].filter(Boolean);
+    return fehlt.length ? uebFehlt('Es fehlt noch: ' + fehlt.join(', ') + '. Mit „Ändern …“ trägst du es nach.') : uebGut('AMX 2 ist geprüft. Beim Export der Prüflisten kommt ihr Betriebsbuch von selbst mit.');
+  },
+  function () {
+    const name = 'Holzhandel Erfundingen', k = uebKunde(name); if (!k) return uebKundeWeg(name);
+    const p = uebOffenePruefung(k, 'Inspektion'); if (!p) return uebFehlt('Beim Holzhandel Erfundingen gibt es gerade keine offene Inspektion. Mit „Auf Anfang zurücksetzen …“ holst du sie zurück.');
+    let halb = '', gut = null; akkuZentralen(p).forEach(function (z) { versorgungen(z).forEach(function (v) {
+      const m = versMessung(v, p.id), da = function (f) { return m && m[f] !== '' && m[f] != null; }; if (da('ir') && da('ia')) gut = gut || versBruecke(v); else if (da('ir') || da('ia')) halb = da('ir') ? 'Alarmstrom' : 'Ruhestrom'; }); });
+    if (!gut) return uebFehlt(halb ? 'Der ' + halb + ' fehlt noch.' : 'Beim Holzhandel Erfundingen sind im Tab „Akkus“ noch keine Ströme eingetragen.');
+    return gut.std == null ? uebFehlt(gut.text + '. Trage die Werte noch einmal ein.') : uebGut('Die Akkus reichen ' + zahl(gut.std) + ' Stunden, gefordert sind ' + gut.soll + '.' + (gut.reicht ? '' : ' Das ist zu wenig, MX Check zeigt es darum in Rot.'));
+  },
+  function () {
+    const name = 'Papierwerk Musterhafen', k = uebKunde(name); if (!k) return uebKundeWeg(name);
+    const z = uebRollenlager(k), x = z && z.loeschanlage; if (!z) return uebFehlt('Die Zentrale „Rollenlager“ gibt es gerade nicht. Mit „Auf Anfang zurücksetzen …“ holst du sie zurück.');
+    if (!x) return uebFehlt('Die Löschbereiche der Zentrale „Rollenlager“ sind noch nicht geprüft.');
+    if (x.keine) return uebFehlt('Du hast „Keine Löschanlage“ gewählt. Klicke weiter unten auf „+ Löschanlage eintragen“ und dann auf „Meldertexte neu durchsuchen“.');
+    if (!x.art) return uebFehlt('Die Art der Löschanlage fehlt noch. Klicke auf „Löschanlage bearbeiten …“ und wähle „Gas“.');
+    return ['1', '2'].every(function (n) { return (x.bereiche || []).some(function (b) { return b.nr === n; }); }) ? uebGut('Die Löschbereiche sind geprüft. In der Prüfliste steht jetzt an diesen Meldern „LB 1“ und „LB 2“.') : uebFehlt('Es fehlt ein Löschbereich, gefragt sind LB 1 und LB 2. „Meldertexte neu durchsuchen“ im Fenster holt sie zurück.');
   }
 ];
+function uebRollenlager(k) { return zentralenVon(k.id).find(function (z) { return z.name === 'Rollenlager'; }); }
+function uebOffenePruefung(k, art) { return vonKunde('pruefungen', k.id).filter(function (p) { return p.art === art && !eingefroren(p); }).sort(function (a, b) { return b.jahr - a.jahr || b.quartal - a.quartal; })[0]; }
 function uebAuftrag() { return alle('auftraege').find(function (a) { return String(a.auftragsnummer || '').trim() === UEB_NR; }); }
 async function uebGrundstand() { return JSON.parse(await (await (await (await unterordner('daten')).getFileHandle(UEBUNG_GRUND)).getFile()).text()); }
 // Ein Export steht nicht in den Daten, darum merkt sich die Leiste, dass er geklappt hat. art: ordner, zip oder einzeln
@@ -154,8 +182,29 @@ function uebHatKaufhaus(d) { return (d.kunden || []).some(function (k) { return 
 function uebWiederhergestellt(war) { if (istUebung() && !uebHatKaufhaus(war) && uebHatKaufhaus(D)) { uebMerken({ gesichert: true, zurueck: true }); } }
 function uebZurueckgesetzt() { uebMeldung = null; uebMerken({ gesichert: false, papierkorb: false, zurueck: false }); uebLeisteZeigen(); }
 
-// Was in der Hilfe über den Übungsaufgaben steht
+// ---------- In der Hilfe ----------
+function uebungHier() { return istUebung() || !!CFG('UEBUNG'); } // auch schon im Startfenster des Übungsordners
+function uebStandText() { const n = UEB_AUFGABEN.length; return n - uebOffen(uebStand()).length + ' von ' + n + ' geschafft'; }
+function uebLadenKnopf(text) { return '<a class="btn primaer" href="' + HILFE_LINKS.uebung + '" target="_blank" rel="noopener">' + (text || 'Übungsordner herunterladen') + '</a>'; }
+function uebWeiterKnopf() { const o = uebOffen(uebStand())[0]; return !istUebung() || o === undefined ? '' : '<button type="button" class="btn primaer" data-a="uebHin" data-i="' + o + '">' + (o === 0 ? 'Mit Aufgabe 1 beginnen' : 'Weiter mit Aufgabe ' + (o + 1)) + '</button>'; }
+// Hilfe zu, Leiste auf, Aufgabe da
+AKT.uebHin = function (b) { hilfeFenster().close(); uebMerken({ zu: false }); uebGehe(+b.dataset.i); window.dispatchEvent(new Event('resize')); };
+// Kasten auf der Startseite der Hilfe: im normalen Programm der Download, im Übungsordner selbst die Aufgaben mit dem eigenen Stand
+function uebungKasten() {
+  const hier = uebungHier(), fertig = hier && !uebOffen(uebStand()).length;
+  return '<div class="hueb"><div><h2>' + (hier ? 'Übungsaufgaben' : 'Erst mal ausprobieren?') + UEB_MARKE + '</h2>' + (hier ? '<p><b>' + uebStandText() + '.</b> ' + (fertig ? 'Du kennst jetzt die wichtigsten Abläufe. Probiere gern weiter alles aus.' : 'Die Aufgaben stehen auch in der Leiste am Rand, „Überprüfen“ sagt dir, was noch fehlt.') + '</p>' :
+    '<p><b>Hier kannst du dich austoben, kaputt machen kannst du nichts.</b></p><p>Der Übungsordner ist ein eigenes MX Check mit erfundenen Kunden und kleinen Aufgaben. Deine echten Daten bleiben unberührt, und mit einem Klick fängst du wieder von vorn an.</p>') +
+    '</div><div class="hknoepfe">' + (hier ? uebWeiterKnopf() : uebLadenKnopf()) + '<button type="button" class="btn" data-a="hilfeThema" data-id="uebung">' + (hier ? 'Alle Aufgaben ansehen' : 'So geht es') + '</button></div></div>';
+}
+// Knopf oben auf der Seite zum Übungsordner
 function uebungHilfeHtml() {
-  if (istUebung() || CFG('UEBUNG')) return '';
-  return '<div class="hinweisbox"><b>So kommst du zum Übungsordner</b><ol><li><a href="' + HILFE_LINKS.uebung + '" target="_blank" rel="noopener">Übungsordner herunterladen</a> (Zip-Datei) und entpacken, zum Beispiel nach D:\\Meine Tools. Nicht im Ordner „Downloads“ lassen, dort wird schnell mal aufgeräumt.</li><li>Darin „MX Check starten.html“ öffnen.</li><li><b>Programmordner wählen …</b> anklicken und genau diesen Ordner „MX Check Uebung“ wählen.</li></ol><p>Dein normales MX Check bleibt davon unberührt. Oben steht ein blaues Band „ÜBUNG“, rechts stehen die Aufgaben, damit du beide nicht verwechselst.</p></div>';
+  return '<div class="uebknopf">' + (uebungHier() ? '<b>' + uebStandText() + '</b>' + uebWeiterKnopf() : uebLadenKnopf() + '<span class="hinweis">Zip-Datei, Internetverbindung nötig</span>') + '</div>';
+}
+
+// ---------- Übung aus einem früheren Quartal (1.10.1) ----------
+// Die Aufgaben rechnen mit dem laufenden Quartal, die Beispiele passen darum nur in dem Quartal, in dem der Ordner gebaut wurde. GitHub baut ihn
+// zu jedem Quartal neu (.github/workflows/uebung.yml). uebungStand schreibt uebung/bauen.js; ältere Ordner haben das Feld nicht, dort zählt der älteste Kunde.
+function uebungAlt() {
+  const st = D.meta.uebungStand || (function () { const t = D.kunden.map(function (k) { return +k.geaendert || 0; }).filter(function (x) { return x > 1e12; }); return t.length ? iso(new Date(Math.min.apply(null, t))) : ''; })();
+  const nr = function (s) { return +s.slice(0, 4) * 4 + Math.floor((+s.slice(5, 7) - 1) / 3); }; return st ? Math.max(0, nr(iso(new Date())) - nr(st)) : 0;
 }

@@ -137,6 +137,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
     document.querySelectorAll('header *, #main *').forEach(e => {
       const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || !r.height || e.disabled || e.tagName === 'OPTION' || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
       const lagen = []; let deckung = 1; for (let x = e; x; x = x.parentElement) { const c = zahlen(getComputedStyle(x).backgroundColor); deckung *= +getComputedStyle(x).opacity; if (c[3] > 0 && (!lagen.length || lagen.at(-1)[3] < 1)) lagen.push(c); }
+      if (!deckung) return; // unsichtbar, z. B. das zugeklappte Bemerkungsfeld über seinem Text
       let b = [255, 255, 255, 1]; lagen.reverse().forEach(c => { b = misch(c, b); }); const t = zahlen(s.color); t[3] *= deckung; const f = misch(t, b), l = [hell(f), hell(b)].sort((x, y) => y - x), k = (l[0] + .05) / (l[1] + .05);
       groessen.add(parseFloat(s.fontSize)); if (k < 4.5) schlecht[e.tagName + '.' + e.className] = k.toFixed(2);
     });
@@ -207,6 +208,14 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
     for (const s of seiten.concat('#/testfehler', stunden, '#/pruefliste/' + X.z + '/' + await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p) + '/' + X.p)) { await geh(s); const m = await messen(); Object.assign(schlecht, m.schlecht); m.groessen.forEach(g => alleGroessen.add(g)); }
     ok(!Object.keys(schlecht).length, 'Kontrast ' + d + ' überall mindestens 4,5 ' + JSON.stringify(schlecht));
   }
+  // ---- 1.10.1: Prüfliste mit langen Bemerkungen, „n.m.“ im Ausdruck, überall derselbe Winkel ----
+  await page.evaluate(() => designSetzen('hell')); const jahr = await page.evaluate(id => MXApp.daten.pruefungen.find(p => p.id === id).jahr, X.p), LANG = 'Melder sitzt hinter dem Regal, Zugang nur mit Leiter und nach Anmeldung beim Hausmeister im Erdgeschoss';
+  await geh('#/pruefliste/' + X.z + '/' + jahr + '/' + X.p); const hoehen = () => page.$$eval('table.pruef tbody tr', l => l.slice(0, 12).map(r => Math.round(r.getBoundingClientRect().height)).join()), feld = page.locator('textarea[data-bem]').nth(1), vorher = await hoehen();
+  await feld.focus(); const aufF = await feld.evaluate(t => { const r = t.getBoundingClientRect(); return [r.width, r.height, r.right <= innerWidth, getComputedStyle(t).opacity]; }); await feld.fill(LANG + '\n' + LANG); const offenH = await hoehen(); await feld.press('Enter'); await warte();
+  const zu = await page.locator('.bemf').nth(1).evaluate(b => { const t = b.querySelector('.bemt'); return { titel: (t.closest('[title]') || b.querySelector('[title]')).title, kurz: t.scrollWidth > t.clientWidth || t.scrollHeight > t.clientHeight, aktiv: document.activeElement === b.querySelector('textarea') }; });
+  ok(aufF[0] >= 300 && aufF[2] && offenH === vorher && await hoehen() === vorher, 'Bemerkung: Feld klappt über der Tabelle auf (' + Math.round(aufF[0]) + ' px breit), keine Zeile verrutscht'); ok(zu.titel === LANG + ' ' + LANG && zu.kurz && !zu.aktiv, 'danach steht der Text gekürzt in der Zeile, ganz beim Darüberfahren, Enter schließt das Feld');
+  await page.emulateMedia({ media: 'print' }); ok(await page.evaluate(() => ![...document.querySelectorAll('.nmknopf')].some(b => b.offsetParent) && document.querySelectorAll('button.haken').length > 0) && !/neben dem Kästchen/.test(await page.innerText('#main')) && await page.locator('.bemf').nth(1).evaluate(b => { const t = b.querySelector('.bemt'); return t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1; }), 'Ausdruck: kein graues „n.m.“ an offenen Kästchen, die Bemerkung steht ganz da'); await page.emulateMedia({ media: 'screen' });
+  const css = await page.evaluate(async () => (await (await fetch('app/style.css')).text())); ok(!/content:\s*['"][^'"]*(▸|▾|►|▼|▶|\\25)/.test(css), 'Kein altes Dreieck mehr zum Aufklappen');
   ok([...alleGroessen].every(g => [12, 13, 14, 16, 22].includes(g)), 'Schriftgrößen nur 12/13/14/16/22: ' + [...alleGroessen].sort((a, b) => a - b).join(', '));
   ok(log.every(t => t === 'Testfehler'), 'Keine Fehler im Browser ' + log.join(' | '));
   await browser.close(); srv.close(); ende();

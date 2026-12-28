@@ -25,7 +25,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `tabs_test.js` | Tabs im Kundenblatt und in der Prüfung: Adresse, Merken, Zurück, Drucken, Knopf „Stundenblatt“, Hinweise in einer Zeile, offene Prüfungen im neuen Jahr samt Glocke |
 | `ordner_test.js` | Programmordner in den Einstellungen wechseln, derselbe Benutzer an zwei PCs, Willkommen-Fenster, Hinweis bei ausgeschalteter Sicherung |
 | `gemeinsam_test.js` | zwei PCs auf derselben Datendatei, Hinweis „gerade auch geöffnet“, Suche, „Nur meine Kunden“, Stand beim Feedback |
-| `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, alle sechs Aufgaben durchspielen, Zurücksetzen, keine Vermischung mit echten Daten |
+| `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, Startseite mit Kacheln, Hinweis bei altem Quartal, alle neun Aufgaben durchspielen (mit `MXCHECK_TAG=2027-04-01` auch an einem anderen Tag), Zurücksetzen, keine Vermischung mit echten Daten |
 | `akkus_test.js` | Akkus und USV, Messwerte, Tausch und „Rückgängig“, Fälligkeiten, Bestellliste, Akku-Blatt, Meldertypen, Infocenter, Abgleich zweier PCs, Einfrieren |
 | `amx_test.js` | AMX anlegen, prüfen, Betriebsbuch als Excel, Sensortausch, Einfrieren, Abgleich; Löschanlagen: Vorschlag aus dem Report, gelbe Zeile, Marken |
 | `abgleich_test.js` | Abgleich zweier PCs: Haken gegen neuen Report, abgeschlossene Prüfung, Kundendaten, gelöschter Kunde mit neuer Arbeit, doppelte Prüfung, Papierkorb, offenes Fenster, dazu zufällige Abläufe |

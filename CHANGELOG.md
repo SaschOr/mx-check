@@ -2,6 +2,25 @@
 
 _Wird aus `Changelog.txt` erzeugt (die Datei, die mit dem Programm ausgeliefert wird)._
 
+## Version 1.10.1 – Neue Hilfe und Übungen – 28.12.2026
+
+Die Hilfe beginnt jetzt mit einer Startseite, und der Übungsordner hat neun Aufgaben. Deine Daten bleiben unverändert.
+
+**Neu:**
+
+- Hilfe: Die Startseite schlägt das Thema vor, das zu deiner Seite passt. Darunter stehen der Übungsordner zum Herunterladen und alle Themen in acht Kacheln. Die kleinen "?" führen weiter direkt zu ihrem Thema.
+- Übungsordner: Drei neue Aufgaben zeigen, wie du eine AMX prüfst, Akkuwerte einträgst und Löschbereiche prüfst. "Hilfe" zeigt dort, wie viele Aufgaben du geschafft hast.
+- Übungsordner: Er wird zu jedem Quartal neu gebaut. Ist deiner älter, steht das oben im blauen Band, mit einem Link zum neuen.
+- Prüfliste: Lange Bemerkungen enden mit "...", die Zeilen bleiben flach. Den ganzen Text siehst du, wenn du mit der Maus darüber fährst. Beim Schreiben klappt das Feld über der Tabelle auf, und nichts verrutscht.
+
+**Geändert:**
+
+- Einstellungen: Das Zahnrad öffnet den Tab, in dem du zuletzt warst, bis du den Browser schließt.
+- Prüfliste drucken: Neben offenen Kästchen steht kein graues "n.m." mehr. Lange Bemerkungen stehen vollständig auf dem Papier.
+- Prüfliste als Excel: "I." steht mittig über der ersten Quartalsspalte, so wie "II." bis "IV.".
+- Aufklappen: Überall zeigt derselbe Pfeil, dass sich etwas auf- und zuklappen lässt.
+- Update einspielen: Das Beispiel für den Dateinamen nennt die aktuelle Version.
+
 ## Version 1.10.0 – Mehr Übersicht – 27.12.2026
 
 Kundenblatt und Prüfung sind jetzt in Tabs aufgeteilt. Dazu kommen AMX mit Betriebsbuch und ein Hinweis auf Löschanlagen. Deine Daten bleiben unverändert.
