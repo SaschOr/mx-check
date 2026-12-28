@@ -637,15 +637,17 @@ input.fbversion{width:76px}
 .hmitte>[hidden]{display:none}
 /* 1.10.1: Startseite der Hilfe und Themenliste in Gruppen */
 .hstart{flex:1;overflow:auto;padding:20px 28px 28px;outline:none}.hstart>*{max-width:1120px;margin-left:auto;margin-right:auto}
-.hpass{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;text-align:left;font:inherit;color:var(--text);background:transparent;border:1px solid var(--rand);border-radius:8px;padding:10px 16px;cursor:pointer;margin-bottom:12px}
+.hpass{display:flex;gap:16px 20px;align-items:center;border:1px solid var(--rand);border-left:6px solid var(--blau);border-radius:8px;padding:14px 20px 14px 16px;margin-bottom:12px}
+.hpass small{display:block;font-size:13px;font-weight:600;color:var(--blau);margin-bottom:2px}.hpass h2{margin:0 0 4px;font-size:22px}.hpass p{margin:0;max-width:680px;line-height:1.5}
+.hpass .btn{margin-left:auto;flex:none;min-width:220px;text-align:center}.wege{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:2px}.wege button{font:inherit;color:var(--blau);text-decoration:underline;text-align:left;background:none;border:0;padding:0;cursor:pointer}
 .hueb{display:flex;gap:16px 20px;align-items:center;border:2px solid #8b929c;border-radius:8px;background:#f3f4f6;padding:16px 20px;margin-bottom:24px}
 .hueb h2{margin:0 0 4px;font-size:22px;display:flex;gap:10px;align-items:center}.hueb p{margin:0;max-width:620px;line-height:1.5}
 .hknoepfe{margin-left:auto;display:flex;flex-direction:column;gap:8px;flex:none}.hknoepfe .btn{text-align:center}
 .hmarke{font-size:12px;font-weight:700;background:#1d4ed8;color:#fff;border-radius:6px;padding:2px 7px;letter-spacing:.04em}
 .hstart h4{margin-top:0;margin-bottom:8px;font-size:14px}.hkach{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .hkach button{font:inherit;color:var(--text);text-align:left;background:transparent;border:1px solid var(--rand);border-radius:8px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;min-height:84px}
-.hkach b{font-size:16px;margin-bottom:4px}.hkach span{color:var(--text2);font-size:13px;line-height:1.4}.hkach button:hover,.hpass:hover{background:#f3f4f6}
-.hlinks button:is(.gr,.fest){display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}.hlinks .gr .winkel,.hpass .winkel{margin:0 4px}
+.hkach b{font-size:16px;margin-bottom:4px}.hkach span{color:var(--text2);font-size:13px;line-height:1.4}.hkach button:hover{background:#f3f4f6}
+.hlinks button:is(.gr,.fest){display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}.hlinks .gr .winkel{margin:0 4px}
 .hlinks .kind{padding-left:22px}.hlinks hr{border:0;border-top:1px solid var(--rand);margin:8px 4px}
 .uebknopf{display:flex;gap:8px 16px;align-items:center;margin:16px 0;flex-wrap:wrap}.anr.fertig{background:#166534}
 .hlinks h4{margin:12px 10px 4px;font-size:12px;color:var(--text3)}
@@ -672,7 +674,7 @@ input.fbversion{width:76px}
 .aufgabe{display:flex;gap:12px;margin:14px 0}
 .aufgabe h4{margin:3px 0 2px}
 .aufgabe p{margin:2px 0}
-.aufgabe .ziel{color:var(--text2);font-size:13px}
+.aufgabe .ziel{color:var(--text2);border-top:1px solid var(--rand);padding-top:8px}.hrechts .aufgabe .schritte{margin:8px 0 0}.hrechts h4:focus{outline:none;border-left:4px solid var(--blau);padding-left:8px}
 .anr{width:28px;height:28px;border-radius:50%;background:#2d2d2d;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 .frage{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #6b7280;background:#fff;color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;vertical-align:middle;flex:none}
 .mitfrage{display:flex;gap:8px;align-items:center}
@@ -691,7 +693,9 @@ input.fbversion{width:76px}
 .uebinhalt{flex:1;overflow:auto;padding:12px 14px}
 .uebinhalt h4{margin:14px 0 4px;font-size:16px}
 .uebinhalt p{margin:4px 0 8px}
-.uebinhalt .ziel{color:var(--text2)}
+.uebinhalt .ziel{color:var(--text2);border-top:1px solid #93c5fd;margin:6px 0 0;padding-top:12px}.ziel b{display:block;color:var(--text)}
+.uebinhalt .schritte,.aufgabe .schritte{list-style:none;counter-reset:s;margin:10px 0 0;padding:0}:is(.uebinhalt,.aufgabe) .schritte li{counter-increment:s;position:relative;margin:0;padding:0 0 9px 22px}
+:is(.uebinhalt,.aufgabe) .schritte li::before{content:counter(s);position:absolute;left:0;top:0;font-weight:700;color:var(--blau)}
 .uebinhalt .leiste{margin:12px 0}
 .uebpunkte{display:flex;flex-wrap:wrap;gap:4px}
 .uebpunkte .anr{width:26px;height:26px;border:0;padding:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
@@ -937,7 +941,7 @@ html.dunkel .tag.fb-geplant{background:#1e3a66;color:#bfdbfe}
 html.dunkel .tag.fb-erledigt{background:#1c3e28}
 html.dunkel .tag.fb-abgelehnt{background:#2b2b2b}
 html.dunkel .hlinks{background:#232528}
-html.dunkel .hueb{background:#2e3137;border-color:#737a85}html.dunkel .hkach button:hover,html.dunkel .hpass:hover{background:#2e3034}html.dunkel .anr.fertig{background:#166534}
+html.dunkel .hueb{background:#2e3137;border-color:#737a85}html.dunkel .hkach button:hover{background:#2e3034}html.dunkel .anr.fertig{background:#166534}
 html.dunkel .hlinks button:hover{background:#2e3034}
 html.dunkel .frage{background:#1c1c1c}
 html.dunkel .frage:hover{background:#132133;color:#547be8}
@@ -946,7 +950,7 @@ html.dunkel #uebungBand{background:#1a2a40;border-bottom:1px solid #275991;color
 html.dunkel .hlinks button.an,html.dunkel .anr{background:#4b515a;color:#ffffff}
 html.dunkel #uebLeiste{background:#1b222c;border-color:#275991}
 html.dunkel .uebkopf,html.dunkel.uebrechts.uebzu #uebLeiste{background:#1a2a40;color:#9db4ee}
-html.dunkel .uebfuss{border-color:#275991}
+html.dunkel .uebfuss,html.dunkel .uebinhalt .ziel{border-color:#275991}
 html.dunkel .uebpunkte .anr{background:#1c1c1c;color:#e5e7eb}
 html.dunkel .uebpunkte .anr.fertig{background:#166534;color:#ffffff}
 html.dunkel .uebpunkte .anr.jetzt{box-shadow:0 0 0 3px #bfdbfe}
@@ -958,6 +962,7 @@ html.dunkel .hwkurz .sym{color:#f5b13d}html.dunkel .hwkurz .hwmehr{color:#93c5fd
 .autab{font-size:11px}.autab th,.autab td{padding:4px 5px}.autab small{font-size:10px}.autab .balken,.autab .belastung{display:none}.autab .belastung+small,.autab .balken+small{font-size:inherit;line-height:inherit}.autab .tag{margin:0;padding:0;white-space:nowrap}
 textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible}
 .hwkurz>summary .hwt{white-space:pre-wrap;overflow:visible}.hwkurz .hwmehr{display:none}}
+@media print{[data-klappe="pruefliste:kopf"]>summary{padding-left:0}[data-klappe="pruefliste:kopf"]>summary::before{content:none}}
 /* Strg+P auf A4 (1.10.0): lange Listen quer und ganz, Tabellenkopf auf jeder Seite, Karten und Zeilen nicht über zwei Seiten geteilt.
    Wochenplan und Stundenblatt sind breiter als jedes Blatt, dafür gibt es eigene Ausdrucke: „Drucken / PDF“ und die Stundenliste */
 .nurdruck,.imdruck{display:none}
