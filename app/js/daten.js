@@ -185,6 +185,8 @@ function geprueftFuer(d, z, pj, jahr, q) {
   const auto = prs.length > 0 && (!text || !!info.auto), t = auto ? geprueftAusBuchungen(d, prs, z.id) : text;
   return { text: t, kurz: geprueftKurz(d, t), auto: auto, fest: false, pruefung: prs.length > 0 };
 }
+// Text für Strg+P, nach derselben Regel wie in Excel und PDF: ab drei Namen als Kürzel
+function geprueftDruck(g) { return MXExport.geprueftText({ geprueft: g.text, geprueftKurz: g.kurz }); }
 function geprueftFestschreiben(d, z, pj, jahr, q) {
   const g = geprueftFuer(d, z, pj, jahr, q), k = (pj.quartale || {})[q]; if (g.fest || (!g.text && !(k && k.geprueft))) return;
   pj.quartale = pj.quartale || {}; Object.assign(pj.quartale[q] = k || {}, { geprueft: g.text, geprueftInfo: { text: g.text, auto: g.auto, kurz: g.kurz } });

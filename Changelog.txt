@@ -15,7 +15,8 @@ Neu:
   geschafft hast.
 - Übungsordner: Jede Aufgabe besteht jetzt aus nummerierten Schritten, auch in der
   Hilfe und in der PDF-Anleitung.
-- Übungsordner: "Haken zurücksetzen" löscht nur deine Haken bei den Aufgaben. "Auf
+- Übungsordner: "Haken zurücksetzen" löscht nach einer Rückfrage nur deine Haken bei
+  den Aufgaben. Deine Eingaben bleiben. "Auf
   Anfang zurücksetzen" fragt, ob auch die Haken weg sollen.
 - Übungsordner: Er wird zu jedem Quartal neu gebaut. Ist deiner älter, steht das oben
   im blauen Band, mit einem Link zum neuen.
@@ -31,6 +32,16 @@ Geändert:
   wird höher, alle anderen bleiben flach.
 - Prüfliste als Excel: "I." steht mittig über der ersten Quartalsspalte, so wie "II."
   bis "IV.".
+- Prüfliste drucken: Haben drei oder mehr Kollegen geprüft, stehen bei "Geprüft durch"
+  ihre Kürzel, so wie in Excel.
+- Prüfliste als Excel: Der Technische Platz steht genau so da wie beim Kunden, mit
+  allen führenden Nullen.
+- Prüfliste als Excel: Unten auf jeder Seite stehen Kunde, Zentrale, Jahr und die
+  Seitenzahl.
+- Prüfliste als Excel: Bleiben nur ein paar Zeilen für die letzte Seite übrig, wird
+  der Ausdruck etwas kleiner, damit sie noch auf die Seite davor passen.
+- Version & Update: Gibt es eine neue Version, stehen "Herunterladen" und "Update
+  einspielen" jetzt direkt nebeneinander.
 - Aufklappen: Überall zeigt derselbe Pfeil, dass sich etwas auf- und zuklappen lässt.
 - Update einspielen: Das Beispiel für den Dateinamen nennt die aktuelle Version.
 

@@ -84,30 +84,33 @@ async function updatePruefen(manuell) {
   return updateInfo;
 }
 function updateNeuer() { return !!(updateInfo && updateInfo.version && versionVergleich(updateInfo.version, VERSION) > 0); }
+// Knopf „Update einspielen …“ im Band und in „Version & Update“
+function updateZipKnopf(klasse) { return '<label class="' + klasse + '" data-updknopf title="Heruntergeladene Zip-Datei wählen – ersetzt nur die Programmdateien, Daten bleiben">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label>'; }
+document.addEventListener('click', function (e) {
+  if (ordnerHandle || !e.target.closest || !e.target.closest('[data-updknopf]')) return; e.preventDefault();
+  toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter Einstellungen → Programmordner wählen.', 'fehler');
+});
 function updateBandZeigen(manuell) {
   infoGlocke();
   let band = document.getElementById('updateBand');
   const weg = lsLesen(UPD_KEY);
   if (!updateNeuer() || istUebung() || (!manuell && weg === updateInfo.version)) { if (band) band.remove(); return; }
-  if (!band) band = bandAnlegen('updateBand');
+  if (!band) { band = bandAnlegen('updateBand'); band.className = 'noprint'; }
   band.innerHTML = '<b>' + NAME + ' ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist da</b> <span>(hier läuft ' + h(VERSION) + ')</span>' +
     (updateInfo.zip ? '<a class="btn klein primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">Herunterladen</a>' : '') +
     '<a class="btn klein" href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Was ist neu?</a>' +
     // 1.3.0: Zip direkt aus dem Band einspielen (vorher nur über Einstellungen)
-    '<label class="btn klein" id="updateBandZip" title="Heruntergeladene Zip-Datei wählen – ersetzt nur die Programmdateien, Daten bleiben">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label>' +
+    updateZipKnopf('btn klein') +
     '<span class="hinweis">Erst herunterladen, dann „Update einspielen“ und die Zip-Datei wählen.</span>' +
     '<button type="button" class="btn klein dezent" id="updateBandZu" title="Erst wieder bei der nächsten neuen Version anzeigen">Ausblenden</button>';
-  band.querySelector('#updateBandZip').addEventListener('click', function (e) {
-    if (ordnerHandle) return; e.preventDefault();
-    toast('Für das Update braucht MX Check den Programmordner: bitte zuerst unter Einstellungen → Programmordner wählen.', 'fehler');
-  });
   band.querySelector('#updateBandZu').onclick = function () { lsSchreiben(UPD_KEY, updateInfo.version); band.remove(); };
 }
 function updateKarteHtml() {
   let t;
   if (!updateInfo) t = '<p class="hinweis">Noch nicht geprüft.</p>';
   else if (updateInfo.fehler) t = '<p class="hinweis">Prüfung nicht möglich (' + h(updateInfo.fehler) + '). Ohne Internet ist das normal.</p>';
-  else if (updateNeuer()) t = '<div class="hinweisbox"><b>Version ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist verfügbar.</b> ' + (updateInfo.zip ? '<a href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener">' + h(updateInfo.zipName || 'Zip herunterladen') + '</a> · ' : '') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a><br>Herunterladen und dann hier unten mit „Update einspielen …“ die Zip-Datei wählen.</div>';
+  else if (updateNeuer()) t = '<div class="hinweisbox"><b>Version ' + h(updateInfo.version) + (updateInfo.vorab ? ' (Vorabversion)' : '') + ' ist verfügbar.</b> Erst herunterladen, dann „Update einspielen …“ klicken und die Zip-Datei wählen.' +
+    '<div class="leiste">' + (updateInfo.zip ? '<a class="btn primaer" href="' + h(updateInfo.zip) + '" target="_blank" rel="noopener" title="' + h(updateInfo.zipName) + '">Herunterladen</a>' : '') + updateZipKnopf('btn') + '<a href="' + h(updateInfo.url) + '" target="_blank" rel="noopener">Seite der Version</a></div></div>';
   else t = '<p>Du hast die neueste ' + (einst('updateKanal') === 'vorab' ? 'Version (Vorabversionen eingeschlossen)' : 'freigegebene Version') + ' (' + h(VERSION) + ').</p>';
   return '<h4>Online nach Updates suchen</h4>' + t + '<div class="leiste"><button class="btn" data-a="updatePruefen">Jetzt prüfen</button>' + (updateInfo && updateInfo.geprueft ? '<small class="hinweis">zuletzt geprüft ' + updateInfo.geprueft.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '</small>' : '') + '</div>';
 }
@@ -672,7 +675,7 @@ function prueflistenDaten(z, jahr) {
     const bem = [pj.bem[r.id] || r.bemerkung || '', nmText(pj, r.id)].filter(Boolean).join(' · ');
     return Object.assign({}, r, { q: hk, bemerkung: bem });
   });
-  return { info: { objekt: z.objekt || kundeName(z.kundeId), tp: tpTeile(z.tp), tpText: z.tp, installationsort: z.installationsort, zentrale: z.zentrale }, quartale: quartale, zeilen: zeilen };
+  return { info: { objekt: z.objekt || kundeName(z.kundeId), tp: tpTeile(z.tp), tpText: z.tp, installationsort: z.installationsort, zentrale: z.zentrale, fuss: [String(kundeName(z.kundeId) || '').slice(0, 90), zKuerzel(z), 'Melderprüfliste ' + jahr].filter(Boolean).join(' · ') }, quartale: quartale, zeilen: zeilen };
 }
 function stundenDaten(auftraege, titel) {
   const a0 = auftraege[0] || {}, wo = function (z) { return !z.id ? '' : Array.from(new Set([zKuerzel(z), z.name].filter(Boolean))).join(' · '); }; // „UZ1 · Rollenlager“

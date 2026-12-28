@@ -78,6 +78,15 @@
    * quartale: {1:{jahr,quartal,zeitraum,arbeitsauftrag,geprueft,geprueftKurz},...}
    * zeilen: [{relais,stgrp,gruppe,melder,typ,einbau,ebene,ort,q:{1:true..},modul,loop,adresse,bemerkung}]
    */
+  // Wie viele Zeilen auf ein Blatt passen, hängt etwas von der Anzeige-Skalierung des PCs ab (Excel rundet danach die Spaltenbreiten):
+  // auf Seite 1 40 bis 42, auf jeder weiteren 50 bis 53. Ragen höchstens drei Zeilen über, Rückgabe = Zahl der Seiten, auf die alles soll, sonst 0
+  const SEITE1 = [40, 42], SEITE_WEITER = [50, 53], UEBERSTAND = 3, BEM_PT = 316;
+  function seitenVorgabe(liste) {
+    const doc = new window.jspdf.jsPDF({ unit: 'pt' }); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    const n = liste.reduce(function (s, r) { return s + Math.max(1, r.bemerkung ? doc.splitTextToSize(String(r.bemerkung), BEM_PT).length : 1); }, 0);
+    for (let s = 1; SEITE1[0] + SEITE_WEITER[0] * (s - 1) < n; s++) if (n <= SEITE1[1] + SEITE_WEITER[1] * (s - 1) + UEBERSTAND) return s;
+    return 0;
+  }
   const Q_FARBEN = { J: '003A8C', K: '6A1B7A', L: '0B4F1A', M: '9C0000' }, Q_STILE = { J: 11, K: 12, L: 13, M: 14 }; // Spalten 1Q bis 4Q
   async function prueflisteXlsx(info, quartale, zeilen) {
     const zip = await JSZip.loadAsync(b64ToBytes(window.MX_VORLAGEN.pruefliste));
@@ -87,10 +96,8 @@
     // Kopf
     xml = setCell(xml, 'D5', info.objekt || '');
     xml = setCell(xml, 'D8', '6-');
-    xml = setCell(xml, 'E8', numOrStr(info.tp && info.tp.nr));
-    xml = setCell(xml, 'G8', numOrStr(info.tp && info.tp.bereich));
-    xml = setCell(xml, 'H8', numOrStr(info.tp && info.tp.suffix));
-    xml = setCell(xml, 'I8', info.tp && info.tp.extra || '');
+    // Technischer Platz immer als Text: Als Zahl würde aus „-000“ eine 0 und aus „-01“ eine -1
+    const tp = info.tp || {}; [['E8', tp.nr], ['G8', tp.bereich], ['H8', tp.suffix], ['I8', tp.extra]].forEach(function (f) { xml = setCell(xml, f[0], String(f[1] || '')); });
     xml = setCell(xml, 'D11', info.installationsort || '');
     const z = info.zentrale || '';
     if (/^FMZ (4100|3000|2001)/.test(z)) { xml = setCell(xml, 'D14', ''); xml = setCell(xml, 'D17', z); }
@@ -143,8 +150,11 @@
     xml = xml.replace('</sheetData>', rowsXml.join('') + '</sheetData>');
     xml = xml.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A1:S' + last + '"/>');
     xml = xml.replace(/<selection [^>]*\/>/, '<selection pane="bottomLeft" activeCell="B21" sqref="B21"/>');
-    // Druck auf A4 quer: schmale Ränder, damit die Schrift größer wird, dazu die Seitenzahl
-    xml = xml.replace(/<pageMargins [^>]*\/>/, '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.55" header="0.2" footer="0.25"/>').replace(/<headerFooter[\s\S]*?<\/headerFooter>|<headerFooter\/>/, '').replace(/(<pageSetup [^>]*\/>)/, '$1<headerFooter><oddFooter>&amp;R&amp;8Seite &amp;P von &amp;N</oddFooter></headerFooter>');
+    // Druck auf A4 quer: schmale Ränder, damit die Schrift größer wird, dazu die Fußzeile (in ihrer echten Größe, nicht mit der Liste verkleinert)
+    const fuss = '&L&8' + (/^\d/.test(info.fuss || '') ? ' ' : '') + String(info.fuss || '').replace(/&/g, '&&') + '&R&8Seite &P von &N';
+    xml = xml.replace(/<pageMargins [^>]*\/>/, '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.55" header="0.2" footer="0.25"/>').replace(/<headerFooter[\s\S]*?<\/headerFooter>|<headerFooter\/>/, '').replace(/(<pageSetup [^>]*\/>)/, function (all) { return all + '<headerFooter scaleWithDoc="0"><oddFooter>' + esc(fuss) + '</oddFooter></headerFooter><ignoredErrors><ignoredError sqref="E8:I8" numberStoredAsText="1"/></ignoredErrors>'; });
+    // Ragen nur wenige Zeilen auf eine neue Seite, verkleinert Excel den Ausdruck ein wenig und sie passen noch auf die Seite davor
+    const seiten = seitenVorgabe(list); if (seiten) xml = xml.replace(/(<pageSetup [^>]*?)fitToHeight="0"/, '$1fitToHeight="' + seiten + '"');
     zip.file(path, xml);
 
     // Tabelle + Druckbereich anpassen
@@ -153,7 +163,7 @@
     t = t.replace(/ref="B20:Q\d+"/g, 'ref="B20:Q' + last + '"');
     zip.file(tPath, t);
     let wb = await zip.file('xl/workbook.xml').async('string');
-    wb = wb.replace(/Tabelle1!\$A\$1:\$R\$\d+/, 'Tabelle1!$A$1:$R$' + (last + 1));
+    wb = wb.replace(/Tabelle1!\$A\$1:\$R\$\d+/, 'Tabelle1!$A$1:$R$' + last);
     wb = wb.replace('</definedNames>', '<definedName name="_xlnm.Print_Titles" localSheetId="0">Tabelle1!$$20:$$20</definedName></definedNames>'); // Tabellenkopf auf jeder gedruckten Seite
     zip.file('xl/workbook.xml', wb);
 
@@ -485,5 +495,5 @@
   }
   function datumSerial(v) { const m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) + 25569 : ''; }
 
-  window.MXExport = { prueflisteXlsx: prueflisteXlsx, amxBuchXlsx: amxBuchXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, akkuBlattXlsx: akkuBlattXlsx, akkuBlattPdf: akkuBlattPdf, bestelllisteXlsx: bestelllisteXlsx, einbauSerial: einbauSerial };
+  window.MXExport = { geprueftText: geprueftText, prueflisteXlsx: prueflisteXlsx, amxBuchXlsx: amxBuchXlsx, prueflistePdf: prueflistePdf, stundenXlsx: stundenXlsx, akkuBlattXlsx: akkuBlattXlsx, akkuBlattPdf: akkuBlattPdf, bestelllisteXlsx: bestelllisteXlsx, einbauSerial: einbauSerial };
 })();

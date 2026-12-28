@@ -33,7 +33,7 @@ AKT.uebungZurueck = function () {
     if (!(await standSichern('vor-wiederherstellen'))) return;
     neu = normalisieren(neu); neu.meta.uebung = true; neu.meta.appVersion = VERSION; D = neu;
     await jetztSpeichern({ ersetzen: true }); if (location.hash !== '#/menu') location.hash = '#/menu'; else neuZeichnen();
-    toast('Alles wieder auf Anfang.', 'ok'); if (haken) AKT.uebNeu(); else uebZurueckgesetzt();
+    toast('Alles wieder auf Anfang.', 'ok'); if (haken) uebHakenLeeren(); else uebZurueckgesetzt();
   });
 };
 // Erfundene und echte Kunden dürfen sich nie mischen: weder beim Importieren noch beim Wiederherstellen. true = abgelehnt, mit Fenster
@@ -81,7 +81,10 @@ AKT.uebGehe = function (b) { uebGehe(+b.dataset.i); };
 AKT.uebWeiter = function () { uebGehe(uebStand().i + 1); };
 AKT.uebZurueck = function () { uebGehe(uebStand().i - 1); };
 AKT.uebKlappen = function (b) { uebMerken({ zu: b.getAttribute('aria-expanded') === 'true' }); uebLeisteZeigen(); window.dispatchEvent(new Event('resize')); };
-AKT.uebNeu = function () { uebMeldung = null; uebMerken({ i: 0, ok: {}, export: '', austausch: false, gesichert: false, papierkorb: false, zurueck: false }); uebLeisteZeigen(); };
+function uebHakenLeeren() { uebMeldung = null; uebMerken({ i: 0, ok: {}, export: '', austausch: false, gesichert: false, papierkorb: false, zurueck: false }); uebLeisteZeigen(); }
+AKT.uebNeu = function () {
+  dialog('<h3>Alle Haken zurücksetzen?</h3><p>Die Aufgaben beginnen wieder bei „0 von ' + UEB_AUFGABEN.length + '“. Deine Eingaben im Übungsordner bleiben.</p>' + dlgLeiste('Zurücksetzen'), uebHakenLeeren);
+};
 AKT.uebPruefen = async function () {
   const i = uebStand().i, r = await UEB_PRUEFUNG[i](); if (uebStand().i !== i) return;
   if (r.ok) { const ok = uebStand().ok; ok[i] = true; uebMerken({ ok: ok }); }
