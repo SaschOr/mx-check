@@ -8,8 +8,10 @@ Die Hilfe beginnt jetzt mit einer Startseite, und der Übungsordner hat neun Auf
 
 **Neu:**
 
-- Hilfe: Die Startseite schlägt das Thema vor, das zu deiner Seite passt. Darunter stehen der Übungsordner zum Herunterladen und alle Themen in acht Kacheln. Die kleinen "?" führen weiter direkt zu ihrem Thema.
+- Hilfe: Die Startseite zeigt ganz oben das Thema, das zu deiner Seite passt, mit Links direkt zum richtigen Abschnitt. Darunter stehen der Übungsordner zum Herunterladen und alle Themen in acht Kacheln. Die kleinen "?" führen weiter direkt zu ihrem Thema.
 - Übungsordner: Drei neue Aufgaben zeigen, wie du eine AMX prüfst, Akkuwerte einträgst und Löschbereiche prüfst. "Hilfe" zeigt dort, wie viele Aufgaben du geschafft hast.
+- Übungsordner: Jede Aufgabe besteht jetzt aus nummerierten Schritten, auch in der Hilfe und in der PDF-Anleitung.
+- Übungsordner: "Haken zurücksetzen" löscht nur deine Haken bei den Aufgaben. "Auf Anfang zurücksetzen" fragt, ob auch die Haken weg sollen.
 - Übungsordner: Er wird zu jedem Quartal neu gebaut. Ist deiner älter, steht das oben im blauen Band, mit einem Link zum neuen.
 - Prüfliste: Lange Bemerkungen enden mit "...", die Zeilen bleiben flach. Den ganzen Text siehst du, wenn du mit der Maus darüber fährst. Beim Schreiben klappt das Feld über der Tabelle auf, und nichts verrutscht.
 
@@ -17,6 +19,7 @@ Die Hilfe beginnt jetzt mit einer Startseite, und der Übungsordner hat neun Auf
 
 - Einstellungen: Das Zahnrad öffnet den Tab, in dem du zuletzt warst, bis du den Browser schließt.
 - Prüfliste drucken: Neben offenen Kästchen steht kein graues "n.m." mehr. Lange Bemerkungen stehen vollständig auf dem Papier.
+- Prüfliste als Excel: Eine lange Bemerkung bricht in ihrer Zelle um. Nur diese Zeile wird höher, alle anderen bleiben flach.
 - Prüfliste als Excel: "I." steht mittig über der ersten Quartalsspalte, so wie "II." bis "IV.".
 - Aufklappen: Überall zeigt derselbe Pfeil, dass sich etwas auf- und zuklappen lässt.
 - Update einspielen: Das Beispiel für den Dateinamen nennt die aktuelle Version.

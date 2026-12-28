@@ -59,7 +59,9 @@ Kundenblatt, Prüfung und Zentrale sind in Tabs aufgeteilt, ebenso die Einstellu
 ## Hilfe-Fenster (ab 1.10.1)
 
 - „Hilfe“ öffnet die Startseite, kleine „?“ und „Mehr dazu“ führen direkt zum Thema. Links ist immer nur eine der acht Gruppen offen.
-- Ein roter Knopf je Seite: auf der Startseite der Übungsordner. Blau und die Marke „ÜBUNG“ gibt es nur für den Übungsordner.
+- Ein roter Knopf je Seite: auf der Startseite der Übungsordner. Die blaue Marke „ÜBUNG“ gibt es nur für den Übungsordner.
+- „Passend zu dieser Seite“ steht als Kasten mit blauem Balken oben. Hat das Thema mehrere Abschnitte (`teile`), führen Links direkt dorthin, sonst steht dort der kurze Satz.
+- Übungsaufgaben sind nummerierte Schritte, je Schritt ein Klick oder eine Eingabe. Das Ziel „Geschafft, wenn“ steht abgesetzt darunter.
 - Ein neues Thema gehört in eine der acht Gruppen aus `MXCHECK_HILFEGRUPPEN` (`app/js/hilfetexte.js`).
 
 ## Hinweis-Kästen

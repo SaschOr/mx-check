@@ -27,12 +27,13 @@ function uebungZeigen() {
 AKT.uebungZurueck = function () {
   if (!istUebung()) return;
   if (!ordnerHandle) return toast('Zum Zurücksetzen braucht MX Check den Übungsordner: bitte unter Einstellungen → Programmordner wählen.', 'fehler');
-  dialog('<h3>Auf Anfang zurücksetzen?</h3><p>Alle Übungskunden stehen danach wieder so da wie am Anfang. Was du hier eingetragen hast, ist dann weg.</p>' + dlgLeiste('Zurücksetzen'), async function () {
-    let neu; try { neu = await uebGrundstand(); } catch (e) { return toast('Der Anfangsstand fehlt im Ordner („daten/' + UEBUNG_GRUND + '“). Bitte den Übungsordner neu herunterladen.', 'fehler'); }
+  dialog('<h3>Auf Anfang zurücksetzen?</h3><p>Alle Übungskunden stehen danach wieder so da wie am Anfang. Was du hier eingetragen hast, ist dann weg.</p>' +
+    '<label class="chk"><input type="checkbox" id="uebHaken" checked> Auch die Haken bei den Aufgaben zurücksetzen</label>' + dlgLeiste('Zurücksetzen'), async function () {
+    const haken = $('#uebHaken').checked; let neu; try { neu = await uebGrundstand(); } catch (e) { return toast('Der Anfangsstand fehlt im Ordner („daten/' + UEBUNG_GRUND + '“). Bitte den Übungsordner neu herunterladen.', 'fehler'); }
     if (!(await standSichern('vor-wiederherstellen'))) return;
     neu = normalisieren(neu); neu.meta.uebung = true; neu.meta.appVersion = VERSION; D = neu;
     await jetztSpeichern({ ersetzen: true }); if (location.hash !== '#/menu') location.hash = '#/menu'; else neuZeichnen();
-    toast('Alles wieder auf Anfang.', 'ok'); uebZurueckgesetzt();
+    toast('Alles wieder auf Anfang.', 'ok'); if (haken) AKT.uebNeu(); else uebZurueckgesetzt();
   });
 };
 // Erfundene und echte Kunden dürfen sich nie mischen: weder beim Importieren noch beim Wiederherstellen. true = abgelehnt, mit Fenster
@@ -66,13 +67,13 @@ function uebLeisteZeigen() {
     '<button type="button" class="btn klein" data-a="uebKlappen" aria-expanded="' + !zu + '">' + (zu ? (unten ? 'Aufklappen' : 'Übungsaufgaben') : 'Einklappen') + '</button></div>';
   const knopf = function (akt, t, cls, aus) { return '<button type="button" class="btn ' + (cls || '') + '" data-a="' + akt + '"' + (aus ? ' disabled' : '') + '>' + t + '</button>'; };
   const punkte = '<div class="uebpunkte">' + UEB_AUFGABEN.map(function (x, i) { return '<button type="button" class="anr' + (s.ok[i] ? ' fertig' : '') + (i === s.i ? ' jetzt' : '') + '" data-a="uebGehe" data-i="' + i + '" title="' + h(x[0]) + '" aria-label="Aufgabe ' + (i + 1) + ': ' + h(x[0]) + (s.ok[i] ? ', geschafft' : '') + '"' + (i === s.i ? ' aria-current="step"' : '') + '>' + (s.ok[i] ? ICONS.haken : i + 1) + '</button>'; }).join('') + '</div>';
-  const text = a ? '<h4>' + (s.i + 1) + '. ' + h(a[0]) + '</h4><p>' + hilfeText(a[1]) + '</p><p class="ziel"><b>Geschafft, wenn:</b> ' + hilfeText(a[2]) + '</p>' +
+  const text = a ? '<h4>' + (s.i + 1) + '. ' + h(a[0]) + '</h4>' + aufgabeText(a) +
       '<div class="leiste">' + knopf('uebPruefen', 'Überprüfen', 'primaer') + '<button type="button" class="btn" data-a="hilfe" data-id="' + a[3] + '">Zeig mir, wie</button></div>' :
     offen.length ? '<h4>Fast fertig</h4><p>Noch nicht überprüft: ' + offen.map(function (i) { return 'Aufgabe ' + (i + 1); }).join(', ') + '.</p>' :
       '<h4>Alle Aufgaben geschafft</h4><p>Du kennst jetzt die wichtigsten Abläufe. Probiere gern weiter alles aus, hier kann nichts kaputtgehen.</p>';
   const m = uebMeldung && a ? '<div class="hinweisbox ' + (uebMeldung.ok ? 'ok' : 'pruefen') + '"><b>' + (uebMeldung.ok ? 'Geschafft' : 'Noch nicht ganz') + '</b><p>' + h(uebMeldung.text) + '</p></div>' : '';
   el.innerHTML = kopf + (zu ? '' : '<div class="uebinhalt">' + punkte + text + '<div role="status">' + m + '</div></div><div class="uebfuss">' + knopf('uebZurueck', 'Zurück', '', s.i === 0) + (a ? knopf('uebWeiter', 'Weiter', uebMeldung && uebMeldung.ok ? 'aktivbtn' : '') : '') +
-    (Object.keys(s.ok).length ? knopf('uebNeu', 'Noch einmal von vorn', 'klein dezent') : '') + '</div>');
+    (Object.keys(s.ok).length ? knopf('uebNeu', 'Haken zurücksetzen') : '') + '</div>');
   if (fokus) { const f = $$('[data-a]', el).find(function (b) { return b.dataset.a === fokus[0] && b.dataset.i === fokus[1] && !b.disabled; }) || $('[data-a]', el); if (f) f.focus({ preventScroll: true }); }
 }
 function uebGehe(i) { uebMeldung = null; uebMerken({ i: i }); uebLeisteZeigen(); }

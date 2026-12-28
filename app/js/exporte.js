@@ -40,9 +40,9 @@
     const dazu = function (name, el, neu) { const t = teile(name, el); stile = stile.replace(t.block, function () { return t.block.replace(/count="\d+"/, 'count="' + (t.liste.length + 1) + '"').replace('</' + name + '>', neu + '</' + name + '>'); }); return t.liste.length; };
     const setze = function (s, attr, wert) { const re = new RegExp('( ' + attr + '=")[^"]*"'), kopf = s.match(/^<[^>]*>/)[0]; return (re.test(kopf) ? kopf.replace(re, '$1' + wert + '"') : kopf.replace(/^<\w+/, '$& ' + attr + '="' + wert + '"')) + s.slice(kopf.length); };
     let xf = teile('cellXfs', 'xf').liste[nr]; if (!xf) return null;
-    if (o.klein || o.mitte) {
+    if (o.klein || o.mitte || o.hoch || o.umbruch) {
       if (!/<alignment\b/.test(xf)) xf = /^<xf[^>]*\/>$/.test(xf) ? xf.replace('/>', '><alignment/></xf>') : xf.replace('>', '><alignment/>');
-      xf = xf.replace(/<alignment\b[^>]*>/, function (a) { if (o.klein) a = setze(a, 'shrinkToFit', '1'); return o.mitte ? setze(a, 'horizontal', 'center') : a; });
+      xf = xf.replace(/<alignment\b[^>]*>/, function (a) { if (o.klein) a = setze(a, 'shrinkToFit', '1'); if (o.hoch) a = setze(a, 'vertical', 'center'); if (o.umbruch) a = setze(a, 'wrapText', '1'); return o.mitte ? setze(a, 'horizontal', 'center') : a; });
       xf = setze(xf, 'applyAlignment', '1');
     }
     if (o.farbe) {
@@ -113,14 +113,16 @@
     const umstellen = function (ref, o) { xml = xml.replace(new RegExp('(<c r="' + ref + '"[^>]*? s=")(\\d+)"'), function (all, vor, alt) { return vor + stilNeu(alt, o) + '"'; }); };
     ['L', 'N', 'O', 'P'].forEach(function (c) { Object.keys(qRows).forEach(function (k) { umstellen(c + qRows[k], k === 'zeitraum' || k === 'geprueft' ? { klein: true, mitte: true } : { mitte: true }); }); });
     // Jedes Quartal hat seine Farbe, Überschrift und Kreuz gleich. Dunkle Töne, damit man sie auch in Schwarzweiß lesen kann (Vorlage: Blau, Weiß, Grün, Rot)
-    const kreuz = {}; Object.keys(Q_FARBEN).forEach(function (c) { umstellen(c + 20, { farbe: Q_FARBEN[c], grund: 'FFFFFF' }); kreuz[c] = stilNeu(Q_STILE[c], { farbe: Q_FARBEN[c] }); });
+    const kreuz = {}; Object.keys(Q_FARBEN).forEach(function (c) { umstellen(c + 20, { farbe: Q_FARBEN[c], grund: 'FFFFFF' }); kreuz[c] = stilNeu(Q_STILE[c], { farbe: Q_FARBEN[c], hoch: true }); });
+    // Tabellenzeilen: Eine lange Bemerkung bricht um. Die Zeilen haben keine feste Höhe, Excel macht darum beim Öffnen nur diese höher; die übrigen Zellen stehen dann mittig daneben
+    const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, N: 10, O: 10, P: 10, Q: 15 };
+    Object.keys(styles).forEach(function (c) { styles[c] = +stilNeu(styles[c], c === 'Q' ? { hoch: true, umbruch: true } : { hoch: true }); }); Object.assign(styles, kreuz);
     zip.file('xl/styles.xml', stile);
 
     // Überschrift „I.“: Die Vorlage verbindet L3:L4 und M3:M4 getrennt, darunter gehören L und M zusammen. Erst über beide Spalten steht sie mittig wie II. bis IV.
     xml = xml.replace('<mergeCell ref="L3:L4"/>', '<mergeCell ref="L3:M4"/>').replace('<mergeCell ref="M3:M4"/>', '').replace(/<mergeCells count="\d+">/, '<mergeCells>');
 
     // Tabellenzeilen ab 21
-    const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, J: kreuz.J, K: kreuz.K, L: kreuz.L, M: kreuz.M, N: 10, O: 10, P: 10, Q: 15 };
     const rowsXml = [];
     const list = zeilen.length ? zeilen : [{}];
     list.forEach(function (r, i) {
@@ -132,7 +134,7 @@
         N: numOrStr(r.modul), O: numOrStr(r.loop), P: numOrStr(r.adresse), Q: r.bemerkung || ''
       };
       let cells = '';
-      Object.keys(styles).forEach(function (c) { cells += cellXml(c + rn, styles[c], vals[c]); });
+      'BCDEFGHIJKLMNOPQ'.split('').forEach(function (c) { cells += cellXml(c + rn, styles[c], vals[c]); });
       rowsXml.push('<row r="' + rn + '" spans="1:19">' + cells + '</row>');
     });
     const last = 20 + list.length;

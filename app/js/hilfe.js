@@ -30,9 +30,11 @@ function hilfeInhalt(t, mehrAuf) {
     (t.bild ? '<figure class="hbild" data-bild="' + t.bild + '" hidden><img alt="' + h(t.bildText || t.titel) + '"><figcaption>' + h(t.bildText || '') + '</figcaption></figure>' : '');
 }
 function zahlWort(n) { return ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'][n] || String(n); }
+// Eine Aufgabe: nummerierte Schritte, darunter abgesetzt das Ziel (auch für die Leiste in uebung.js)
+function aufgabeText(a) { return '<ol class="schritte">' + a[1].map(function (s) { return '<li>' + hilfeText(s) + '</li>'; }).join('') + '</ol><p class="ziel"><b>Geschafft, wenn:</b> ' + hilfeText(a[2]) + '</p>'; }
 function aufgabenHtml(t) {
   const ok = uebungHier() ? uebStand().ok : {};
-  return t.aufgaben.map(function (a, i) { return '<div class="aufgabe"><b class="anr' + (ok[i] ? ' fertig" title="geschafft' : '') + '">' + (ok[i] ? ICONS.haken : i + 1) + '</b><div><h4>' + h(a[0]) + '</h4><p>' + hilfeText(a[1]) + '</p><p class="ziel">Geschafft, wenn: ' + hilfeText(a[2]) + '</p></div></div>'; }).join('');
+  return t.aufgaben.map(function (a, i) { return '<div class="aufgabe"><b class="anr' + (ok[i] ? ' fertig" title="geschafft' : '') + '">' + (ok[i] ? ICONS.haken : i + 1) + '</b><div><h4>' + h(a[0]) + '</h4>' + aufgabeText(a) + '</div></div>'; }).join('');
 }
 // Die Bilder werden erst beim ersten Öffnen geladen, damit der Start schnell bleibt. Sie stehen als Text in einer Datei, sonst
 // ließe sich kein Bild der Seite für das Feedback machen (der Browser sperrt fremde Bilddateien bei file://).
@@ -88,13 +90,17 @@ function hilfeSeite(start) { const d = hilfeFenster(); d.querySelector(start ? '
 function hilfeMarkieren() {
   $$('.hlinks [data-id]', hilfeFenster()).forEach(function (b) { const an = b.dataset.id === hilfeWahl; b.classList.toggle('an', an); if (an) { b.setAttribute('aria-current', 'true'); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
 }
-function hilfeZeigen(id, fokusLassen) {
+// teil: Überschrift eines Abschnitts, zu dem gesprungen wird
+function hilfeZeigen(id, fokusLassen, teil) {
   const t = hilfeThema(id) || HILFE[0]; if (!t) return; hilfeWahl = t.id; hilfeGruppe = t.gruppe; const f = hilfeSuchtext(), r = hilfeFenster().querySelector('.hrechts');
-  r.innerHTML = '<h2>' + h(hilfeTitel(t)) + '</h2>' + hilfeInhalt(t, !!f && !hilfeTrifft(t, f)); hilfeListe(); r.scrollTop = 0; hilfeBildZeigen(r); if (!fokusLassen) r.focus({ preventScroll: true });
+  r.innerHTML = '<h2>' + h(hilfeTitel(t)) + '</h2>' + hilfeInhalt(t, !!f && !hilfeTrifft(t, f)); hilfeListe(); r.scrollTop = 0; hilfeBildZeigen(r);
+  const ab = teil && $$('h4', r).find(function (x) { return x.textContent === teil; }); if (ab) { ab.tabIndex = -1; ab.focus({ preventScroll: true }); ab.scrollIntoView({ block: 'start' }); } else if (!fokusLassen) r.focus({ preventScroll: true });
 }
 function hilfeStartseite() {
   const d = hilfeFenster(), s = d.querySelector('.hstart'), p = hilfeThema(hilfeZurSeite()); d.querySelector('#hilfeSuche').value = ''; hilfeWahl = hilfeGruppe = '';
-  s.innerHTML = '<button type="button" class="hpass" data-a="hilfeThema" data-id="' + p.id + '"><b>Passend zu dieser Seite: ' + h(p.titel) + '</b>' + WINKEL + '</button>' + uebungKasten() +
+  // Hat das Thema mehrere Abschnitte, führen Links direkt dorthin, sonst steht dort sein kurzer Satz
+  const teile = p.teile && p.teile.length > 1 ? '<div class="wege">' + p.teile.map(function (x) { return '<button type="button" data-a="hilfeThema" data-id="' + p.id + '" data-teil="' + h(x.titel) + '">' + h(x.titel) + '</button>'; }).join('') + '</div>' : p.satz ? '<p>' + hilfeText(p.satz) + '</p>' : '';
+  s.innerHTML = '<div class="hpass"><div><small>Passend zu dieser Seite</small><h2>' + h(p.titel) + '</h2>' + teile + '</div><button type="button" class="btn" data-a="hilfeThema" data-id="' + p.id + '">Thema öffnen</button></div>' + uebungKasten() +
     '<h4>Alle Themen</h4><div class="hkach">' + HILFE_GRUPPEN.map(function (g) { return '<button type="button" data-a="hilfeThema" data-id="' + HILFE.find(function (t) { return t.gruppe === g[0]; }).id + '"><b>' + h(g[0]) + '</b><span>' + h(g[1]) + '</span></button>'; }).join('') + '</div>';
   hilfeListe(); s.scrollTop = 0; s.focus({ preventScroll: true });
 }
@@ -105,7 +111,7 @@ function hilfeOeffnen(id) {
 }
 AKT.hilfe = function (b) { tippZu(); hilfeOeffnen(b && b.dataset.id); };
 AKT.hilfeStart = function () { hilfeStartseite(); };
-AKT.hilfeThema = function (b) { hilfeZeigen(b.dataset.id); };
+AKT.hilfeThema = function (b) { hilfeZeigen(b.dataset.id, false, b.dataset.teil); };
 AKT.hilfeGruppe = function (b) { const g = b.dataset.g; hilfeGruppe = hilfeGruppe === g ? '' : g; hilfeListe(); const n = $$('.hlinks .gr', hilfeFenster()).find(function (x) { return x.dataset.g === g; }); if (n) n.focus({ preventScroll: true }); };
 AKT.hilfeZu = function () { hilfeFenster().close(); };
 function hilfeKnopf() {
