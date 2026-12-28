@@ -35,6 +35,17 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
     const b = await lies(l), z = [...b.blatt.matchAll(/<row r="(2[1-3])"([^>]*)>/g)], ausr = await page.evaluate(async b => { const w = new ExcelJS.Workbook(); await w.xlsx.load(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer); const s = w.worksheets[0]; return { text: s.getCell('Q22').value, um: 'BCDEFGHIJKLMNOPQ'.split('').filter(c => (s.getCell(c + 22).alignment || {}).wrapText).join(), mitte: 'BCDEFGHIJKLMNOPQ'.split('').every(c => (s.getCell(c + 22).alignment || {}).vertical === 'middle') }; }, l.toString('base64'));
     ok(z.length === 3 && z.every(r => !/ht=|customHeight/.test(r[2])) && ausr.text === lang && ausr.um === 'Q' && ausr.mitte, 'Excel: nur die Bemerkung bricht um, keine feste Zeilenhöhe, Text ungekürzt'); }
 
+  { // 1.10.1: Technischer Platz mit allen Nullen, Fußzeile mit Kunde, keine fast leere letzte Seite
+    const r = await page.evaluate(async () => {
+      const mach = async (n, bem) => { const l = []; for (let i = 1; i <= n; i++) l.push({ gruppe: 101, melder: i, bemerkung: i === 1 ? bem || '' : '' }); const w = await JSZip.loadAsync(await MXExport.prueflisteXlsx({ objekt: 'Muster', tp: tpTeile('6-000101-000-01-001'), fuss: '3K & Co · UZ1 · Melderprüfliste 2026' }, {}, l)); return { x: await w.file('xl/worksheets/sheet1.xml').async('string'), wb: await w.file('xl/workbook.xml').async('string') }; };
+      const a = await mach(3), feld = f => { const m = a.x.match(new RegExp('<c r="' + f + '"([^>]*)>(.*?)</c>')); return (/t="inlineStr"/.test(m[1]) ? '' : 'Zahl:') + m[2].replace(/<[^>]*>/g, ''); }, hoehe = async (n, b) => +(await mach(n, b)).x.match(/fitToHeight="(\d+)"/)[1], lang = 'Zugang nur mit Leiter und nach Anmeldung beim Hausmeister im Erdgeschoss, der Schlüssel liegt an der Pforte und muss bis 16 Uhr zurück';
+      const h = []; for (const n of [3, 40, 42, 45, 46, 60, 90, 95, 98, 99]) h.push(n + ':' + await hoehe(n));
+      return { tp: ['D8', 'E8', 'G8', 'H8', 'I8'].map(feld).join('|'), fuss: a.x.match(/<oddFooter>(.*?)<\/oddFooter>/)[1], folge: /<pageSetup [^>]*\/><headerFooter scaleWithDoc="0">.*?<\/headerFooter><ignoredErrors>.*?<\/ignoredErrors><tableParts/.test(a.x), druck: /Tabelle1!\$A\$1:\$R\$23</.test(a.wb), h: h.join(' '), um: await hoehe(38, lang) + ':' + await hoehe(39, lang) };
+    });
+    ok(r.tp === '6-|000101|-000|-01|-001', 'Excel: Technischer Platz genau wie beim Kunden: ' + r.tp);
+    ok(r.fuss === '&amp;L&amp;8 3K &amp;&amp; Co · UZ1 · Melderprüfliste 2026&amp;R&amp;8Seite &amp;P von &amp;N' && r.folge && r.druck, 'Excel: Fußzeile mit Kunde, Zentrale, Jahr und Seitenzahl, Druckbereich endet mit der letzten Zeile');
+    ok(r.h === '3:0 40:0 42:1 45:1 46:0 60:0 90:0 95:2 98:2 99:0' && r.um === '0:1', 'Excel: nur wenn wenige Zeilen überragen, wird auf die Seiten davor verkleinert, umgebrochene Bemerkung zählt mit: ' + r.h + ', ' + r.um); }
+
   // ---- Prüfliste in diesem Quartal noch nie geöffnet: Kopf trotzdem vollständig, Daten bleiben unverändert ----
   const nie = await page.evaluate(async () => {
     const p = D.pruefungen.find(p => !p.geloescht && !p.stand && D.auftraege.some(a => !a.geloescht && a.pruefungId === p.id && a.auftragsnummer && (a.art === 'Inspektion' || a.art === 'Wartung') && (finde('anlagen', a.zentraleId) || { melder: [] }).melder.length));

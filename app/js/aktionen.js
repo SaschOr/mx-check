@@ -898,7 +898,7 @@ document.addEventListener('change', async function (e) {
     if (el.dataset.gw) { const p = el.dataset.gw.split(':'); const z = finde('anlagen', p[0]); z.gwAnzahl[p[1]] = Math.max(0, Math.min(99, parseInt(val, 10) || 0)); if (z.report) melderNeuAufbauen(z); feldStempel(z, 'aufbau'); touch(z); return neuZeichnen(); }
     if (el.dataset.q) { const p = el.dataset.q.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { pj.quartale[p[2]] = pj.quartale[p[2]] || {}; pj.quartale[p[2]][p[3]] = val; stempeln(pj, 'k|' + p[2] + '|' + p[3], t);
       if (p[3] === 'geprueft') { if (!val.trim()) pj.quartale[p[2]].geprueft = ''; delete pj.quartale[p[2]].geprueftInfo; stempeln(pj, 'k|' + p[2] + '|geprueftInfo', t); } });
-      if (p[3] === 'geprueft') { const g = geprueftFuer(D, ziel.z, ziel.pjs[0], p[1], p[2]); el.value = g.text; el.title = geprueftTitel(g); }
+      if (p[3] === 'geprueft') { const g = geprueftFuer(D, ziel.z, ziel.pjs[0], p[1], p[2]); el.value = g.text; el.title = geprueftTitel(g); const s = $('.qdruck', el.parentNode); if (s) s.textContent = geprueftDruck(g); }
       plFertig(ziel); return; }
     if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(), text = val.replace(/\s*\n\s*/g, ' ').trim();
       el.value = text; el.title = text || el.placeholder; el.parentNode.querySelector('.bemt').innerHTML = bemText(text, el.placeholder);
