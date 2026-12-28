@@ -6,7 +6,9 @@
 // ---------- Einstellungen (1.4.0: Benutzer | Programmordner | Sicherungen (1.4.1) | Version & Update | Mitarbeiter | Meldertypen (1.9.0) | Papierkorb) ----------
 const EINST_TABS = [['benutzer', 'Benutzer'], ['ordner', 'Programmordner'], ['sicherung', 'Sicherungen'], ['update', 'Version & Update'], ['mitarbeiter', 'Mitarbeiter'], ['meldertypen', 'Meldertypen'], ['papierkorb', 'Papierkorb']];
 VIEWS.einstellungen = function (tab) {
-  tab = EINST_TABS.some(function (t) { return t[0] === tab; }) ? tab : 'benutzer';
+  // 1.10.1: Das Zahnrad öffnet den zuletzt benutzten Tab, gemerkt bis der Browser geschlossen wird. Links mit Tab gehen direkt dorthin.
+  const ohne = !tab; tab = tabWahl('einstellungen', '', EINST_TABS.map(function (t) { return t[0]; }), tab, 'benutzer');
+  if (ohne) history.replaceState(null, '', '#/einstellungen/' + tab); // die Adresse nennt immer den offenen Tab
   const nPk = papierkorbListe().length;
   return '<h2>Einstellungen <small>' + VERSION_TEXT + '</small></h2><div class="tabs">' + EINST_TABS.map(function (t) { return '<a class="tab' + (t[0] === tab ? ' aktiv' : '') + '" href="#/einstellungen/' + t[0] + '">' + h(t[1]) + (t[0] === 'papierkorb' && nPk ? ' <small>(' + nPk + ')</small>' : '') + '</a>'; }).join('') + '</div>' +
     EINST_ANSICHT[tab]();
@@ -78,7 +80,7 @@ function mitarbeiterSeite() {
     '<tr class="maneu"><td><input id="maNeuN" data-entwurf placeholder="Nachname"></td><td><input id="maNeuV" data-entwurf placeholder="Vorname"></td><td><input id="maNeuK" data-entwurf placeholder="Kürzel" class="kz"></td><td colspan="2"><button class="btn klein primaer" data-a="maAnlegen">+ Anlegen</button></td></tr>' +
     list.filter(function (m) { return m.aktiv !== false; }).map(zeile).join('') +
     // 1.8.0: Inaktive stehen eingeklappt darunter
-    (inaktiv.length ? '<tr class="mainaktiv"><td colspan="5"><button type="button" class="btn klein dezent" data-a="maInaktive" aria-expanded="' + !!ui.maInaktive + '">' + (ui.maInaktive ? '▾' : '▸') + ' Inaktive (' + inaktiv.length + ')</button></td></tr>' + (ui.maInaktive ? inaktiv.map(zeile).join('') : '') : '') +
+    (inaktiv.length ? '<tr class="mainaktiv"><td colspan="5"><button type="button" class="btn klein dezent" data-a="maInaktive" aria-expanded="' + !!ui.maInaktive + '">' + WINKEL + 'Inaktive (' + inaktiv.length + ')</button></td></tr>' + (ui.maInaktive ? inaktiv.map(zeile).join('') : '') : '') +
     '</tbody></table>' +
     '<p class="hinweis">Gesamtstamm aller Kollegen. Wer bei einer Wartung oder Inspektion dabei ist, wählst du in der Prüfung aus (Team); eine neue Prüfung schlägt das Team der letzten Prüfung desselben Kunden vor. Ohne eingetragenes Kürzel gelten die Initialen (grau). Wer schon Zeiten hat, kann nicht gelöscht, nur auf „inaktiv“ gesetzt werden – die Zeiten bleiben erhalten. Doppelte Einträge (z. B. Tippfehler) führst du mit ⇄ zusammen.</p></div>';
 }

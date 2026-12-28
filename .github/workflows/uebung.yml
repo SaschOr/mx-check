@@ -1,0 +1,80 @@
+name: Übungsordner je Quartal
+
+# Baut den Übungsordner am ersten Tag jedes Quartals neu (ab 1.10.1). Die Aufgaben rechnen mit dem laufenden Quartal,
+# ein älterer Ordner passt darum nicht mehr zu den Texten. Das blaue Band im Übungsordner weist dann auf den neuen hin.
+#
+# "uebung"        aus der neuesten freigegebenen Version, dorthin führt die Hilfe der freigegebenen Versionen
+# "uebung-vorab"  aus der insgesamt neuesten Version
+#
+# Versions-Releases bleiben unberührt. Schlägt etwas fehl, bleibt der bisherige Download stehen und GitHub schickt eine E-Mail.
+# GitHub schaltet Zeitpläne ab, wenn im Repo 60 Tage nichts passiert. Dann unter "Actions" wieder einschalten.
+# Von Hand: "Run workflow". Ohne Auswahl wird nur gebaut und geprüft, nichts hochgeladen.
+
+on:
+  schedule:
+    - cron: '17 3 1 1,4,7,10 *' # UTC, also gegen 4 oder 5 Uhr deutscher Zeit
+  workflow_dispatch:
+    inputs:
+      hochladen:
+        description: Was soll ausgetauscht werden?
+        type: choice
+        default: nichts (nur Probe)
+        options: [nichts (nur Probe), nur uebung-vorab, beide]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Versionen bestimmen
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FREI=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          # 1.10.1-vorab.2 kommt vor 1.10.1, darum bekommt die freigegebene Nummer zum Sortieren einen Zusatz
+          NEU=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-vorab\.[0-9]+)?$' | sed -E '/-vorab/!s/$/-z/' | sort -V | tail -1 | sed 's/-z$//')
+          for T in "$FREI" "$NEU"; do [[ "$T" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-vorab\.[0-9]+)?$ ]] || { echo "Keine Version: $T"; exit 1; }; done
+          echo "frei=$FREI" >> "$GITHUB_OUTPUT"; echo "neu=$NEU" >> "$GITHUB_OUTPUT"
+          echo "uebung aus $FREI, uebung-vorab aus $NEU"
+
+      - name: Bauen und prüfen
+        env:
+          MXCHECK_BROWSER: chrome
+        run: |
+          for T in $(printf '%s\n' "${{ steps.v.outputs.frei }}" "${{ steps.v.outputs.neu }}" | sort -u); do
+            echo "::group::Übungsordner aus $T"
+            git fetch -q --depth 1 origin "refs/tags/$T:refs/tags/$T"; git worktree add -q "$RUNNER_TEMP/$T" "$T"
+            (cd "$RUNNER_TEMP/$T/tests" && npm ci)
+            (cd "$RUNNER_TEMP/$T" && node uebung/bauen.js "$RUNNER_TEMP/fertig/$T")
+            ZIP="$RUNNER_TEMP/fertig/$T/MX-Check_Uebungsordner.zip"; unzip -tq "$ZIP"
+            for F in 'MX Check starten.html' app/js/app.js daten/mxcheck-daten.json daten/uebung-grundstand.json daten/einstellungen.json 'Export von Bernd Muster.json' mitarbeiter.js; do
+              unzip -Z1 "$ZIP" | grep -qxF "MX Check Uebung/$F" || { echo "Im Zip fehlt: $F"; exit 1; }
+            done
+            [ "v$(unzip -p "$ZIP" 'MX Check Uebung/app/js/app.js' | grep -oP "const VERSION = '\K[^']+" | head -1)" = "$T" ] || { echo "Falsche Version im Zip"; exit 1; }
+            echo "::endgroup::"
+          done
+          ls -l "$RUNNER_TEMP"/fertig/*
+
+      - name: Austauschen
+        if: github.event_name == 'schedule' || inputs.hochladen == 'beide' || inputs.hochladen == 'nur uebung-vorab'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAS: ${{ inputs.hochladen }}
+        run: |
+          tausche() { bash .github/scripts/uebung-hochladen.sh "$1" "${2#v}" "$RUNNER_TEMP/fertig/$2/MX-Check_Uebungsordner.zip"; }
+          FEHLER=0
+          if [ "$WAS" != 'nur uebung-vorab' ]; then tausche uebung "${{ steps.v.outputs.frei }}" || FEHLER=1; fi
+          tausche uebung-vorab "${{ steps.v.outputs.neu }}" || FEHLER=1
+          exit $FEHLER

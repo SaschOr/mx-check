@@ -49,7 +49,7 @@ function versionsKarte() {
     Object.keys(UPDATE_KANAELE).map(function (k) { return '<label class="chk blockchk"><input type="radio" name="updateKanal" value="' + k + '" data-einst="updateKanal"' + (k === kanal ? ' checked' : '') + '> <b>' + UPDATE_KANAELE[k].t + '</b> – ' + UPDATE_KANAELE[k].x + '</label>'; }).join('') +
     (kanal === 'vorab' ? '<div class="hinweisbox"><b>Hinweis zu Vorabversionen:</b> Sie sind noch nicht freigegeben und können Fehler enthalten. Vor dem Einspielen am besten die Daten exportieren. Zurück auf „Stabil“ wirkt erst ab der nächsten freigegebenen Version, die neuer ist als die eingespielte – ein Zurückspielen auf eine ältere Version wird nicht empfohlen.</div>' : '') +
     updateKarteHtml() +
-    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v1.4.0.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen/programm“ gesichert (die letzten 5 bleiben).</p>' +
+    '<h4>Update einspielen</h4><p>Neue Version als Zip-Datei (z. B. <i>MX-Check_v' + h(VERSION) + '.zip</i>) auswählen. Ersetzt werden nur die Programmdateien. Daten, Einstellungen, Feedback, mitarbeiter.js und die Startdatei bleiben, das bisherige Programm wird vorher in „daten/sicherungen/programm“ gesichert (die letzten 5 bleiben).</p>' +
     (ordnerHandle ? '<div class="leiste"><label class="btn">Update einspielen …<input type="file" accept=".zip" hidden data-updatezip></label></div>' : '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Dafür zuerst unter „<a href="#/einstellungen/ordner">Programmordner</a>“ den Programmordner wählen.</div>') + '</div>' +
     '<div class="karte"><h3>Versionsverlauf</h3><h4>Geplant</h4>' + geplantHtml() + '<p class="hinweis">Nur die nächsten Schritte, ohne Gewähr.</p>' +
     '<details><summary>Alle Änderungen anzeigen (' + CHANGELOG.length + ' Versionen)</summary><div class="clbox">' + changelogHtml(CHANGELOG) + '</div></details></div>';
@@ -357,7 +357,7 @@ async function seitenfoto() {
         const kd = dl && doc.getElementById(dl.id);
         if (kd) { kd.style.cssText += ';position:absolute;margin:0;inset:auto;left:' + (dr.left + window.scrollX) + 'px;top:' + (dr.top + window.scrollY) + 'px;width:' + dr.width + 'px;height:' + dr.height + 'px;max-height:none;box-shadow:0 0 0 4000px rgba(0,0,0,.35);z-index:9999'; }
         // html2canvas kennt <details> nicht: eingeklappte Inhalte ausblenden
-        doc.querySelectorAll('details').forEach(function (d) { const offen = d.hasAttribute('open'); Array.from(d.children).forEach(function (c) { if (c.tagName === 'SUMMARY') { c.style.display = 'block'; c.style.listStyle = 'none'; c.textContent = (offen ? '▾ ' : '▸ ') + c.textContent; } else if (!offen) c.style.display = 'none'; }); });
+        doc.querySelectorAll('details').forEach(function (d) { const offen = d.hasAttribute('open'); Array.from(d.children).forEach(function (c) { if (c.tagName === 'SUMMARY') { c.style.display = 'block'; c.style.listStyle = 'none'; } else if (!offen) c.style.display = 'none'; }); });
       } });
     return await new Promise(function (res) { c.toBlob(res, 'image/png'); });
   } catch (e) { console.warn('Seitenfoto nicht möglich', e); return null; }
@@ -411,7 +411,7 @@ function feedbackKarte() {
 }
 AKT.feedback = function (b) {
   const technik = b && b.dataset && b.dataset.fehler ? 'Fehlermeldung: ' + b.dataset.fehler + ' (' + location.hash + ')' : ''; // von der Fehlerseite (1.7.0)
-  const fenster = offenesFenster(), offen = fenster && (fenster.id === 'hilfeDialog' ? fenster.querySelector('.hrechts h2') : fenster.querySelector('h3')); // 1.1.1: Feedback auch aus einem offenen Fenster
+  const fenster = offenesFenster(), offen = fenster && (fenster.id === 'hilfeDialog' ? fenster.querySelector('.hrechts h2, .hstart h4') : fenster.querySelector('h3')); // 1.1.1: Feedback auch aus einem offenen Fenster
   // nur die Überschrift, ohne den kleinen Zusatz dahinter
   const kurz = function (el) { if (!el) return ''; const k = el.cloneNode(true); $$('small,.tag,button', k).forEach(function (x) { x.remove(); }); return k.textContent; };
   const titel = ((istUebung() ? 'Übung: ' : '') + kurz($('#main h2')) + (offen ? ' › ' + (fenster.id === 'hilfeDialog' ? 'Hilfe' : 'Fenster') + ' „' + kurz(offen) + '“' : '')).replace(/\s+/g, ' ').trim();

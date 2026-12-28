@@ -31,7 +31,7 @@ Mit Internet prüft MX Check beim Start, ob es eine neuere Version gibt, und zei
 | `feedback/` | Hier landen die Feedback-Dateien. **Wird nicht hochgeladen.** |
 | `Varianten/` | Andere Startdateien: Testversion (eigene Testdaten) und Variante ohne Profil (alte Speicherschlüssel). Zum Benutzen in den Programmordner kopieren und in „MX Check starten.html“ umbenennen. |
 | `anleitung/` | Baut die Bilder der Hilfe, die ausführliche Anleitung und den Spickzettel (PDF) aus `app/js/hilfetexte.js`. Nach sichtbaren Änderungen am Programm: `node anleitung/bauen.js bilder` |
-| `uebung/` | Baut den Übungsordner mit frei erfundenen Kunden |
+| `uebung/` | Baut den Übungsordner mit frei erfundenen Kunden. Zu jedem Quartal macht das `.github/workflows/uebung.yml` von selbst |
 | `Changelog.txt` | Alle Änderungen pro Version (wird mit dem Programm ausgeliefert) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Dasselbe lesbar für GitHub (wird automatisch erzeugt) |
 | [`DESIGN.md`](DESIGN.md) | Designregeln: Farben, Knöpfe, Hinweis-Kästen, Schrift, Bedienung |

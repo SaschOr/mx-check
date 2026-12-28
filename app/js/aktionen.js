@@ -832,7 +832,7 @@ function kundeZusammenDialog(wegId, zielId, wahl) {
 }
 
 // ---------- Ereignisse ----------
-const OHNE_DATEN = ['frage', 'hilfe', 'hilfeThema', 'hilfeZu']; // geht schon im Startfenster, bevor Daten geladen sind
+const OHNE_DATEN = ['frage', 'hilfe', 'hilfeThema', 'hilfeStart', 'hilfeGruppe', 'hilfeZu']; // geht schon im Startfenster, bevor Daten geladen sind
 document.addEventListener('click', function (e) {
   const go = e.target.closest('[data-go]'); if (go && !e.target.closest('input,button,select,a')) { location.hash = go.dataset.go; return; }
   const b = e.target.closest('[data-a]'); if (!b || (!D && OHNE_DATEN.indexOf(b.dataset.a) < 0)) return;
@@ -852,6 +852,8 @@ document.addEventListener('keydown', function (e) {
     e.preventDefault(); const tr = e.target.closest('tr'), n = e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling;
     const k = n && n.querySelector('button.haken[data-q="' + e.target.dataset.q + '"]'); if (k) { k.focus({ preventScroll: true }); k.scrollIntoView({ block: 'nearest' }); }
   }
+  // Bemerkung in der Prüfliste: Enter schließt das aufgeklappte Feld (und speichert), eine Bemerkung hat keine Absätze
+  if (e.key === 'Enter' && !e.isComposing && e.target.dataset && e.target.dataset.bem) { e.preventDefault(); e.target.blur(); }
   if (e.key === 'Enter' && e.target.matches && e.target.matches('.maneu input') && D) { e.preventDefault(); AKT.maAnlegen(); }
 });
 // Mitarbeiter in Team bzw. Auftrag aufnehmen; true = war noch nicht dabei
@@ -898,7 +900,9 @@ document.addEventListener('change', async function (e) {
       if (p[3] === 'geprueft') { if (!val.trim()) pj.quartale[p[2]].geprueft = ''; delete pj.quartale[p[2]].geprueftInfo; stempeln(pj, 'k|' + p[2] + '|geprueftInfo', t); } });
       if (p[3] === 'geprueft') { const g = geprueftFuer(D, ziel.z, ziel.pjs[0], p[1], p[2]); el.value = g.text; el.title = geprueftTitel(g); }
       plFertig(ziel); return; }
-    if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(); ziel.pjs.forEach(function (pj) { if (val) pj.bem[p[2]] = val; else delete pj.bem[p[2]]; stempeln(pj, 'b|' + p[2], t); }); plFertig(ziel); return; }
+    if (el.dataset.bem) { const p = el.dataset.bem.split(':'); const ziel = plZiel(p[0], p[1]); if (plGesperrt(ziel)) return neuZeichnen(); const t = Date.now(), text = val.replace(/\s*\n\s*/g, ' ').trim();
+      el.value = text; el.title = text || el.placeholder; el.parentNode.querySelector('.bemt').innerHTML = bemText(text, el.placeholder);
+      ziel.pjs.forEach(function (pj) { if (text) pj.bem[p[2]] = text; else delete pj.bem[p[2]]; stempeln(pj, 'b|' + p[2], t); }); plFertig(ziel); return; }
     if (el.dataset.import != null) {
       const file = el.files[0]; el.value = ''; if (!file) return; const z = finde('anlagen', el.dataset.import);
       let res; try { res = await reportLesen(file); } catch (err) {

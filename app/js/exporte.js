@@ -116,6 +116,9 @@
     const kreuz = {}; Object.keys(Q_FARBEN).forEach(function (c) { umstellen(c + 20, { farbe: Q_FARBEN[c], grund: 'FFFFFF' }); kreuz[c] = stilNeu(Q_STILE[c], { farbe: Q_FARBEN[c] }); });
     zip.file('xl/styles.xml', stile);
 
+    // Überschrift „I.“: Die Vorlage verbindet L3:L4 und M3:M4 getrennt, darunter gehören L und M zusammen. Erst über beide Spalten steht sie mittig wie II. bis IV.
+    xml = xml.replace('<mergeCell ref="L3:L4"/>', '<mergeCell ref="L3:M4"/>').replace('<mergeCell ref="M3:M4"/>', '').replace(/<mergeCells count="\d+">/, '<mergeCells>');
+
     // Tabellenzeilen ab 21
     const styles = { B: 9, C: 9, D: 10, E: 10, F: 52, G: 53, H: 52, I: 54, J: kreuz.J, K: kreuz.K, L: kreuz.L, M: kreuz.M, N: 10, O: 10, P: 10, Q: 15 };
     const rowsXml = [];

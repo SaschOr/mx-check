@@ -19,7 +19,7 @@ const TESTS = [
   ['tabs', 'Tabs im Kundenblatt und in der Prüfung, offene Prüfungen im neuen Jahr', 'tabs_test.js'],
   ['gemeinsam', 'Gemeinsam arbeiten, Suche, meine Kunden, Feedback', 'gemeinsam_test.js'],
   ['ordner', 'Programmordner wechseln, doppelte Benutzer, Hinweise', 'ordner_test.js'],
-  ['hilfe', 'Hilfe, Übungsordner mit sechs Aufgaben', 'hilfe_test.js'],
+  ['hilfe', 'Hilfe, Übungsordner mit neun Aufgaben', 'hilfe_test.js'],
   ['akkus', 'Akkus, Fälligkeiten, Meldertausch, Bestellliste', 'akkus_test.js'],
   ['amx', 'AMX mit Betriebsbuch, Löschanlagen', 'amx_test.js'],
   ['abgleich', 'Abgleich zweier PCs, gelöschte Kunden, doppelte Prüfungen', 'abgleich_test.js'],

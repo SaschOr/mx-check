@@ -87,6 +87,12 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   ok(/Abgeschlossen am 30\.01\.2027/.test(await text('.standbox.ok')) && await page.$('.standbox [data-a="pruefungWiederOeffnen"]') !== null && !await page.$eval('.stdknopf', b => b.matches('.primaer')) && await teile() === 'export', 'Abgeschlossen: grüne Zeile mit „Wieder öffnen …“, Knopf „Stundenblatt“ nicht mehr rot');
   await geh('#/menu'); c = await karte(); await geh(K + '/pruefungen'); ok(!/Q4\/2026|noch nicht/.test(c) && !await warnung() && !await page.$('.qfrueher'), 'danach sind Hinweis und alte Prüfung weg');
 
+  // ---- Einstellungen merken sich den letzten Tab bis zum Schließen des Browsers, Links springen weiter direkt ----
+  const aktivE = () => page.$eval('.tabs .tab.aktiv', a => a.getAttribute('href').split('/').pop());
+  await geh('#/einstellungen'); ok(await adresse() === '#/einstellungen/benutzer' && await aktivE() === 'benutzer', 'Einstellungen beginnen bei „Benutzer“');
+  await page.click('.tabs a[href="#/einstellungen/update"]'); await warte(); ok(await adresse() === '#/einstellungen/update' && /MX-Check_v\d+\.\d+\.\d+\S*\.zip/.test(await text('#main')) && (await text('#main')).includes('MX-Check_v' + await page.evaluate(() => VERSION) + '.zip'), 'Update: das Beispiel nennt die aktuelle Nummer');
+  await geh('#/menu'); await page.locator('header [href="#/einstellungen"], header [data-a="einstellungen"]').first().click(); await warte(); ok(await adresse() === '#/einstellungen/update', 'Das Zahnrad öffnet wieder den letzten Tab'); await geh('#/einstellungen/sicherung'); ok(await aktivE() === 'sicherung', 'Ein Link öffnet seinen Tab direkt');
+
   ok(!log.length, 'keine Fehler im Browser ' + log.join(' | '));
   await browser.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(2); });

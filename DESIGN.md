@@ -49,6 +49,19 @@ Kundenblatt, Prüfung und Zentrale sind in Tabs aufgeteilt, ebenso die Einstellu
 - Tabs, die nur manche Kunden brauchen (AMX), erscheinen nur dort.
 - Gedruckt wird nur der offene Tab, mit Kunde und Name des Tabs als Überschrift.
 
+## Aufklappen (ab 1.10.1)
+
+- Überall derselbe dünne Winkel: `WINKEL` (Klasse `winkel`), bei `details > summary` kommt er von selbst. Zu zeigt er nach rechts, offen nach unten. Keine Dreiecke und keine Zeichen wie ▾.
+- Knöpfe, die etwas aufklappen, tragen `aria-expanded`, danach dreht sich der Winkel.
+- Einzeilige Hinweise mit „mehr“ und „weniger“ haben keinen Winkel, das Wort reicht.
+- Bemerkungen in der Prüfliste (`bemFeld`): Die Zeile bleibt flach, langer Text endet mit „…“ und steht ganz im Titel. Beim Schreiben liegt das Feld über der Tabelle, keine Zeile verrutscht. Im Ausdruck steht der ganze Text.
+
+## Hilfe-Fenster (ab 1.10.1)
+
+- „Hilfe“ öffnet die Startseite, kleine „?“ und „Mehr dazu“ führen direkt zum Thema. Links ist immer nur eine der acht Gruppen offen.
+- Ein roter Knopf je Seite: auf der Startseite der Übungsordner. Blau und die Marke „ÜBUNG“ gibt es nur für den Übungsordner.
+- Ein neues Thema gehört in eine der acht Gruppen aus `MXCHECK_HILFEGRUPPEN` (`app/js/hilfetexte.js`).
+
 ## Hinweis-Kästen
 
 Alle mit Balken links, fetter Überschrift und Text: `hinweisbox` (Info), `hinweisbox pruefen`, `hinweisbox dringend`, `hinweisbox ok` (erledigt, selten). Keine eigenen Kastenklassen.

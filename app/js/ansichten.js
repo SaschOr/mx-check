@@ -682,6 +682,14 @@ function plAngezeigt(z, pj, q, art) {
 }
 // Fußzeile beim Drucken (links unten auf jedem Blatt), damit einzelne Blätter zuzuordnen sind. Die Seitenzahl steht in style.css (@page quer)
 function druckFuss(text) { return '<style>@page quer{@bottom-left{content:"' + String(text).replace(/[^\p{L}\p{N} .,·-]/gu, function (c) { return '\\' + c.codePointAt(0).toString(16) + ' '; }) + '"}}</style>'; }
+// Bemerkung in der Prüfliste (1.10.1): Die Zeile bleibt flach, zu langer Text endet mit „…“, die Maus darüber zeigt ihn ganz. Beim Schreiben
+// klappt das Feld über der Tabelle auf (nur CSS). Darum zwei Lagen: unten der Text, darüber das Feld, das erst mit dem Fokus sichtbar wird.
+function bemText(wert, aus) { return wert ? h(wert) : aus ? '<i>' + h(aus) + '</i>' : ''; }
+function bemFeld(k, wert, aus, zu) {
+  const t = h(wert || aus || '');
+  return '<div class="bemf' + (zu ? ' gesperrt' : '') + '"' + (zu ? ' title="' + (t || 'Nur ansehen') + '"' : '') + '><span class="bemt">' + bemText(wert, aus) + '</span>' +
+    (zu ? '' : '<textarea rows="1" data-bem="' + k + '" title="' + t + '" placeholder="' + h(aus || '') + '" aria-label="Bemerkung">' + h(wert || '') + '</textarea>') + '</div>';
+}
 function geprueftTitel(g) { return !g.pruefung ? '' : g.auto ? 'Kommt aus den gebuchten Stunden. Eigene Eingabe ersetzt den Text.' : 'Von Hand eingetragen. Feld leeren = wieder aus den gebuchten Stunden.'; }
 VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const pr = pruefungId && finde('pruefungen', pruefungId);
@@ -720,7 +728,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
     (art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten abhaken</button>' : '') +
     (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-art="' + h(art) + '" data-v="0" title="Gilt nur für die angezeigten Zeilen">Haken in ' + aq + 'Q zurücksetzen …</button>') +
     '<span class="plrechts">' + (pr ? stundenKnopf(pr, 'Stundenblatt') : '') + '<button class="btn" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '" title="Original-Vorlage">Excel</button><button class="btn" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></span></div></div>' +
-    '<p class="hinweis">' + (pr && !zu ? '<span class="noprint">Bearbeitbar ist ' + aq + 'Q (' + h(pr.art) + '), die anderen Quartale sind nur zum Ansehen. </span>' : '') + (art === 'Inspektion' ? 'Grüner Streifen und Haken neben der Gruppe = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ neben dem Kästchen = Prüfen nicht möglich; die Begründung steht darunter in Grau und im Export in der Bemerkung.</p>' +
+    '<p class="hinweis">' + (pr && !zu ? '<span class="noprint">Bearbeitbar ist ' + aq + 'Q (' + h(pr.art) + '), die anderen Quartale sind nur zum Ansehen. </span>' : '') + (art === 'Inspektion' ? 'Grüner Streifen und Haken neben der Gruppe = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“<span class="noprint"> neben dem Kästchen</span> = Prüfen nicht möglich; die Begründung steht in Grau unter der Bemerkung und im Export in der Bemerkung.</p>' +
     sortHinweis() + '<div class="tabwrap seite"><table class="liste pruef"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort']) + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + sortKoepfe(['modul', 'loop', 'adresse'], { adresse: 'Adr.' }) + '<th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>' +
     sortiert.map(function (r, i) {
       const hk = pj.haken[r.id] || {}; const g = gruppenSchluessel(r);
@@ -732,7 +740,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
           if (!bearb(n)) return '<td class="q nurlesen"><span class="haken fix' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '"' + (nm && grund ? ' title="Prüfen nicht möglich: ' + h(grund) + '"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</span></td>';
           return '<td class="q ' + (aq === n ? 'akt' : '') + '"><button class="haken' + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '" data-a="haken" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '"' + (nm ? ' title="Prüfen nicht möglich' + (grund ? ': ' + h(grund) : '') + ' – Klick entfernt"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</button>' +
             (aq === n && !hk[n] ? '<button class="nmknopf" data-a="nichtMoeglich" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '" title="Prüfen nicht möglich">n.m.</button>' : '') + '</td>'; }).join('') +
-        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td><input data-bem="' + id + ':' + jahr + ':' + r.id + '" value="' + h(pj.bem[r.id] != null ? pj.bem[r.id] : '') + '" placeholder="' + h(r.bemerkung || '') + '"' + (nurLesen ? ' class="gesperrt" readonly tabindex="-1" title="Nur ansehen"' : '') + '>' + (nmT ? '<small class="nmtext" title="' + h(nmT) + '">' + h(nmT) + '</small>' : '') + '</td></tr>';
+        '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td>' + bemFeld(id + ':' + jahr + ':' + r.id, pj.bem[r.id], r.bemerkung, nurLesen) + (nmT ? '<small class="nmtext" title="' + h(nmT) + '">' + h(nmT) + '</small>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
 };
 

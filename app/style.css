@@ -92,6 +92,12 @@ tr.art-relais td{background:#effaf1}
 .liste.pruef td{padding:2px 6px;font-size:13px}
 .liste.pruef td.ort{min-width:220px}
 .liste.pruef td input{width:100%;min-width:160px;padding:2px 5px;font-size:13px}
+/* 1.10.1: Bemerkung immer einzeilig, zu langer Text endet mit „…“. Mit dem Fokus klappt das Feld über der Tabelle auf, die Zeilen bleiben stehen */
+.bemf{position:relative;width:0;min-width:max(100%,160px);height:24px;border:1px solid var(--rand);border-radius:6px;background:#fff;font-size:13px;line-height:18px}
+.bemt{display:block;padding:2px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bemt i{font-style:normal;color:var(--text3)}
+.liste.pruef .bemf textarea{position:absolute;inset:-1px auto auto -1px;width:calc(100% + 2px);height:24px;min-height:0;margin:0;padding:2px 5px;border:1px solid transparent;border-radius:6px;font:inherit;line-height:18px;resize:none;overflow:hidden;opacity:0;cursor:text}
+.liste.pruef .bemf textarea:focus{z-index:3;inset:-1px -1px auto auto;width:max(100% + 2px,340px);height:auto;min-height:24px;max-height:134px;field-sizing:content;overflow:auto;opacity:1;background:#fff;color:var(--text);border-color:#60a5fa;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+html .bemf.gesperrt{background:#eceef1;color:#535962;border-color:#d4d7dd;cursor:not-allowed}
 .liste.pruef .nmtext{display:block;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text3);padding:1px 5px 0}
 .liste.pruef .q{text-align:center;width:42px}
 .liste.pruef th.q.akt{background:#9b0009}
@@ -157,6 +163,14 @@ dialog .feld{margin-bottom:8px}
 .toastknoepfe{display:flex;gap:6px;align-items:center;flex:none}
 .toastzu{background:none;border:0;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.85}.toastzu:hover{opacity:1}
 details summary{cursor:pointer}
+/* 1.10.1: überall derselbe Pfeil zum Aufklappen, ein dünner Winkel. Klapptexte mit eigenem „mehr“ (.hwkurz, .labox) brauchen keinen */
+details>summary{list-style:none;position:relative;padding-left:20px}
+details>summary::-webkit-details-marker{display:none}
+.winkel,details>summary::before{display:inline-block;box-sizing:border-box;width:8px;height:8px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(-45deg);flex:none}
+details>summary::before{content:"";position:absolute;left:3px;top:calc(.5lh - 4px)}
+.winkel{margin:0 8px 0 1px;vertical-align:1px}
+[aria-expanded=true]>.winkel,details[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
+.hwkurz>summary,.labox summary{padding-left:0}.hwkurz>summary::before,.labox summary::before{content:none}
 @media print{header,.noprint,.leiste,.kopfzeile,.ktabs,.einzeilig .btn,.liste td .btn,.hwz>a{display:none!important}.drucktitel{display:block;font-size:16px;font-weight:600;margin:8px 0}
 /* Steht im Tab nur ein Abschnitt, wiederholt seine Überschrift den Namen des Tabs: gedruckt wird davon nur der Stand dahinter */
 .tabteil:only-child>h3{font-size:0;border:0;padding:0;margin:0 0 6px}.tabteil:only-child>h3 small{margin:0}main{padding:0}body{background:#fff}
@@ -339,10 +353,7 @@ details.weitere>summary{cursor:pointer;color:var(--text3);margin:6px 0}
 .btn.dlgfb{margin-left:auto}
 .dlgfuss{display:flex;margin-top:4px}
 /* Aufträge je Prüfung (1.2.0) */
-details.augruppe>summary{line-height:1.9;padding-left:18px;position:relative;list-style:none}
-details.augruppe>summary::-webkit-details-marker{display:none}
-details.augruppe>summary::before{content:"";position:absolute;left:1px;top:calc(50% - 5px);width:8px;height:10px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
-details.augruppe[open]>summary::before{transform:rotate(90deg)}
+details.augruppe>summary{line-height:1.9}
 details.augruppe,.augesamt{container-type:inline-size;--au-rz:128px;--au-ist:88px;--au-rest:98px;--au-bel:124px;--au-st:138px}
 /* Kopfzeile und Tabelle teilen sich die Breiten: rechte Kanten der Zahlen stehen genau untereinander (8px = Innenabstand der Zellen) */
 table.liste.autab{table-layout:fixed}
@@ -366,8 +377,7 @@ tr.hwzeile td{border-top:0!important;padding-top:0}
 table.liste.ohnetab{width:auto;min-width:min(560px,100%)}
 /* Hinweis einer Zentrale: eine Zeile, aufgeklappt der ganze Text */
 .hwkurz{font-size:13px;color:var(--text2)}
-.hwkurz>summary{display:flex;align-items:baseline;gap:6px;list-style:none;cursor:pointer}
-.hwkurz>summary::-webkit-details-marker{display:none}
+.hwkurz>summary{display:flex;align-items:baseline;gap:6px}
 .hwkurz .sym{flex:none;align-self:flex-start;margin-top:3px;color:#b45309}
 .hwkurz .hwt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hwkurz[open] .hwt{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -573,7 +583,6 @@ tr.gruppe2 td{background-image:linear-gradient(var(--gruppe),var(--gruppe))}
 .tabwrap.seite.schmal .liste th{top:0}
 .tabwrap.seite button.haken{scroll-margin:calc(var(--plkopf,52px) + 48px) 0 16px}
 .tabwrap.seite.schmal button.haken{scroll-margin:48px 0 16px}
-.plkopf>summary{list-style-position:inside}
 .plkopf table{margin-top:8px}
 .gok{display:inline-flex;color:var(--ok-titel);margin-left:3px;vertical-align:-2px}
 .gok svg{width:13px;height:13px}
@@ -625,6 +634,20 @@ input.fbversion{width:76px}
 .hkopf input{width:300px;min-width:120px;margin-left:auto}
 .hmitte{flex:1;display:flex;min-height:0}
 .hlinks{width:280px;flex:none;overflow:auto;background:#f3f4f6;padding:8px 12px 16px;display:block}
+.hmitte>[hidden]{display:none}
+/* 1.10.1: Startseite der Hilfe und Themenliste in Gruppen */
+.hstart{flex:1;overflow:auto;padding:20px 28px 28px;outline:none}.hstart>*{max-width:1120px;margin-left:auto;margin-right:auto}
+.hpass{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;text-align:left;font:inherit;color:var(--text);background:transparent;border:1px solid var(--rand);border-radius:8px;padding:10px 16px;cursor:pointer;margin-bottom:12px}
+.hueb{display:flex;gap:16px 20px;align-items:center;border:2px solid #8b929c;border-radius:8px;background:#f3f4f6;padding:16px 20px;margin-bottom:24px}
+.hueb h2{margin:0 0 4px;font-size:22px;display:flex;gap:10px;align-items:center}.hueb p{margin:0;max-width:620px;line-height:1.5}
+.hknoepfe{margin-left:auto;display:flex;flex-direction:column;gap:8px;flex:none}.hknoepfe .btn{text-align:center}
+.hmarke{font-size:12px;font-weight:700;background:#1d4ed8;color:#fff;border-radius:6px;padding:2px 7px;letter-spacing:.04em}
+.hstart h4{margin-top:0;margin-bottom:8px;font-size:14px}.hkach{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.hkach button{font:inherit;color:var(--text);text-align:left;background:transparent;border:1px solid var(--rand);border-radius:8px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;min-height:84px}
+.hkach b{font-size:16px;margin-bottom:4px}.hkach span{color:var(--text2);font-size:13px;line-height:1.4}.hkach button:hover,.hpass:hover{background:#f3f4f6}
+.hlinks button:is(.gr,.fest){display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}.hlinks .gr .winkel,.hpass .winkel{margin:0 4px}
+.hlinks .kind{padding-left:22px}.hlinks hr{border:0;border-top:1px solid var(--rand);margin:8px 4px}
+.uebknopf{display:flex;gap:8px 16px;align-items:center;margin:16px 0;flex-wrap:wrap}.anr.fertig{background:#166534}
 .hlinks h4{margin:12px 10px 4px;font-size:12px;color:var(--text3)}
 .hlinks button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .hlinks button:hover{background:#e5e7eb}
@@ -670,8 +693,8 @@ input.fbversion{width:76px}
 .uebinhalt p{margin:4px 0 8px}
 .uebinhalt .ziel{color:var(--text2)}
 .uebinhalt .leiste{margin:12px 0}
-.uebpunkte{display:flex;gap:8px}
-.uebpunkte .anr{border:0;padding:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
+.uebpunkte{display:flex;flex-wrap:wrap;gap:4px}
+.uebpunkte .anr{width:26px;height:26px;border:0;padding:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:#fff;color:var(--text);box-shadow:0 0 0 1px #93c5fd;cursor:pointer}
 .uebpunkte .anr.fertig{background:#166534;color:#fff}
 .uebpunkte .anr.jetzt{box-shadow:0 0 0 2px #2563eb}
 .uebfuss{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid #93c5fd}
@@ -754,7 +777,7 @@ dialog h3 small{font-weight:400}
 .alt{color:var(--text3);font-size:12px;font-weight:400;margin-left:8px;white-space:nowrap}
 .wahlz{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:8px 0}.wahlz input,.rohr input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:middle}
 .labox{display:flex;align-items:baseline;flex-wrap:nowrap}.labox>details{flex:1;min-width:0}.labox>.btn{flex:none}
-.labox summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none}.labox summary::-webkit-details-marker{display:none}
+.labox summary{display:flex;align-items:baseline;gap:8px}
 .labox summary>b{flex:none;display:inline-flex;align-items:center;gap:6px}.labox .hwt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .labox .lamehr{flex:none;color:#1d4ed8;text-decoration:underline;font-size:13px}.labox details:not([open]) .lamehr>:last-child,.labox [open]>summary .lamehr>:first-child{display:none}
 /* Knöpfe bleiben unten im Fenster sichtbar, auch wenn es höher ist als der Bildschirm */
@@ -862,7 +885,8 @@ html.dunkel td.tausch.bald,html.dunkel span.tausch.bald{background:#44321a!impor
 html.dunkel span.tausch.ok{background:#1c3e28;color:#92e7b2}
 html.dunkel .leiste.bulk{background:#242424}
 html.dunkel .haken.nm{background:#44321a;color:#ef9172;border-color:#915d26}
-html.dunkel .nmknopf{background:#1c1c1c}
+html.dunkel .nmknopf,html.dunkel .bemf,html.dunkel .liste.pruef .bemf textarea:focus{background:#1c1c1c}
+html.dunkel body .bemf.gesperrt{background:#2b2e34;color:#b0b6bf;border-color:#3d424a}
 html.dunkel .nmknopf:hover{border-color:#915d26;color:#ef9172;background:#342614}
 html.dunkel table.liste tfoot tr.summe td{background:#2b2b2b}
 html.dunkel .fbbild{border:1px solid #5c5c5c}
@@ -913,6 +937,7 @@ html.dunkel .tag.fb-geplant{background:#1e3a66;color:#bfdbfe}
 html.dunkel .tag.fb-erledigt{background:#1c3e28}
 html.dunkel .tag.fb-abgelehnt{background:#2b2b2b}
 html.dunkel .hlinks{background:#232528}
+html.dunkel .hueb{background:#2e3137;border-color:#737a85}html.dunkel .hkach button:hover,html.dunkel .hpass:hover{background:#2e3034}html.dunkel .anr.fertig{background:#166534}
 html.dunkel .hlinks button:hover{background:#2e3034}
 html.dunkel .frage{background:#1c1c1c}
 html.dunkel .frage:hover{background:#132133;color:#547be8}
@@ -945,5 +970,5 @@ textarea{field-sizing:content;height:auto!important;resize:none;overflow:visible
 .tabwrap .liste:is(.eingabe,.pruef) :is(input,select){font-size:11px;padding:1px 2px;min-width:0!important;border:0;background:none}.tabwrap .liste.pruef td.ort{min-width:170px}
 .tabwrap .liste.eingabe{table-layout:fixed}#main .tabwrap .eingabe :is(th,td):last-child{display:none}#main .tabwrap .eingabe th:nth-child(1){width:4%}#main .tabwrap .eingabe th:nth-child(2){width:4.5%}#main .tabwrap .eingabe th:nth-child(3){width:5%}#main .tabwrap .eingabe th:nth-child(4){width:4.5%}#main .tabwrap .eingabe th:nth-child(5){width:15%}#main .tabwrap .eingabe th:nth-child(6){width:6%}#main .tabwrap .eingabe th:nth-child(7){width:6%}#main .tabwrap .eingabe th:nth-child(8){width:4.5%}#main .tabwrap .eingabe th:nth-child(9){width:27%}#main .tabwrap .eingabe th:nth-child(10){width:5%}#main .tabwrap .eingabe th:nth-child(11){width:3.5%}#main .tabwrap .eingabe th:nth-child(12){width:5%}#main .tabwrap .eingabe th:nth-child(13){width:10%}
 #main .planwrap,.stdblatt :is(th,td):not(.fix),.stdblatt .fix::after,.planleg,#lokalBand{display:none!important}.stdblatt .trenner td{display:table-cell!important}.nurdruck{display:block;font-size:12px}.imdruck{display:inline}
-.liste th button.sortier{display:contents}.liste.pruef .nmtext{width:auto;min-width:0;white-space:normal;overflow:visible}table.liste.prtab{table-layout:auto}.prtab col{width:auto!important}.liste.prtab td{overflow-wrap:normal!important;word-break:normal!important;hyphens:none}#main .gefahr{display:none}
+.liste th button.sortier{display:contents}.liste.pruef .nmtext,.bemf,.bemt{font-size:11px;width:auto;min-width:0;height:auto;white-space:normal;overflow:visible}.bemf{border:0;background:none!important;font-size:11px;line-height:1.3}.bemt{padding:1px 2px}.bemf textarea,.nmknopf{display:none}table.liste.prtab{table-layout:auto}.prtab col{width:auto!important}.liste.prtab td{overflow-wrap:normal!important;word-break:normal!important;hyphens:none}#main .gefahr{display:none}
 .stdblatt{width:100%}.stdblatt .fix{position:static!important;max-width:none!important}}

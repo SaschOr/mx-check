@@ -9,9 +9,10 @@ const lauf = (p, a, o) => { const r = spawnSync(p, a, Object.assign({ stdio: 'in
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mxcheck-uebung-'));
 lauf(process.execPath, [path.join(__dirname, 'beispieldaten.js'), tmp, TAG]);
-const daten = JSON.parse(fs.readFileSync(path.join(tmp, 'mxcheck-grundstand_' + TAG + '.json'), 'utf8')); daten.meta.uebung = true;
+const daten = JSON.parse(fs.readFileSync(path.join(tmp, 'mxcheck-grundstand_' + TAG + '.json'), 'utf8')); daten.meta.uebung = true; daten.meta.uebungStand = TAG; // Stand: sagt im nächsten Quartal, dass es einen neueren Ordner gibt
 const anna = daten.mitarbeiter.find(m => m.name === 'Anna Beispiel');
-for (const k of ['Grundschule Probstadt', 'Holzhandel Erfundingen KG', 'Kaufhaus Testlingen']) if (!daten.kunden.some(x => x.name === k)) throw new Error('Kunde für die Übungsaufgaben fehlt: ' + k);
+for (const k of ['Grundschule Probstadt', 'Holzhandel Erfundingen KG', 'Kaufhaus Testlingen', 'Papierwerk Musterhafen GmbH']) if (!daten.kunden.some(x => x.name === k)) throw new Error('Kunde für die Übungsaufgaben fehlt: ' + k);
+const lager = daten.anlagen.find(z => z.name === 'Rollenlager'); if (!lager || lager.loeschanlage || !lager.amx.some(a => a.nr === '2')) throw new Error('Aufgaben 7 und 9 brauchen im Rollenlager die AMX 2 und ungeprüfte Löschbereiche');
 
 fs.rmSync(DIR, { recursive: true, force: true }); fs.rmSync(ZIP, { force: true }); fs.mkdirSync(path.join(DIR, 'daten'), { recursive: true }); fs.mkdirSync(path.join(DIR, 'feedback'));
 for (const f of ['MX Check starten.html', 'Anleitung.txt', 'Changelog.txt', 'app', 'daten/LIESMICH.txt', 'feedback/LIESMICH.txt']) fs.cpSync(path.join(REPO, f), path.join(DIR, f), { recursive: true });
@@ -25,7 +26,7 @@ fs.writeFileSync(path.join(DIR, 'daten/mxcheck-daten.json'), text); fs.writeFile
 fs.writeFileSync(path.join(DIR, 'daten/einstellungen.json'), JSON.stringify({ version: 1, aktuell: 'uebung-anna', benutzer: [{ id: 'uebung-anna', maId: anna.id, vorname: anna.vorname, nachname: anna.nachname, kuerzel: anna.kuerzel, hinweisVerstanden: TAG + 'T00:00:00.000Z', geaendert: 1 }], ordner: {}, geaendert: 1 }, null, 1));
 fs.writeFileSync(path.join(DIR, 'mitarbeiter.js'), '// Kennzeichen für den Übungsordner. Bitte nicht in ein normales MX Check kopieren.\nwindow.MXCHECK_UEBUNG = true;\n');
 fs.writeFileSync(path.join(DIR, 'ZUERST LESEN.txt'), ['MX Check – Übungsordner', '=======================', '', 'Hier ist alles erfunden: Kunden, Orte, Namen und Nummern. Du kannst nichts kaputt machen.', '',
-  '1. Diesen Ordner ganz entpacken, zum Beispiel nach D:\\Meine Tools. Nicht im Ordner Downloads', '   lassen, dort wird schnell mal aufgeräumt.', '2. "MX Check starten.html" mit Chrome oder Edge öffnen.', '3. "Programmordner wählen ..." anklicken und genau diesen Ordner "' + NAME + '" wählen.', '   Fragt der Browser nach dem Zugriff: erlauben.', '4. Rechts am Rand stehen sechs kleine Aufgaben, in schmalen Fenstern unten. "Überprüfen" sagt dir,', '   ob eine Aufgabe geschafft ist oder was noch fehlt. Das Ergebnis siehst nur du.', '',
+  '1. Diesen Ordner ganz entpacken, zum Beispiel nach D:\\Meine Tools. Nicht im Ordner Downloads', '   lassen, dort wird schnell mal aufgeräumt.', '2. "MX Check starten.html" mit Chrome oder Edge öffnen.', '3. "Programmordner wählen ..." anklicken und genau diesen Ordner "' + NAME + '" wählen.', '   Fragt der Browser nach dem Zugriff: erlauben.', '4. Rechts am Rand stehen neun kleine Aufgaben, in schmalen Fenstern unten. "Überprüfen" sagt dir,', '   ob eine Aufgabe geschafft ist oder was noch fehlt. Das Ergebnis siehst nur du.', '',
   'Du arbeitest als Anna Beispiel. "Auf Anfang zurücksetzen ..." im blauen Band stellt alles wieder', 'so her, wie es am Anfang war.', '', 'Dein normales MX Check mit deinen echten Kunden bleibt davon unberührt. Übungsdaten lassen sich', 'dort nicht importieren und echte Daten nicht hier.', ''].join('\r\n'));
 // Windows kennt „zip“ nicht, das eingebaute tar schreibt dort ebenfalls Zip-Dateien (nicht das tar von Git, das kann es nicht)
 if (process.platform === 'win32') lauf(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', ZIP, NAME], { cwd: ZIEL });

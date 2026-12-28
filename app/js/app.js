@@ -174,7 +174,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.10.0';
+const VERSION = '1.10.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -309,6 +309,8 @@ const DESIGNS = { auto: 'Wie Windows', hell: 'Hell', dunkel: 'Dunkel' };
 const SVG = function (inhalt) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
 // kleine Linien-Symbole vor einem Text (Status nie nur über die Farbe, 1.6.0)
 const SYM = function (inhalt) { return '<svg class="sym" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inhalt + '</svg>'; };
+// Der eine Pfeil zum Aufklappen (1.10.1): dünner Winkel, zeigt nach rechts, offen nach unten. Bei <details> kommt er aus style.css von selbst
+const WINKEL = '<i class="winkel" aria-hidden="true"></i>';
 const ICONS = {
   haken: SYM('<path d="M3 8.5l3.2 3.2L13 4.8"/>'),
   kreis: SYM('<circle cx="8" cy="8" r="5.2"/>'),
