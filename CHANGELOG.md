@@ -16,7 +16,7 @@ Für Kunden mit Quartalswartung verteilt MX Check alle Melder auf vier Termine u
 - Kunde: Steuergruppen und Relais lassen sich auf "einmal im Jahr" umstellen, auch bei 3 Inspektionen + 1 Wartung.
 - Kundenblatt und Prüfung zeigen, wie viele Melder im Jahr schon geprüft sind.
 - "Nicht geprüft ansehen" auf dem Kundenblatt zeigt alle Melder, die im Jahr bei keinem Termin geprüft wurden, mit Quartal und Grund. Das geht auch bei 3 Inspektionen + 1 Wartung.
-- Prüfung: MX Check erinnert an die Akkumessung und an den Filtertausch der AMX, bis beides im Jahr einmal eingetragen ist.
+- Wartung und Quartalswartung: Eine gelbe Zeile erinnert an die Akkumessung und an den Filtertausch der AMX, bis beides im Jahr einmal eingetragen ist.
 - Große Datendatei: Haken und "n.m." in der Prüfliste reagieren viel schneller. Gespeichert wird bei großen Dateien, sobald du kurz pausierst oder das Fenster verlässt.
 - Übungsordner: Das "Autohaus Vierteljahr" zeigt eine Quartalswartung.
 
