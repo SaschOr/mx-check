@@ -111,5 +111,19 @@ const { ok, ende } = H.zaehler();
     ok(errs.length === 0, 'keine Fehler im Browser ' + errs.join(' | '));
     await ctx.close();
   }
+  // ---- Große Datendatei (1.11.0): erst nach einer Ruhepause speichern, mehr Zeit für langsame Laufwerke ----
+  {
+    const ctx = await H.kontext(browser), page = await ctx.newPage(); await H.starten(page, srv);
+    const r = await page.evaluate(async () => {
+      const warte = ms => new Promise(f => setTimeout(f, ms)), echt = browserKopieSchreiben, aus = {}; let n = 0; browserKopieSchreiben = function (j) { n++; return echt(j); };
+      while (saving || dirty) await warte(50); n = 0; aus.klein = speicherPause(); speichern(); await warte(900); aus.kleinN = n;
+      const grenze = GROSSE_DATEI.ab; GROSSE_DATEI.ab = 1; n = 0; for (let i = 0; i < 4; i++) { speichern(); await warte(700); } aus.beimTippen = n; await warte(2300); aus.danach = n; aus.sauber = !dirty;
+      GROSSE_DATEI.hoechstens = 1500; n = 0; for (let i = 0; i < 5; i++) { speichern(); await warte(500); } aus.hoechstens = n; while (saving || dirty) await warte(50); GROSSE_DATEI.hoechstens = 15000;
+      n = 0; speichern(); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); await warte(300); aus.verdeckt = n; delete document.visibilityState;
+      GROSSE_DATEI.ab = grenze; browserKopieSchreiben = echt; aus.frist = [dateiFrist(1000), dateiFrist(55e6)].join(); return aus;
+    });
+    ok(r.klein === 500 && r.kleinN === 1, 'Kleine Datendatei speichert wie bisher nach 0,5 s'); ok(r.beimTippen === 0 && r.danach === 1 && r.sauber, 'Große Datendatei: während zügiger Eingaben nicht, danach einmal'); ok(r.hoechstens >= 1, 'aber spätestens nach der Höchstzeit'); ok(r.verdeckt === 1, 'Fenster verdeckt: sofort'); ok(r.frist === '15000,70000', 'Zeitgrenze wächst mit der Größe: ' + r.frist);
+    await ctx.close();
+  }
   await browser.close(); srv.close(); ende();
 })().catch(e => { console.error(e); process.exit(2); });

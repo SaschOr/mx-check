@@ -10,7 +10,7 @@ function route() {
   if (!D) return;
   const parts = (location.hash.replace(/^#\/?/, '') || 'menu').split('/').map(decodeURIComponent);
   const name = parts[0];
-  const bereich = { menu: 'menu', kunde: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu', mitarbeiter: 'einstellungen' }[name] || name;
+  const bereich = { menu: 'menu', kunde: 'menu', nichtgeprueft: 'menu', zentrale: 'menu', pruefung: 'menu', pruefliste: 'menu', auftrag: 'menu', stunden: 'menu', mitarbeiter: 'einstellungen' }[name] || name;
   $$('nav a').forEach(function (a) { a.classList.toggle('aktiv', a.dataset.bereich === bereich); });
   kopfSucheZeigen(name === 'menu' || !VIEWS[name]);
   const ek = document.getElementById('einstKnopf'); if (ek) ek.classList.toggle('aktiv', bereich === 'einstellungen');
@@ -477,10 +477,12 @@ function zentraleQuartalStand(z, jahr, q, art, p) {
   const gruppen = gruppenStand(z, pj, q, p); const ks = Object.keys(gruppen);
   return { ist: ks.filter(function (k) { return gruppen[k].erledigt; }).length, soll: ks.length, einheit: 'Gruppen', nm: ks.filter(function (k) { return gruppen[k].nm; }).length };
 }
+// Quartalswartung: „n.m.“ steht neben der Zählung. Ist gar nichts anderes übrig, ist trotzdem alles erledigt.
+function standProzent(st) { return st.soll ? Math.round(st.ist / st.soll * 100) : st.nm ? 100 : 0; }
 function pruefungStand(p) {
-  let i = 0, s = 0; const offen = []; // offen (1.6.2): je Zentrale, was noch fehlt (für die Warnung beim Abschließen)
-  pruefungZentralen(p).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, prArt(p), p); i += st.ist; s += st.soll; if (st.ist < st.soll) offen.push({ z: z, n: st.soll - st.ist, soll: st.soll }); });
-  return { ist: i, soll: s, offen: offen, prozent: s ? Math.round(i / s * 100) : 0, text: i + ' / ' + s + (prArt(p) === 'Inspektion' ? ' Gruppen' : ' Melder') + ' geprüft' };
+  let i = 0, s = 0, nm = 0; const offen = []; // offen (1.6.2): je Zentrale, was noch fehlt (für die Warnung beim Abschließen)
+  pruefungZentralen(p).forEach(function (z) { const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, prArt(p), p); i += st.ist; s += st.soll; nm += st.nm; if (st.ist < st.soll) offen.push({ z: z, n: st.soll - st.ist, soll: st.soll }); });
+  return { ist: i, soll: s, offen: offen, prozent: standProzent({ ist: i, soll: s, nm: nm }), text: i + ' / ' + s + (prArt(p) === 'Inspektion' ? ' Gruppen' : ' Melder') + ' geprüft' + (nm && prArt(p) === QUARTALSWARTUNG ? ' · ' + nm + ' n.m.' : '') };
 }
 
 // ---------- Melderliste sortieren, Gruppen trennen (1.6.0; Zentrale und Prüfliste, nur Ansicht – der Export bleibt wie bisher) ----------
@@ -616,10 +618,10 @@ VIEWS.pruefung = function (id, tab) {
     return zs.length ? '<table class="liste prtab">' + PR_COLS + '<thead><tr><th>Zentrale</th><th>Auftrag</th><th>Prüfstand' + (p.stand ? ' <small>(Stand ' + de(String(p.stand.am).slice(0, 10)) + ')</small>' : '') + '</th><th></th></tr></thead><tbody>' + zs.map(function (z) {
       const st = zentraleQuartalStand(z, String(p.jahr), p.quartal, prArt(p), p);
       const a = au.filter(function (x) { return x.zentraleId === z.id; }); // nach dem Zusammenführen von Kunden können es zwei sein
-      const pz = st.soll ? Math.round(st.ist / st.soll * 100) : 0, offen = Math.max(0, st.soll - st.ist); // hervorgehoben sind alle Zentralen, bei denen noch etwas zu tun ist
+      const pz = standProzent(st), offen = Math.max(0, st.soll - st.ist); // hervorgehoben sind alle Zentralen, bei denen noch etwas zu tun ist
       return '<tr><td>' + prZentrale(z) + '</td>' +
         '<td>' + (a.length ? a.map(prAuftrag).join('<br>') : '<button class="btn klein anlegen" data-a="auftragFuerZentrale" data-id="' + id + '" data-z="' + z.id + '">+ Auftrag anlegen</button>') + '</td>' +
-        '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (offen ? ' · ' + offen + ' offen' : '') + jahrText(z, String(p.jahr)) + '</small></td>' +
+        '<td style="min-width:180px"><div class="balken breit"><i style="width:' + pz + '%"></i></div><small>' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (st.nm && prArt(p) === QUARTALSWARTUNG ? ' · ' + st.nm + ' n.m.' : '') + (offen ? ' · ' + offen + ' offen' : '') + jahrText(z, String(p.jahr)) + '</small></td>' +
         '<td class="r"><button class="btn' + (offen && !zu ? ' anlegen' : '') + '" data-a="prueflisteOeffnen" data-id="' + id + '" data-z="' + z.id + '">Prüfliste ' + (zu ? 'ansehen' : 'bearbeiten') + '</button></td></tr>' +
         (String(z.hinweise || '').trim() ? '<tr class="hwzeile"><td colspan="4">' + hinweisZeile(z) + '</td></tr>' : '');
     }).join('') + '</tbody></table>' : '<p class="leer">Dieser Kunde hat noch keine Zentrale. <a href="#/kunde/' + p.kundeId + '/zentralen">Zentrale hinzufügen</a></p>';
@@ -638,9 +640,10 @@ VIEWS.pruefung = function (id, tab) {
     if (ohne) zeile('Stunden', 'An ' + mehrzahl(ohne, 'geplanten Tag', 'geplanten Tagen') + ' fehlen Zeiten', 'stunden', 'Zu den Stunden');
     return tabTeil('pruefung:offen', 'Was noch offen ist', '', l.length ? '<table class="liste avz offentab"><tbody>' + l.join('') + '</tbody></table>' : '<p class="hinweis">' + ICONS.haken + ' Nichts mehr offen.</p>');
   };
+  const aktiv = tabWahl('pruefung', id, ['listen', ax.n ? 'amx' : '', 'akkus', 'stunden', 'abschluss'].filter(Boolean), tab, pruefungNeu(p) ? 'stunden' : 'listen');
   return pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt']]) +
     '<h2>' + h(prArt(p)) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' ' + STATUS_TAG(p.status) + ' <small>' + [zeit, team.length ? mehrzahl(team.length, 'Mitarbeiter', 'Mitarbeiter') : ''].filter(Boolean).join(' · ') + '</small></h2>' +
-    standBlock(p) + loeschHinweisPruefung(p) + hinweisKunde(p.kundeId, 'Hinweis') + // die Hinweise der Zentralen stehen in der Tabelle „Prüflisten“
+    standBlock(p) + loeschHinweisPruefung(p) + hinweisKunde(p.kundeId, 'Hinweis') + jahrErinnerung(p, aktiv) + // die Hinweise der Zentralen stehen in der Tabelle „Prüflisten“
     tabsHtml('pruefung', id, [
       { id: 'listen', titel: 'Prüflisten', anz: tabZahl(stand.ist, stand.soll), inhalt: function () { return tabTeil('pruefung:listen', 'Prüflisten', h(stand.text) + ' · ' + PRUEF_TEXT(p), listen()); } },
       ax.n && { id: 'amx', titel: 'AMX', anz: tabZahl(ax.fertig, ax.n), inhalt: function () { return tabTeil('pruefung:amx', 'Rauchansaugsysteme (AMX)', amxStandText(p), amxPruefBereich(p)); } },
@@ -658,7 +661,7 @@ VIEWS.pruefung = function (id, tab) {
           (zu ? '' : tabTeil('pruefung:abschliessen', 'Abschließen', '', '<div class="leiste"><button class="btn abschluss" data-a="pruefungAbschliessen" data-id="' + p.id + '" title="Stand einfrieren: alte Prüfungen und ihre Exporte ändern sich danach nicht mehr">' + ICONS.haken + 'Prüfung abschließen …</button>' + frage('abschliessen') + '<span class="hinweis">Wenn alles geprüft und exportiert ist: friert Melderliste, Haken, Kopf der Prüflisten und die Werte von Akkus und AMX ein.</span></div>')) +
           '<div class="gefahr"><button class="btn loeschen" data-a="pruefungLoeschen" data-id="' + id + '">Prüfung löschen</button></div>';
       } }
-    ].filter(Boolean), tabWahl('pruefung', id, ['listen', ax.n ? 'amx' : '', 'akkus', 'stunden', 'abschluss'].filter(Boolean), tab, pruefungNeu(p) ? 'stunden' : 'listen'), stundenKnopf(p, 'Stundenblatt', zu ? '' : 'primaer'));
+    ].filter(Boolean), aktiv, stundenKnopf(p, 'Stundenblatt', zu ? '' : 'primaer'));
 };
 
 // Prüfliste einer Zentrale für ein Jahr
@@ -694,6 +697,18 @@ function bemFeld(k, wert, aus, zu) {
   return '<div class="bemf' + (zu ? ' gesperrt' : '') + '"' + (zu ? ' title="' + (t || 'Nur ansehen') + '"' : '') + '><span class="bemt">' + bemText(wert, aus) + '</span>' +
     (zu ? '' : '<textarea rows="1" data-bem="' + k + '" title="' + t + '" placeholder="' + h(aus || '') + '" aria-label="Bemerkung">' + h(wert || '') + '</textarea>') + '</div>';
 }
+// Nach einem Haken oder „n.m.“ nur ersetzen, was sich in der Liste geändert hat (1.11.0). Bei langen Listen spart das den größten Teil der Zeit.
+// Gerechnet wird wie beim ganzen Neuzeichnen, das Ergebnis ist darum dasselbe. Ändert sich mehr als Zeilen und Leiste, wird ganz neu gezeichnet.
+let plLetzte = null;
+function plNeuZeichnen() {
+  const alt = plLetzte, tb = $('#main table.pruef tbody'), l = $('#main .plleiste'); if (!alt || alt.hash !== location.hash || !tb || !l) return neuZeichnen();
+  try { VIEWS.pruefliste.apply(null, location.hash.split('/').slice(2).map(decodeURIComponent)); } catch (e) { plLetzte = null; return neuZeichnen(); }
+  const neu = plLetzte; if (neu === alt || neu.rest !== alt.rest || neu.ids !== alt.ids || tb.rows.length !== neu.zeilen.length) return neuZeichnen();
+  const fokus = fokusMerken(), t = document.createElement('template'), hoch = l.offsetHeight;
+  neu.zeilen.forEach(function (x, i) { if (x === alt.zeilen[i]) return; t.innerHTML = x; tb.rows[i].replaceWith(t.content.firstElementChild); });
+  if (neu.leiste !== alt.leiste) { t.innerHTML = neu.leiste; l.replaceWith(t.content.firstElementChild); if ($('#main .plleiste').offsetHeight !== hoch) plMessen(); }
+  statusAnzeigen(); infoGlocke(); fokusZurueck(fokus);
+}
 function geprueftTitel(g) { return !g.pruefung ? '' : g.auto ? 'Kommt aus den gebuchten Stunden. Eigene Eingabe ersetzt den Text.' : 'Von Hand eingetragen. Feld leeren = wieder aus den gebuchten Stunden.'; }
 VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const pr = pruefungId && finde('pruefungen', pruefungId);
@@ -715,7 +730,7 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
   const sortiert = melderSortieren(zeilen), gkl = gruppenKlassen(sortiert), lb = lbGruppen(z);
   const geprueft = {}; [1, 2, 3, 4].forEach(function (n) { geprueft[n] = geprueftFuer(D, z, pj, jahr, n); }); // 1.7.2: aus den gebuchten Stunden
   const kq = pj.quartale[aq] || {}; const kopfText = [['Zeitraum', kq.zeitraum], ['Arbeitsauftrag', kq.arbeitsauftrag], ['Geprüft durch', geprueft[aq].text, geprueftDruck(geprueft[aq])]].map(function (x) { return x[0] + ' <b>' + (x[2] && x[2] !== x[1] ? '<span class="noprint">' + h(x[1]) + '</span><span class="imdruck">' + h(x[2]) + '</span>' : h(x[1] || '–')) + '</b>'; }).join(' · ');
-  return pfadZeile(z.kundeId, [[back, pr ? pruefungKurz(pr) : 'Zentrale']]) + druckFuss([kundeName(z.kundeId), zKuerzel(z), 'Melderprüfliste ' + jahr].filter(Boolean).join(' · ')) +
+  const oben = pfadZeile(z.kundeId, [[back, pr ? pruefungKurz(pr) : 'Zentrale']]) + druckFuss([kundeName(z.kundeId), zKuerzel(z), 'Melderprüfliste ' + jahr].filter(Boolean).join(' · ')) +
     '<h2>Melderprüfliste ' + h(jahr) + ' <small><span class="imdruck">' + h(kundeName(z.kundeId)) + ' · </span>' + h(zKurztitel(z)) + (z.tp ? ' (' + h(z.tp) + ')' : '') + (art ? ' · ' + h(art) + ' ' + aq + '. Quartal' : '') + '</small></h2>' +
     loeschHinweisListe(z) + hinweisKunde(z.kundeId, 'Hinweis Kunde') + hinweisAnzeige(z, 'Hinweis ' + zKuerzel(z), '#/zentrale/' + z.id) +
     (zu ? standZeile(standTitel(pr), 'Nur ansehen und exportieren. Ändern geht nach „Wieder öffnen“ in der <a href="#/pruefung/' + pr.id + '">' + h(prArt(pr)) + '</a>.', '', 'ok') :
@@ -723,19 +738,19 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
       sp ? standZeile(aq + '. Quartal nur zum Ansehen', 'Es gehört zur ' + (eingefroren(sp) ? 'abgeschlossenen ' : '') + '<a href="#/pruefliste/' + z.id + '/' + h(jahr) + '/' + sp.id + '">' + h(pruefungTitel(sp)) + '</a> mit eigenem Stand. Dort ansehen' + (eingefroren(sp) ? ' oder nach „Wieder öffnen“ ändern' : ' und ändern') + '.') : '') +
     klappe('pruefliste:kopf', false, '<b>Prüflisten-Kopf</b> ' + aq + '. Quartal: ' + kopfText, '<table class="qkopf"><thead><tr><th></th>' + ['I.', 'II.', 'III.', 'IV.'].map(function (t, i) { return '<th class="' + (aq === i + 1 ? 'akt' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
       QF.map(function (q) { return '<tr><th>' + q[1] + '</th>' + [1, 2, 3, 4].map(function (n) { const d = pj.quartale[n] || {}; return '<td class="' + (bearb(n) ? 'akt' : 'nurlesen') + '"><input aria-label="' + q[1] + ' ' + n + '. Quartal" data-q="' + id + ':' + jahr + ':' + n + ':' + q[0] + '" value="' + h(q[0] === 'geprueft' ? geprueft[n].text : d[q[0]]) + '"' + (bearb(n) ? (q[0] === 'geprueft' ? (geprueft[n].pruefung ? ' placeholder="noch keine Stunden"' : '') + ' title="' + h(geprueftTitel(geprueft[n])) + '"' : '') : ' readonly tabindex="-1" title="' + (nurLesen ? 'Nur ansehen' : 'Nur das ' + aq + '. Quartal ist bearbeitbar') + '"') + '>' + (q[0] === 'geprueft' ? '<span class="qdruck">' + h(geprueftDruck(geprueft[n])) + '</span>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '</tbody></table>', 'karte plkopf') +
+      '</tbody></table>', 'karte plkopf' + (modus === 'vorschlag' ? ' nurzeile' : ''));
     // 1.6.0: eine Leiste (bleibt beim Scrollen oben): Stand, Quartal, Suche, Filter, Abhaken, Export
-    '<div class="plleiste"><div class="leiste"><span class="plstand" title="' + (st.nm ? 'davon ' + st.nm + ' nicht prüfbar' : '') + '"><span><b>' + aq + '. Quartal:</b> ' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (st.nm ? ' <small>(' + st.nm + ' n.m.)</small>' : '') + '</span><span class="balken"><i style="width:' + (st.soll ? Math.round(st.ist / st.soll * 100) : 0) + '%"></i></span></span>' +
+  const leiste = '<div class="plleiste"><div class="leiste"><span class="plstand" title="' + (st.nm ? (art === QUARTALSWARTUNG ? 'dazu ' : 'davon ') + st.nm + ' nicht prüfbar' : '') + '"><span><b>' + aq + '. Quartal:</b> ' + (st.soll && st.ist >= st.soll ? ICONS.haken : '') + st.ist + ' / ' + st.soll + ' ' + st.einheit + (art === QUARTALSWARTUNG ? ' geprüft' + (st.nm ? ' · ' + st.nm + ' n.m.' : '') : st.nm ? ' <small>(' + st.nm + ' n.m.)</small>' : '') + '</span><span class="balken"><i style="width:' + standProzent(st) + '%"></i></span></span>' +
     (pr ? '' : [1, 2, 3, 4].map(function (n) { return '<button class="btn' + (aq === n ? ' aktivbtn' : '') + '" data-a="quartal" data-id="' + id + '" data-q="' + n + '" aria-pressed="' + (aq === n) + '">' + n + 'Q</button>'; }).join('')) +
     (modus ? plUmschalter(z, pj, pr) : '') +
     suchfeld('p' + id) +
     '<label class="chk"><input type="checkbox" data-filterchk="po' + id + '"' + (nurOffen ? ' checked' : '') + '> ' + (art === 'Inspektion' && modus !== 'vorschlag' ? 'nur Gruppen ohne geprüften Melder' : 'nur offene') + '</label>' +
     (modus === 'vorschlag' && art !== 'Inspektion' ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1" title="Hakt alle angezeigten Melder ab">Alle abhaken</button>' : !modus && art !== 'Inspektion' && !nurLesen ? '<button class="btn" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-v="1">Alle ' + zeilen.length + ' angezeigten abhaken</button>' : '') +
     (nurLesen ? '' : '<button class="btn dezent" data-a="alleHaken" data-id="' + id + '" data-j="' + jahr + '" data-q="' + aq + '" data-art="' + h(art) + '" data-v="0" title="Entfernt Haken und n.m. in ' + aq + 'Q, nur in den angezeigten Zeilen">' + (modus ? 'Zurücksetzen …' : 'Haken in ' + aq + 'Q zurücksetzen …') + '</button>') +
-    '<span class="plrechts">' + (pr ? stundenKnopf(pr, 'Stundenblatt') : '') + '<button class="btn" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '" title="Original-Vorlage">Excel</button><button class="btn" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></span></div></div>' +
-    '<p class="hinweis">' + (modus ? '<span class="noprint"><b>Blau umrandet und „dran“</b> = Vorschlag, ein anderer Melder derselben Gruppe zählt genauso. </span>' : pr && !zu ? '<span class="noprint">Bearbeitbar ist ' + aq + 'Q (' + h(prArt(pr)) + '), die anderen Quartale sind nur zum Ansehen. </span>' : '') + (art === 'Inspektion' ? 'Grüner Streifen und Haken neben der Gruppe = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ = Prüfen nicht möglich, Grund siehe Bemerkung' + (modus ? '<span class="noprint">, dafür rückt der nächste nach</span>' : '') + '.</p>' + (modus === 'vorschlag' ? plMehrTreffer(z, zeilen.length) : '') +
-    sortHinweis() + '<div class="tabwrap seite"><table class="liste pruef"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort']) + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + sortKoepfe(['modul', 'loop', 'adresse'], { adresse: 'Adr.' }) + '<th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>' +
-    sortiert.map(function (r, i) {
+    '<span class="plrechts">' + (pr ? stundenKnopf(pr, 'Stundenblatt') : '') + '<button class="btn" data-a="exportPLxlsx" data-id="' + id + '" data-j="' + jahr + '" title="Original-Vorlage">Excel</button><button class="btn" data-a="exportPLpdf" data-id="' + id + '" data-j="' + jahr + '">PDF</button></span></div></div>';
+  const text = '<p class="hinweis">' + (modus ? PL_TEXT(pr) : (pr && !zu ? '<span class="noprint">Bearbeitbar ist ' + aq + 'Q (' + h(prArt(pr)) + '), die anderen Quartale sind nur zum Ansehen. </span>' : '') + (art === 'Inspektion' ? 'Grüner Streifen und Haken neben der Gruppe = in dieser Gruppe ist schon ein Melder geprüft. Stehen alle Melder einer Gruppe auf „n.m.“, zählt die Gruppe als erledigt. ' : '') + '„n.m.“ = Prüfen nicht möglich, Grund siehe Bemerkung.') + '</p>' + (modus === 'vorschlag' ? plMehrTreffer(z, zeilen.length) : '') +
+    sortHinweis() + '<div class="tabwrap seite"><table class="liste pruef"><thead><tr>' + sortKoepfe(['relais', 'stgrp', 'gruppe', 'melder', 'typ', 'einbau', 'tausch', 'ebene', 'ort']) + [1, 2, 3, 4].map(function (n) { return '<th class="q ' + (aq === n ? 'akt' : '') + '">' + n + 'Q</th>'; }).join('') + sortKoepfe(['modul', 'loop', 'adresse'], { adresse: 'Adr.' }) + '<th>Bemerkung ' + h(jahr) + '</th></tr></thead><tbody>';
+  const reihen = sortiert.map(function (r, i) {
       const hk = pj.haken[r.id] || {}; const g = gruppenSchluessel(r);
       const gOk = art === 'Inspektion' && gruppeOk[g], nmT = nmText(pj, r.id);
       const vorn = !i || gruppenSchluessel(sortiert[i - 1]) !== g;
@@ -746,7 +761,9 @@ VIEWS.pruefliste = function (id, jahr, pruefungId) {
           return '<td class="q ' + (aq === n ? 'akt' : '') + '"><button class="haken' + (dran[r.id] ? ' wahl' : '') + (hk[n] === true ? ' an' : '') + (nm ? ' nm' : '') + '" data-a="haken" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '"' + (nm ? ' title="Prüfen nicht möglich' + (grund ? ': ' + h(grund) : '') + ' – Klick entfernt"' : '') + '>' + (hk[n] === true ? 'x' : nm ? 'n.m.' : '') + '</button>' +
             (aq === n && !hk[n] ? '<button class="nmknopf" data-a="nichtMoeglich" data-id="' + id + '" data-j="' + jahr + '" data-r="' + r.id + '" data-q="' + n + '" title="Prüfen nicht möglich">n.m.</button>' : '') + '</td>'; }).join('') +
         '<td>' + h(r.modul) + '</td><td>' + h(r.loop) + '</td><td>' + h(r.adresse) + '</td><td>' + bemFeld(id + ':' + jahr + ':' + r.id, pj.bem[r.id], r.bemerkung, nurLesen) + (nmT ? '<small class="nmtext" title="' + h(nmT) + '">' + h(nmT) + '</small>' : '') + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+    });
+  plLetzte = { hash: location.hash, rest: oben + text, leiste: leiste, ids: sortiert.map(function (r) { return r.id; }).join(), zeilen: reihen };
+  return oben + leiste + text + reihen.join('') + '</tbody></table></div>';
 };
 
 // Prüfliste: Der Tabellenkopf bleibt direkt unter der festen Leiste stehen (deren Höhe hängt von der Fensterbreite ab). Passt die Tabelle
