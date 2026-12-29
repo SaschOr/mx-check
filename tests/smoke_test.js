@@ -16,7 +16,7 @@ async function zipText(buf) { // alle Texte einer xlsx/zip, auch aus verschachte
     page.on('pageerror', e => log.push('PAGEERROR ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) log.push('CONSOLE ' + m.text()); });
     page.on('dialog', d => d.accept());
-    await H.starten(page, srv, H.lies(name + '.json'));
+    await H.starten(page, srv, H.lies(name + '.json')); await page.evaluate(() => { ui.plModus = 'alle'; }); // die Prüflisten ganz, den Vorschlag prüft quartal_test.js
     const geh = async h => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(80); await H.fensterZu(page); };
     const D = await page.evaluate(() => JSON.parse(JSON.stringify(MXApp.daten)));
     const lebend = k => D[k].filter(x => !x.geloescht);

@@ -100,7 +100,7 @@ function uebKundeWeg(name) { return uebFehlt('Den Kunden „' + name + '“ gibt
 const UEB_PRUEFUNG = [
   function () {
     const name = 'Grundschule Probstadt', k = uebKunde(name); if (!k) return uebKundeWeg(name);
-    const pr = vonKunde('pruefungen', k.id).filter(function (p) { return p.jahr === aktJahr() && p.quartal === aktQuartal(); }), insp = pr.filter(function (p) { return p.art === 'Inspektion'; });
+    const pr = vonKunde('pruefungen', k.id).filter(function (p) { return p.jahr === aktJahr() && p.quartal === aktQuartal(); }), insp = pr.filter(function (p) { return prArt(p) === 'Inspektion'; });
     if (!insp.length) return uebFehlt(pr.length ? 'Du hast eine Wartung angelegt, gefragt ist eine Inspektion.' : 'Bei der Grundschule Probstadt gibt es im laufenden Quartal noch keine Inspektion.');
     const a = uebAuftrag(); if (!a) return uebFehlt('Der Auftrag ' + UEB_NR + ' fehlt noch.');
     const p = insp.find(function (x) { return x.id === a.pruefungId; }); if (!p) return uebFehlt('Der Auftrag ' + UEB_NR + ' gehört noch nicht zur Inspektion der Grundschule in diesem Quartal.');
@@ -170,7 +170,7 @@ const UEB_PRUEFUNG = [
   }
 ];
 function uebRollenlager(k) { return zentralenVon(k.id).find(function (z) { return z.name === 'Rollenlager'; }); }
-function uebOffenePruefung(k, art) { return vonKunde('pruefungen', k.id).filter(function (p) { return p.art === art && !eingefroren(p); }).sort(function (a, b) { return b.jahr - a.jahr || b.quartal - a.quartal; })[0]; }
+function uebOffenePruefung(k, art) { return vonKunde('pruefungen', k.id).filter(function (p) { return prArt(p) === art && !eingefroren(p); }).sort(function (a, b) { return b.jahr - a.jahr || b.quartal - a.quartal; })[0]; }
 function uebAuftrag() { return alle('auftraege').find(function (a) { return String(a.auftragsnummer || '').trim() === UEB_NR; }); }
 async function uebGrundstand() { return JSON.parse(await (await (await (await unterordner('daten')).getFileHandle(UEBUNG_GRUND)).getFile()).text()); }
 // Ein Export steht nicht in den Daten, darum merkt sich die Leiste, dass er geklappt hat. art: ordner, zip oder einzeln

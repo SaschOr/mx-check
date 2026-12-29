@@ -639,7 +639,7 @@ function rolleAusReport(res) {
   return null;
 }
 function zentraleFormular(mitKunde, kid) {
-  return (mitKunde ? feld('Kundenname', '<input id="dKName">') + '<div class="raster2">' + feld('Straße', '<input id="dKStr">') + feld('PLZ', '<input id="dKPlz">') + feld('Ort', '<input id="dKOrt">') + '</div><h4>Erste Brandmeldezentrale (optional)</h4>' : '') +
+  return (mitKunde ? feld('Kundenname', '<input id="dKName">') + '<div class="raster2">' + feld('Straße', '<input id="dKStr">') + feld('PLZ', '<input id="dKPlz">') + feld('Ort', '<input id="dKOrt">') + '</div>' + feld('Prüfungen im Jahr', turnusWahl('', '', 'id="dKTurnus"')) + '<h4>Erste Brandmeldezentrale (optional)</h4>' : '') +
     feld('Technischer Platz', '<input id="dTP" placeholder="6-012345-678-90">') +
     rollenFelder(rolleVorschlag(kid).art, rolleVorschlag(kid).nr, '') +
     feld('Bezeichnung', '<input id="dName" placeholder="z. B. Gaslöschung, Halle 3">') +
@@ -679,7 +679,7 @@ function prueflistenDaten(z, jahr) {
 }
 function stundenDaten(auftraege, titel) {
   const a0 = auftraege[0] || {}, wo = function (z) { return !z.id ? '' : Array.from(new Set([zKuerzel(z), z.name].filter(Boolean))).join(' · '); }; // „UZ1 · Rollenlager“
-  const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: istHauptauftrag(a) ? (wo(z) || a.art || '') : (a.art || '') + (wo(z) ? ' – ' + wo(z) : ''), anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
+  const pos = auftraege.map(function (a) { const z = finde('anlagen', a.zentraleId) || {}; return { id: a.id, zentrale: istHauptauftrag(a) ? (wo(z) || aufArt(a) || '') : (a.art || '') + (wo(z) ? ' – ' + wo(z) : ''), anlage: z.installationsort || z.objekt || '', anlagennummer: z.tp || '', auftragsnummer: a.auftragsnummer || '', vorgabe: a.richtzeit }; });
   const zeiten = []; auftraege.forEach(function (a) { a.zeiten.forEach(function (z) { zeiten.push(Object.assign({}, z, { positionId: a.id })); }); });
   const maIds = []; zeiten.forEach(function (z) { if (maIds.indexOf(z.mitarbeiterId) < 0) maIds.push(z.mitarbeiterId); });
   // auch gelöschte Mitarbeiter, sonst fehlten ihre Stunden in den Summen
@@ -688,7 +688,7 @@ function stundenDaten(auftraege, titel) {
   const beginn = auftraege.map(function (a) { return a.beginn; }).filter(Boolean).sort()[0] || '';
   const ende = auftraege.map(function (a) { return a.ende || a.beginn; }).filter(Boolean).sort().slice(-1)[0] || beginn;
   const tage = arbeitstage(beginn, ende); zeiten.forEach(function (z) { if (tage.indexOf(z.datum) < 0) tage.push(z.datum); }); tage.sort();
-  return { objekt: kundeName(a0.kundeId), art: titel || a0.art, beginn: beginn, ende: ende, positionen: pos, mitarbeiter: mas, zeiten: zeiten, tage: tage };
+  return { objekt: kundeName(a0.kundeId), art: titel || aufArt(a0), beginn: beginn, ende: ende, positionen: pos, mitarbeiter: mas, zeiten: zeiten, tage: tage };
 }
 // Ordner-/Dateinamen: Leerzeichen und Umlaute bleiben, nur in Windows verbotene Zeichen werden ersetzt
 function ordnerName(s, ersatz) { const t = String(s || '').replace(/[\\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 100); return t || ersatz; }
@@ -710,11 +710,11 @@ async function pruefungDateien(p) {
   // 1.9.0: Akku-Blatt einmal je Kunde, neben den Ordnern der Zentralen
   const akku = akkuBlattDaten(p.kundeId, p), an = 'Akku-Blatt_' + jahr;
   if (akku.da) { files.push({ pfad: basisPfad, name: an + '.xlsx', blob: await MXExport.akkuBlattXlsx(akku) }); files.push({ pfad: basisPfad, name: an + '.pdf', blob: MXExport.akkuBlattPdf(akku) }); }
-  return { basis: dateiname(kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + jahr), files: files, ohneMelder: ohne };
+  return { basis: dateiname(kundeName(p.kundeId) + '_' + prArt(p) + '_Q' + p.quartal + '_' + jahr), files: files, ohneMelder: ohne };
 }
 async function stundenPruefungBlob(p) {
   const au = auftraegeDerPruefung(p).alle; if (!au.length) return null;
-  return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + p.art + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, pruefungKurz(p))) };
+  return { name: dateiname('Stundenberechnung_' + kundeName(p.kundeId) + '_' + prArt(p) + '_Q' + p.quartal + '_' + p.jahr) + '.xlsx', blob: await MXExport.stundenXlsx(stundenDaten(au, pruefungKurz(p))) };
 }
 
 // ---------- Benutzer: Wer arbeitet an diesem PC? (1.4.0) ----------

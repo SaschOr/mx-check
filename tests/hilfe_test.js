@@ -10,7 +10,7 @@ const TAG = process.env.MXCHECK_TAG, ORDNER = H.ausgabe('uebung' + (TAG ? '_' + 
   const knoepfe = [...new Set([...JSON.stringify(T).matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1].replace(/\\"/g, '"')))];
   const namen = ['Export von Bernd Muster.json', 'Grundschule Probstadt', 'Holzhandel Erfundingen', 'Kaufhaus Testlingen', 'Anna Beispiel', '123456789'];
   const G = lade('hilfetexte.js').MXCHECK_HILFEGRUPPEN; ok(G.length === 8 && G.every(g => T.some(t => t.gruppe === g[0]) && g[1]) && T.every(t => t.id === 'uebung' || G.some(g => g[0] === t.gruppe)) && T.at(-1).id === 'uebung' && T.at(-1).aufgaben.length === 9, 'Acht Gruppen, jedes Thema steht in einer, dazu der Übungsordner mit neun Aufgaben');
-  const zusammengesetzt = /^\+ (Inspektion|Wartung|Reparaturauftrag|Erweiterungsauftrag|Sonstiger Auftrag)$|^Prüfliste bearbeiten$/; // baut das Programm aus zwei Teilen
+  const zusammengesetzt = /^\+ (Inspektion|Wartung|Quartalswartung|Reparaturauftrag|Erweiterungsauftrag|Sonstiger Auftrag)$|^Prüfliste bearbeiten$/; // baut das Programm aus zwei Teilen
   const fehlt = knoepfe.filter(k => !namen.includes(k) && !zusammengesetzt.test(k) && !quelle.includes(k.replace(/&/g, '&amp;')) && !quelle.includes(k));
   ok(!fehlt.length, knoepfe.length + ' fett gedruckte Beschriftungen gibt es im Programm' + (fehlt.length ? ', es fehlen: ' + fehlt.join(' | ') : ''));
   const bilder = T.map(t => t.bild).filter(Boolean); ok(bilder.every(b => /^data:image\/webp/.test(B[b])) && Object.keys(B).length === bilder.length, bilder.length + ' Bilder vorhanden, keins übrig');

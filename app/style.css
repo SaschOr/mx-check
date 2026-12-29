@@ -204,6 +204,9 @@ details>summary::before{content:"";position:absolute;left:3px;top:calc(.5lh - 4p
 .qkarte.leerq{background:#fafafa;border-style:dashed}
 .qkarte.wartung{border-top:4px solid var(--rot)}
 .qkarte.inspektion{border-top:4px solid var(--blau)}
+.qkarte.quartalswartung{border-top:4px solid #7c3aed}
+.jahrzeile{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:10px 14px}.jahrzeile .balken{width:220px;margin:0}.jahrzeile .hinweis{margin:0}
+.mitw{margin:10px 0 2px}
 .qkarte:hover:not(.leerq){box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .qmehrere{display:flex;flex-direction:column;gap:8px}
 .qtitel{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px}
@@ -793,6 +796,9 @@ dialog:has(.haftet) form{background:inherit}.haftet{position:sticky;bottom:-20px
 .lbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px;margin:4px 0;padding:0;list-style:none;font-size:13px}
 .lbs li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rand)}.labox .lbs li{border-color:var(--pruefen-rand)}.lbs b{flex:none;min-width:42px}.lbs li small{margin-left:auto;color:var(--text2);text-align:right}
 .lbm{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;font-size:12px;line-height:17px;font-weight:600;white-space:nowrap;background:var(--pruefen-bg);color:var(--pruefen-titel);border:1px solid var(--pruefen-rand)}
+.dran{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;font-size:12px;line-height:17px;font-weight:600;background:#e0ecff;color:#1e40af}
+button.haken.wahl.wahl{border:2px solid #2563eb;background:#eff5ff}
+@media print{.dran{display:none}}
 .lbm.blass{background:none;border-color:transparent;color:var(--text3);font-weight:400}
 .latab{max-height:40vh}.latab input{width:100%}.latab td:first-child{width:64px}.latab td:nth-child(3){width:190px}.lahilfe{margin:4px 0 12px;font-size:12px}
 /* DUNKEL-START: Farben für das dunkle Design. Von Hand gepflegt: .github/scripts/darkgen.py liefert nur einen ersten Vorschlag, nie den ganzen Block ersetzen */
@@ -859,6 +865,9 @@ html.dunkel .stdplan{background:#1a2a40;color:#7f99e3}
 html.dunkel .startbox{background:#23262d;border:1px solid #4a4f58}
 html.dunkel .kundenkarte{background:#1c1c1c}
 html.dunkel .qkarte{background:#1c1c1c}
+html.dunkel .qkarte.quartalswartung{border-top-color:#a78bfa}
+html.dunkel .dran{background:#1e3a66;color:#bfdbfe}
+html.dunkel body button.haken.wahl.wahl{border-color:#93c5fd;background:#1b2a44}
 html.dunkel .qkarte.leerq{background:#16171a}
 html.dunkel .tag.offen{background:#4f451e}
 html.dunkel .belastung{background:#2b2b2b}

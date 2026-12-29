@@ -46,6 +46,7 @@ const KAUF = kd('Kaufhaus Testlingen', 'Marktgasse 3', '00303', 'Testlingen', ['
 const HOLZ = kd('Holzhandel Erfundingen KG', 'Spanweg 4', '00404', 'Erfundingen', ['Hanna Holz', 'Geschäftsführung', '000 4040-7']);
 const SCHULE = kd('Grundschule Probstadt', 'Schulstraße 5', '00505', 'Probstadt', ['Heiko Hausmeister', 'Hausmeister', '000 5050-3']);
 const LAGER = kd('Logistikzentrum Ausdenk', 'Rampenring 6', '00606', 'Ausdenk', ['Lars Lager', 'Betriebsleitung', '000 6060-20']);
+const AUTO = Object.assign(kd('Autohaus Vierteljahr GmbH', 'Reihumstraße 14', '00114', 'Quartalingen', ['Volker Viertel', 'Werkstattleitung', '000 1140-4']), { turnus: 'quartal' }); // Quartalswartung (1.11.0)
 // Löschbereiche der Papiermaschine: [Nummer, Bezeichnung, Meldegruppe]; die ersten drei stehen nicht in den Meldertexten
 const LOESCH = [[1, 'Trockenhaube', 302], [2, 'Schaltraum', 303], [3, 'Hydraulikkeller', 304], [4, 'Kabelkanal Nord', 311], [5, 'Kabelkanal Süd', 312], [6, 'Trafo 1', 313], [7, 'Trafo 2', 314], [8, 'Farbküche', 315], [9, 'Lackraum', 316], [10, 'Serverraum', 317], [11, 'Ölkeller', 318], [12, 'Batterieraum', 319]];
 const TEIL1 = [
@@ -61,6 +62,7 @@ const TEIL1 = [
   { k: HOLZ, z: [{ tp: '6-000404-000-04', name: 'Sägehalle', rolle: ['EZ', '1'], r: r5(HOLZ, 'holz_ez1', 'Sägehalle', 1, false, { gruppen: g5000(3, [[11, 'Sägehalle', felder('Sägehalle Achse', 10), WM], [12, 'Spänebunker', felder('Spänebunker Ebene', 4), FM], [13, 'Ausstellung', felder('Ausstellung Feld', 6)], [14, 'Handmelder', ['Tor 1', 'Büro'], HM]]), gw: [{ schiene: 1, modul: 5, linien: [[1, 60, 'Trockenkammer']] }] }) }] },
   { k: SCHULE, z: [{ tp: '6-000505-000-05', name: 'Schulgebäude', rolle: ['EZ', '1'], r: r5(SCHULE, 'schule_ez1', 'Schulgebäude', 1, false, { gruppen: g5000(3, [[1, 'Klassenräume EG', felder('Klassenraum E', 6)], [2, 'Klassenräume OG', felder('Klassenraum O', 6)], [3, 'Aula', felder('Aula Decke', 4)], [4, 'Handmelder', ['Haupteingang', 'Pausenhof', 'Aula'], HM]]) }) }] },
   { k: LAGER, z: [{ tp: '6-000606-000-06', name: 'Halle 1', rolle: ['HZ', '1'], r: r5(LAGER, 'lager_hz1', 'Halle 1', 1, true, { gruppen: g5000(3, [[1, 'Hochregal Gang A', felder('Hochregal A', 14)], [2, 'Hochregal Gang B', felder('Hochregal B', 14)], [3, 'Handmelder Halle 1', ['Tor 1', 'Tor 4', 'Leitstand'], HM]]) }) }, { tp: '6-000606-000-06-001', name: 'Halle 2', rolle: ['UZ', '1'], r: r5(LAGER, 'lager_uz1', 'Halle 2', 2, false, { gruppen: g5000(3, [[21, 'Kommissionierung', felder('Kommissionierung Zone', 10)], [22, 'Ladestation', felder('Ladestation Platz', 5), WM], [23, 'Rolltore', felder('Rolltor Kontakt', 3), MM]]) }) }] },
+  { k: AUTO, z: [{ tp: '6-000114-000-14', name: 'Autohaus', rolle: ['EZ', '1'], r: r5(AUTO, 'autohaus_ez1', 'Autohaus', 1, false, { gruppen: g5000(3, [[1, 'Ausstellung', felder('Ausstellung Feld', 12)], [2, 'Werkstatt', felder('Werkstatt Platz', 8), WM], [3, 'Teilelager', felder('Teilelager Regal', 8)], [4, 'Büros', felder('Büro', 4)], [5, 'Handmelder', ['Eingang', 'Werkstatttor', 'Hof', 'Teilelager'], HM]]), sg: [{ schiene: 1, modul: 5, linien: [[1, 70, 'Rauchabzug Werkstatt'], [2, 71, 'Rolltor Teilelager']] }] }) }] },
 ];
 const LEUTE1 = [['Anna', 'Beispiel', 'AB'], ['Bernd', 'Muster', 'BM'], ['Carla', 'Probe', 'CP'], ['Dieter', 'Vorlage', 'DV'], ['Emil', 'Entwurf', 'EE'], ['Frieda', 'Fiktiv', 'FF']];
 
@@ -89,6 +91,7 @@ const HINWEISE = {
   [HOLZ.name]: ['Beispiel: Inspektion angelegt, aber noch nicht begonnen (blauer Streifen).', { Sägehalle: 'Zeigt: Einzelzentrale FMZ 5000 mit einer Grenzwertlinie. Akkus eingetragen, aber noch nie gemessen.' }],
   [SCHULE.name]: ['Beispiel: keine Prüfung in diesem Quartal (grauer Streifen), aber ein offener Erweiterungsauftrag ohne Prüfung.', { Schulgebäude: 'Zeigt: kleine Einzelzentrale. Es sind noch keine Akkus eingetragen.' }],
   [LAGER.name]: ['Beispiel: Hier arbeiten nur Dieter, Emil und Frieda. Benutzer: Frieda Fiktiv wählen. Mit „Nur meine Kunden“ im Hauptmenü bleibt nur dieser Kunde übrig; bei Anna Beispiel ist er ausgeblendet.', { 'Halle 1': 'Zeigt: begonnene Inspektion.', 'Halle 2': 'Zeigt: begonnene Inspektion, zweiter Auftrag. Bei der Ladestation fehlen die Einbaudaten. Die Module der Gruppe „Rolltore“ werden nie getauscht: In den Einstellungen unter „Meldertypen“ auf „kein Tausch“ stellen.' }],
+  [AUTO.name]: ['Beispiel: Quartalswartung. Jeder Melder ist einmal im Jahr dran, verteilt auf vier Termine. Die Einstellung steht im Tab „Kundendaten“ bei „Prüfungen im Jahr“.', { Autohaus: 'Zeigt: Die Prüfliste schlägt vor, wer in diesem Quartal dran ist. Mit „Alle“ siehst du die ganze Liste.' }],
   [STAHL.name]: ['Sonderfall: viele Kollegen, gleicher Nachname und gleiches Kürzel (Karl und Klara Doppel, beide KD; Max und Mia, beide MT), überschneidende Zeiten, Pause nur beim ersten Auftrag des Tages, Planung mit leeren Wochen, eine abgeschlossene Inspektion im letzten Quartal. Benutzer: Eddi Eintag wählen. Eine einzige Buchung genügt, damit dieser Kunde unter „Nur meine Kunden“ im Hauptmenü steht, und zwar als einziger. Benutzer: Karl Doppel wählen, danach Klara Doppel. Beide haben KD im Dateinamen vom Datenexport.', { Werktor: 'Zeigt: Grenzwertlinie mit 4 Meldern, Linie ohne Text, Richtzeit überschritten. Im Stundenblatt hat Mia Traumann letzte Woche am Mittwoch „99:99“ stehen: Das Feld ist rot, und die Zeit zählt nicht mit.', Schweißerei: 'Zeigt: zehn Kollegen bei „Geprüft durch“ (Kürzel im Export), ganze Gruppe „n.m.“, „n.m.“ ohne Grund. Nach der letzten Inspektion kam ein Melder dazu; im abgeschlossenen Stand darf er nicht auftauchen.', Lackiererei: 'Zeigt: Eddi Eintag war nur einen Tag und nur an dieser Zentrale da. Reparatur mit Nachteinsatz ohne Prüfung.' }],
   [LANG.name]: ['Sonderfall: sehr lange Texte in Name, Ort, Ansprechpartner, Meldertext und Bemerkung. Benutzer: Lara-Sophie Langname-Beispielhausen wählen, um einen langen Namen oben im Kopf zu sehen. ' + 'Dieser Hinweis ist absichtlich lang, damit man sieht, wie der Kasten umbricht. '.repeat(5).trim(), { [TEIL2[1].z[0].name]: 'Zeigt: langer Zentralenname, lange Bemerkung im Export, Melder ohne Text. AMX mit eigenem Typ, langem Ort und langer Bemerkung.' }],
   [KNIFFLIG.name]: ['Sonderfall: schwierige Reports, dazu eine fertige und eine nicht begonnene Prüfliste.', { 'Knifflig 5000': 'Zeigt: mehrere Schienen, Artikelnummer mit Bindestrich, umbrochener Meldertext, Aktoren.', 'Knifflig 6000': 'Zeigt: Loops auf zwei Schienen, Ein- und Ausgang in einem Teilnehmer.', 'Löschbereich ohne TP': 'Zeigt: Rolle „Sonstige“ mit eigenem Kürzel, Technischer Platz fehlt. Löschbereiche in den Meldertexten ohne Bezeichnung.' }],
@@ -103,6 +106,7 @@ const HINWEISE = {
 const LEUTE2 = [['Karl', 'Doppel', 'KD'], ['Klara', 'Doppel', 'KD'], ['Max', 'Testmann', 'MT'], ['Mia', 'Traumann', 'MT'], ['Stefan', 'Beispielmann', 'SB'], ['Stephan', 'Beispielmann', 'SBE'], ['Gustav', 'Grenzfall', 'GG'], ['Hilde', 'Hinweis', 'HH'], ['Ingo', 'Inaktiv', 'II', false], ['Jana', 'Jubel', 'JJ'], ['Lara-Sophie', 'Langname-Beispielhausen', 'LL'], ['Olaf', 'Ohnekürzel', ''], ['Eddi', 'Eintag', 'ET']];
 
 // ---------- läuft auf den Rohdaten: Prüfungen, Aufträge, Zeiten ----------
+const QW = 'Quartalswartung'; // gespeichert als Inspektion mit turnus 'quartal', siehe app/js/quartal.js
 function bauer(D, vor, abNr) {
   let nr = abNr, lfd = 0; const T = Date.now(), id = p => vor + '-' + p + '-' + String(++lfd).padStart(4, '0');
   const zst = (von, bis, p) => { const m = x => +x.slice(0, 2) * 60 + +x.slice(3); return Math.round((m(bis) - m(von) - p) / 60 * 100) / 100; };
@@ -112,12 +116,13 @@ function bauer(D, vor, abNr) {
     auftrag(kunde, z, p, art, text, richt, status, von, bis, ohneNr) { const a = { id: id('a'), kundeId: B.k(kunde).id, zentraleId: z ? z.id : '', pruefungId: p ? p.id : '', auftragsnummer: ohneNr ? '' : String(++nr), beschreibung: text, art, richtzeit: String(richt), beginn: von || (p && p.beginn) || '', ende: bis || (p && p.ende) || '', status, notiz: '', mitarbeiter: [], zeiten: [], geaendert: T }; D.auftraege.push(a); return a; },
     // anteil: 0..1 der Melder (Wartung) bzw. Gruppen (Inspektion), die abgehakt sind; Liste = je Zentrale verschieden
     pruefung(kunde, n, art, status, von, bis, team, richt, anteil) {
-      const { jahr, q } = qj(n), p = { id: id('p'), kundeId: B.k(kunde).id, jahr, quartal: q, art, status: 'offen', beginn: von, ende: bis, notiz: '', mitarbeiter: team.map(B.ma), geaendert: T }; D.pruefungen.push(p); if (status === 'abgeschlossen') p.einfrieren = bis;
+      const { jahr, q } = qj(n), p = { id: id('p'), kundeId: B.k(kunde).id, jahr, quartal: q, art: art === QW ? 'Inspektion' : art, turnus: art === QW ? 'quartal' : undefined, status: 'offen', beginn: von, ende: bis, notiz: '', mitarbeiter: team.map(B.ma), geaendert: T }; D.pruefungen.push(p); if (status === 'abgeschlossen') p.einfrieren = bis;
       p.auf = B.zs(kunde).map((z, zi) => {
         const pj = z.pruefjahre[jahr] = z.pruefjahre[jahr] || { quartale: {}, haken: {}, bem: {}, nmGrund: {} }, t = Array.isArray(anteil) ? anteil[zi] : anteil;
         let l = z.melder; if (art === 'Inspektion') { const g = {}; z.melder.forEach(r => { const s = r.gruppe !== '' ? 'g' + r.gruppe : r.id; (g[s] = g[s] || []).push(r); }); l = Object.values(g).map(x => x[(Q0 + n) % x.length]); }
+        if (art === QW) { const g = {}; l = z.melder.filter(r => { const s = r.gruppe !== '' ? 'g' + r.gruppe : r.id; g[s] = (g[s] || 0) + 1; return r.gruppe === '' || g[s] % 4 === q % 4; }); } // je Gruppe ein Viertel, Steuergruppen jedes Mal
         l.slice(0, Math.round(l.length * t)).forEach(r => { (pj.haken[r.id] = pj.haken[r.id] || {})[q] = true; });
-        return B.auftrag(kunde, z, p, art, art + ' Q' + q + ' ' + jahr, Array.isArray(richt) ? richt[zi] : richt, status === 'abgeschlossen' ? 'abgeschlossen' : (t ? 'in Arbeit' : 'geplant')); });
+        return B.auftrag(kunde, z, p, p.art, art + ' Q' + q + ' ' + jahr, Array.isArray(richt) ? richt[zi] : richt, status === 'abgeschlossen' ? 'abgeschlossen' : (t ? 'in Arbeit' : 'geplant')); });
       return p; },
     nm(z, p, i, grund) { const pj = z.pruefjahre[p.jahr], r = z.melder[i]; (pj.haken[r.id] = pj.haken[r.id] || {})[p.quartal] = 'nm'; pj.nmGrund[r.id + '_' + p.quartal] = grund; },
     bem(z, p, i, text) { z.pruefjahre[p.jahr].bem[z.melder[i].id] = text; },
@@ -142,7 +147,7 @@ function bauer(D, vor, abNr) {
 }
 
 function teil1(D) {
-  const B = bauer(D, 'bsp', 900000100); const [P, K, KA, HO, SC, LO] = TEIL1.map(x => x.k.name);
+  const B = bauer(D, 'bsp', 900000100); const [P, K, KA, HO, SC, LO, AU] = TEIL1.map(x => x.k.name);
   [P, K, KA, HO, SC, LO].forEach((n, i) => B.zs(n).forEach((z, zi) => B.einbau(z, () => vorJahren([6, 3, 5, 8, 4, 2][i] - (zi % 2), 3 + zi))));
   { const z = B.zs(P)[2]; B.einbau(z, i => i < 6 ? vorJahren(11, 5) : i < 12 ? vorJahren(10, 12) : vorJahren(4, 6)); } // Verwaltung: Tausch fällig / bald fällig
   // Vergangene Prüfungen: gleichmäßig abgeschlossen, damit Kundenblatt und „vergangene Jahre“ gefüllt sind
@@ -166,6 +171,9 @@ function teil1(D) {
   B.pruefung(HO, 0, 'Inspektion', 'offen', wo(1), wo(1, 1), [1, 2], 6, 0);
   r = B.auftrag(SC, B.zs(SC)[0], null, 'Erweiterung', 'Drei Melder in der neuen Mensa ergänzen', 12, 'in Arbeit', wo(-1), wo(2)); B.buche(r, 1, wo(-1, 4), '08:00', '14:30');
   const l = B.pruefung(LO, 0, 'Inspektion', 'offen', wo(-1), wo(0, 1), [4, 5], 8, 0.6); B.buche(l.auf[0], 5, wo(-1), '07:00', '14:30'); B.buche(l.auf[1], 5, wo(-1, 1), '07:00', '11:00', 0);
+  // Autohaus: Quartalswartung reihum, vier Termine abgeschlossen, der laufende halb fertig, ein Melder nicht möglich
+  B.einbau(B.zs(AU)[0], () => vorJahren(3, 5)); [-4, -3, -2, -1].forEach(n => alt(AU, n, QW, [1, 2], 5));
+  const au = B.pruefung(AU, 0, QW, 'offen', wo(-1), wo(0, 1), [0, 1], 5, 0.4); B.buche(au.auf[0], 1, wo(-1), '07:30', '09:30', 0); B.nm(B.zs(AU)[0], au, B.zs(AU)[0].melder.findIndex(r => String(r.gruppe) === '3' && +r.melder === qj(0).q + 4), 'Regal zugestellt');
   // Akkus: Pforte und Rollenlager wie im Betrieb, Verwaltung reicht nicht für 30 h, Papiermaschine frisch getauscht, dazu bewusst Lücken
   const vorher = (kunde, n) => { const { jahr, q } = qj(n); return D.pruefungen.find(x => x.kundeId === B.k(kunde).id && x.jahr === jahr && x.quartal === q); }, w = vorher(P, -3), [zp, zr, zv, zm] = B.zs(P), nt = 'Testnetzteil 24 V / ';
   B.vers(zp, 'Zentrale', { ah: 45, einbau: vorJahren(3, 1), netzteil: nt + '5 A' }, [[w, 745, 935], [p, 750, 940]]);
