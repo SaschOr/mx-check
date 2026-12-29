@@ -152,6 +152,11 @@ function nichtGeprueft(kid, jahr) {
   return aus;
 }
 function melderName(r) { const k = gruppenSchluessel(r); return k[0] === 'S' ? 'Stgrp ' + r.stgrp : k[0] === 'R' ? 'Relais ' + r.relais : [r.gruppe, r.melder].filter(function (x) { return x !== '' && x != null; }).join('/') || '–'; }
+// Prüfliste des Jahres: am liebsten die offene Prüfung, dort lässt sich gleich abhaken, sonst die letzte mit dieser Zentrale
+function jahrListe(prs, zid, jahr) {
+  const l = prs.filter(function (p) { return !p.stand || standEintrag(p, zid); }), p = l.find(function (p) { return !eingefroren(p); }) || l[0];
+  return '#/pruefliste/' + zid + '/' + jahr + (p ? '/' + p.id : '');
+}
 VIEWS.nichtgeprueft = function (kid, wahlJahr) {
   const k = finde('kunden', kid); if (!k || k.geloescht) return '<p>Kunde nicht gefunden.</p>';
   const jahr = Number(wahlJahr) || aktJahr(), x = nichtGeprueft(kid, jahr), start = x.prs.length ? ersterTermin({ kundeId: kid, jahr: jahr, quartal: 4 }) : 1; ui.jahr[kid] = jahr;
@@ -163,24 +168,27 @@ VIEWS.nichtgeprueft = function (kid, wahlJahr) {
       (start > 1 ? '<p class="hinweis">Die erste Prüfung in MX Check war im ' + start + '. Quartal ' + jahr + '. Was davor geprüft wurde, steht hier nicht.</p>' : '') +
       '<table class="liste avz ngp"><thead><tr><th>Gruppe/Melder</th><th>Typ</th><th>Ort</th>' + [1, 2, 3, 4].map(function (q) { return '<th class="q">' + q + 'Q</th>'; }).join('') + '<th>Grund</th></tr></thead><tbody>' +
       x.zentralen.map(function (e) {
-        return '<tr class="zkopf"><td colspan="8"><a href="#/zentrale/' + e.z.id + '">' + h(zKurztitel(e.z)) + '</a></td></tr>' + e.l.map(function (m) {
+        return '<tr class="zkopf"><td colspan="8"><a href="' + jahrListe(x.prs, e.z.id, jahr) + '" title="Prüfliste ' + jahr + ' öffnen">' + h(zKurztitel(e.z)) + '</a></td></tr>' + e.l.map(function (m) {
           return '<tr><td class="nowrap"><b>' + h(melderName(m.r)) + '</b></td><td>' + h(m.r.typ) + '</td><td>' + h(m.r.ort) + '</td>' + [1, 2, 3, 4].map(function (q) { return '<td class="q"><span class="haken fix' + (m.w[q] === 'nm' ? ' nm">n.m.' : '">') + '</span></td>'; }).join('') +
             '<td>' + (h(m.g.text) || '<span class="hinweis">' + (laeuft ? 'noch offen' : 'kein Grund eingetragen') + '</span>') + '</td></tr>'; }).join('');
       }).join('') + '</tbody></table>');
 };
 
 // ---------- Erinnerung: im Jahr einmal Akkus messen und AMX-Filter tauschen ----------
-// Bei jeder offenen Prüfung, bis es im Jahr einmal eingetragen ist. Ein Eintrag zählt zum Jahr seiner Prüfung, ohne Prüfung zum Jahr des Datums.
+// Solange die Prüfung offen ist, bis es im Jahr einmal eingetragen ist. Ein Eintrag zählt zum Jahr seiner Prüfung, ohne Prüfung zum Jahr des Datums.
 function eintragJahr(m) { const p = m.pruefungId && finde('pruefungen', m.pruefungId); return p ? p.jahr : Number(String(m.datum || '').slice(0, 4)); }
 function akkusOhneMessung(p) { return akkuZentralen(p).reduce(function (l, z) { return l.concat(versorgungen(z).filter(function (v) { return !(v.messungen || []).some(function (m) { return !messungLeer(m) && eintragJahr(m) === p.jahr; }); })); }, []).length; }
 // Rohre einer AMX, deren Filter im Jahr noch nicht getauscht ist
 function amxFilterOffen(a, jahr) { return amxRohre(a).filter(function (r, i) { return !amxEintraege(a).some(function (m) { return !m.nm && m['filter' + (i + 1)] && eintragJahr(m) === jahr; }); }).length; }
+// Bei 3 Inspektionen + 1 Wartung gehört beides zur Wartung, bei der Quartalswartung zu jedem Termin
+function jahrPflicht(p) { return prArt(p) !== 'Inspektion'; }
 function jahrErinnerung(p, tab) {
-  if (eingefroren(p)) return '';
-  const box = function (ziel, titel, text, knopf) { return tab === ziel ? '' : '<div class="hinweisbox einzeilig pruefen erinnerung"><b>' + titel + '</b><span>' + text + '</span><a class="btn klein" data-tab="' + ziel + '" href="#/pruefung/' + p.id + '/' + ziel + '">' + knopf + '</a></div>'; };
-  const ak = akkusOhneMessung(p), n = akkuPruefStand(p).n, ax = amxAlle(p).filter(function (x) { return amxFilterOffen(x.a, p.jahr); }).map(function (x) { return amxName(x.a); }), alleAx = amxStand(p).n;
-  return (ak ? box('akkus', 'Akkus ' + p.jahr + ' noch messen', ak + ' von ' + mehrzahl(n, 'Versorgung', 'Versorgungen') + (ak === 1 ? ' hat' : ' haben') + ' in diesem Jahr noch keine Messwerte.', 'Zu den Akkus') : '') +
-    (ax.length ? box('amx', 'AMX-Filter ' + p.jahr + ' noch tauschen', ax.length > 4 ? ax.length + ' von ' + alleAx + ' AMX sind noch offen.' : h(ax.join(', ')) + (ax.length === 1 ? ' ist' : ' sind') + ' noch offen.', 'Zu den AMX') : '');
+  if (eingefroren(p) || !jahrPflicht(p)) return '';
+  const l = [], teil = function (ziel, text, knopf) { l.push({ text: text, knopf: '<a class="btn klein" data-tab="' + ziel + '" href="#/pruefung/' + p.id + '/' + ziel + '">' + knopf + '</a>' }); };
+  const ak = akkusOhneMessung(p), ax = amxAlle(p).filter(function (x) { return amxFilterOffen(x.a, p.jahr); }).map(function (x) { return x.a.nr; });
+  if (ak && tab !== 'akkus') teil('akkus', 'Akkus messen (' + ak + ' von ' + akkuPruefStand(p).n + ')', 'Zu den Akkus');
+  if (ax.length && tab !== 'amx') teil('amx', 'AMX-Filter tauschen (' + (ax.length > 4 ? ax.length + ' von ' + amxStand(p).n : 'AMX ' + h(ax.join(', '))) + ')', 'Zu den AMX');
+  return l.length ? '<div class="hinweisbox einzeilig pruefen erinnerung"><b>' + p.jahr + ' noch offen</b><span>' + l.map(function (x) { return x.text; }).join(' · ') + '</span><span class="knoepfe">' + l.map(function (x) { return x.knopf; }).join('') + '</span></div>' : '';
 }
 
 // ---------- Kundendaten und „Neue Prüfung“ ----------
