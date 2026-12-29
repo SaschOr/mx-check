@@ -1,3 +1,2 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Seite "Nicht geprüft": alle Melder, die im Jahr nicht dran waren, mit Grund.
-- Danach: Mängelliste.
+- Mängelliste: Mängel in der Prüfliste notieren und offen halten, bis sie behoben sind.

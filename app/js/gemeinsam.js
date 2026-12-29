@@ -15,6 +15,8 @@ function mitFrist(arbeit, ms, text) {
   let t; const zeit = new Promise(function (res, rej) { t = setTimeout(function () { const e = new Error(text); e.name = 'TimeoutError'; rej(e); }, ms); });
   return Promise.race([arbeit, zeit]).finally(function () { clearTimeout(t); });
 }
+// Je MB eine Sekunde mehr (1.11.0): Eine große Datei auf einem langsamen Stick galt sonst nach 15 s als „nicht erreichbar“
+function dateiFrist(groesse) { return 15000 + Math.round(groesse / 1e6) * 1000; }
 function dateiStandSetzen(hd, f, text) { Object.assign(DATEI_STAND, { hd: hd, lm: f ? f.lastModified : 0, size: f ? f.size : -1, seit: Date.now(), sicher: false, text: text }); }
 // Liefert null, wenn die Datei unverändert ist, sonst { hd, f, text }. Wird die Datei gerade geschrieben, mehrere Versuche
 // (beimWarten: einmal vor der ersten Pause, z. B. Kopie im Browser).
@@ -24,7 +26,7 @@ async function dateiNachsehen(ganz, beimWarten) {
     try {
       const f = await mitFrist(hd.getFile(), 15000, 'Zeitüberschreitung beim Lesen'), gleich = S.hd === hd && f.lastModified === S.lm && f.size === S.size;
       if (gleich && S.sicher && !ganz) return null;
-      const text = await mitFrist(f.text(), 15000, 'Zeitüberschreitung beim Lesen');
+      const text = await mitFrist(f.text(), dateiFrist(f.size), 'Zeitüberschreitung beim Lesen');
       if (S.hd !== hd || text !== S.text) return { hd: hd, f: f, text: text };
       if (gleich) S.sicher = Date.now() - S.seit > 3000; else dateiStandSetzen(hd, f, text);
       return null;

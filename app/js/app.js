@@ -174,7 +174,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.11.0-vorab.1';
+const VERSION = '1.11.0-vorab.2';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -384,7 +384,14 @@ const alle = function (k) { return (D[k] || []).filter(function (x) { return !x.
 const finde = function (k, id) { return (D[k] || []).find(function (x) { return x.id === id; }); };
 function touch(rec) { if (rec) rec.geaendert = Date.now(); speichern(); }
 let aenderungNr = 0; // zählt Änderungen, damit eine Eingabe während des Speicherns nicht als gespeichert gilt
-function speichern() { typenVergessen(); dirty = true; aenderungNr++; nachZahl = 0; statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 500); }
+// 1.11.0: Eine große Datendatei zu schreiben dauert spürbar. Darum wartet MX Check bei ihr, bis 2,5 s nichts mehr geändert wurde, damit zügiges
+// Abhaken nicht hakt, aber höchstens 15 s. Kleine Dateien (fast alle) speichern wie bisher nach 0,5 s.
+const GROSSE_DATEI = { ab: 5e6, ruhe: 2500, hoechstens: 15000 };
+let datenGroesse = 0, wartetSeit = 0;
+function speicherPause() { return datenGroesse < GROSSE_DATEI.ab ? 500 : Math.max(0, Math.min(GROSSE_DATEI.ruhe, wartetSeit + GROSSE_DATEI.hoechstens - Date.now())); }
+function speichern() { typenVergessen(); dirty = true; aenderungNr++; nachZahl = 0; wartetSeit = wartetSeit || Date.now(); statusAnzeigen(); clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, speicherPause()); }
+// Fenster verdeckt oder geschlossen: nicht mehr warten
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && D && wartetSeit && !saving) jetztSpeichern(); });
 // 1.4.3: Die Kopie im Browser liegt in IndexedDB (viel Platz) statt in localStorage (ca. 5 MB, geteilt von allen
 // MX-Check-Ordnern eines PCs). Ohne Datendatei ist sie der einzige Speicherort, mit Datendatei die Zwischenablage,
 // falls die Datei gerade nicht erreichbar ist (Stick abgezogen, Netzlaufwerk weg).
@@ -409,7 +416,7 @@ async function browserKopieLesen() {
 }
 async function dateiSchreibenMitFrist(json) {
   if (SICH_TEST.dateiStoerung) { const e = new Error('simuliert: Datei nicht gefunden'); e.name = 'NotFoundError'; throw e; }
-  const hd = fileHandle, schreiben = function () { return mitFrist((async function () { const w = await hd.createWritable(); await w.write(json); await w.close(); })(), 15000, 'Zeitüberschreitung beim Schreiben'); };
+  const hd = fileHandle, schreiben = function () { return mitFrist((async function () { const w = await hd.createWritable(); await w.write(json); await w.close(); })(), dateiFrist(json.length), 'Zeitüberschreitung beim Schreiben'); };
   // 1.8.0: ein zweiter Versuch, falls ein anderer PC die Datei gerade in dem Moment offen hat
   try { await schreiben(); } catch (e) { if (/^(NotFoundError|TimeoutError|NotAllowedError)$/.test(e.name)) throw e; await warten(400); await schreiben(); }
   dateiStandSetzen(hd, await hd.getFile().catch(function () { return null; }), json);
@@ -420,7 +427,7 @@ async function jetztSpeichern(o) {
   const ersetzen = !!(o && o.ersetzen);
   if (ersetzen) while (saving) await warten(50);
   if (saving) { clearTimeout(saveTimer); saveTimer = setTimeout(jetztSpeichern, 300); return; }
-  saving = true; let leseFehler = null;
+  clearTimeout(saveTimer); wartetSeit = 0; saving = true; let leseFehler = null;
   if (modus === 'datei' && fileHandle && !ersetzen && !SICH_TEST.dateiStoerung) {
     const hd = fileHandle, d0 = D; let neu = null;
     try { neu = await dateiNachsehen(OFFEN.andere.length > 0, function () { return browserKopieSchreiben(JSON.stringify(D)); }); } catch (e) { leseFehler = e; }
@@ -428,7 +435,7 @@ async function jetztSpeichern(o) {
     if (neu) dateiStandDazu(neu);
   }
   const nr = aenderungNr; D.meta.gespeichert = new Date().toISOString();
-  const json = JSON.stringify(D); zuletztGesehen = json;
+  const json = JSON.stringify(D); zuletztGesehen = json; datenGroesse = json.length;
   const browserOk = await browserKopieSchreiben(json);
   SICH_STATUS.lsZuGross = !browserOk;
   try { if (window.BroadcastChannel) kanal().postMessage(json); } catch (e) { /* egal */ }
@@ -463,7 +470,7 @@ function dateiWiederDa() {
   kvSet(IDB_UNGESP, null).catch(function () {});
   toast('Wieder verbunden – alle Änderungen gespeichert.', 'ok');
 }
-window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', function (e) { if (dirty) { if (D && wartetSeit && !saving) jetztSpeichern(); e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- Mehrere Fenster/Tabs gleichzeitig (1.0.2) ----------
 // Ist MX Check in zwei Tabs/Fenstern offen, hielt bisher jeder Tab seinen eigenen Stand: Anzeigen (z. B. Ist/Rest im

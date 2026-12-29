@@ -13,7 +13,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `smoke_test.js` | alle Ansichten und Exporte, Zusammenführen, Migration aus dem Format von 1.0.4 |
 | `export_test.js` | Prüfliste als Excel und PDF im Detail, Beschriftung der Planung, „Jetzt sichern“ ohne Zugriff auf den zweiten Ort |
 | `stand_test.js` | Prüfung abschließen, wieder öffnen, Haken abgleichen |
-| `quartal_test.js` | Quartalswartung: Verteilung auf vier Termine, ausgefallener Termin, „n.m.“, Einstieg mitten im Jahr, Vorschlag bei Inspektionen über die Jahre, Umstellen beim Kunden, Prüfliste, Ausdruck, Abgleich |
+| `quartal_test.js` | Quartalswartung: Verteilung auf vier Termine, ausgefallener Termin, „n.m.“, Einstieg mitten im Jahr, Vorschlag bei Inspektionen über die Jahre, Umstellen beim Kunden, Prüfliste, Ausdruck, „Nicht geprüft“, Erinnerung an Akkus, Abgleich |
 | `geprueft_test.js` | „Geprüft durch“ aus den gebuchten Stunden, Handeingabe, Abschließen, Import, alte Daten, Kürzel in Excel und PDF |
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |

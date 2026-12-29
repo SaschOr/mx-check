@@ -47,6 +47,8 @@ function gruppenListe(z) {
 }
 // Quartalswartung, „reihum“: Was im Jahr noch fehlt, wird vor jedem Termin auf die übrigen Termine verteilt, mindestens ein Melder je Gruppe.
 // Reste gehen von Gruppe zu Gruppe weiter, damit nicht jede kleine Gruppe aufrundet. dran = noch offen und heute vorgeschlagen.
+// Im 4. Quartal gibt es keinen späteren Termin: Wer im Jahr noch fehlt, bleibt dran, bis er selbst abgehakt oder „n.m.“ ist.
+// ist / soll zählen ohne „n.m.“ (nm). Rückt für einen Ausgelassenen niemand nach, fällt er aus der Gesamtzahl.
 // nurZahl: ohne Reihenfolge, für den Stand auf Karten und in Tabellen
 function quartalsVorschlag(z, p, nurZahl) {
   const q = p.quartal, t = 5 - q, start = ersterTermin(p), haken = (z.pruefjahre[String(p.jahr)] || {}).haken || {}, wert = function (x, n) { return (haken[x.r.id] || {})[n]; };
@@ -61,13 +63,14 @@ function quartalsVorschlag(z, p, nurZahl) {
     });
     const offen = Math.max(0, n - Math.max(Math.floor(n * (start - 1) / 4), vor) - seit); let soll = Math.max(je, Math.floor(offen / t));
     if (!je || offen > t) { rest += offen % t / t; if (rest > .999) { soll++; rest--; } }
-    const ab = g.r.filter(function (x) { return wert(x, q) === true; }).length;
+    let ab = 0, neuAb = 0; g.r.forEach(function (x) { if (wert(x, q) !== true) return; ab++; let schon = false; for (let i = 1; i < q; i++) if (wert(x, i) === true) schon = true; if (!schon) neuAb++; });
+    let ist = Math.min(q === 4 && offen ? neuAb : ab, soll);
     const nm = function (x) { for (let i = 1; i < q; i++) if (wert(x, i) === 'nm') return 0; return 1; };
     const reihe = function (l) { return nurZahl ? l : l.map(function (x) { return [nm(x), bisher(x.r), x.i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[3]; }); };
-    let neu = reihe(fehlt).slice(0, Math.max(0, soll - ab));
-    if (ab + neu.length < je) neu = reihe(da).slice(0, 1); // im Jahr schon alle geprüft: trotzdem einer je Termin
+    let neu = reihe(fehlt).slice(0, soll - ist);
+    if (ist + neu.length < je) { if (ab) ist = 1; else neu = reihe(da).slice(0, 1); } // im Jahr schon alle geprüft: trotzdem einer je Termin
     neu.forEach(function (x) { aus.dran[x.r.id] = true; });
-    aus.soll += soll; aus.ist += soll - neu.length;
+    aus.soll += ist + neu.length; aus.ist += ist;
   });
   return aus;
 }
@@ -101,6 +104,12 @@ function plMehrTreffer(z, gezeigt) {
   const n = z.melder.filter(function (r) { return filterPasst(melderSuchfelder(r), f); }).length - gezeigt;
   return n > 0 ? '<p class="hinweis noprint">Die Suche zeigt nur den Vorschlag. <button type="button" class="btn klein" data-a="uiWahl" data-feld="plModus" data-v="alle">' + mehrzahl(n, 'weiteren Treffer', 'weitere Treffer') + ' unter „Alle“ zeigen</button></p>' : '';
 }
+// Erklärung über der Prüfliste. Auf Papier steht nur, was dort zu sehen ist.
+function PL_TEXT(p) {
+  const qw = prArt(p) === QUARTALSWARTUNG;
+  return '<span class="noprint"><b>Blau umrandet</b> = Vorschlag, ' + (qw && p.quartal === 4 ? 'im 4. Quartal bleibt dran, wer ' + p.jahr + ' noch fehlt. ' : 'ein anderer Melder der Gruppe zählt genauso. ') + (qw ? '' : 'Grüner Haken = Gruppe erledigt. ') +
+    '„n.m.“ = Prüfen nicht möglich, der nächste rückt nach.</span><span class="imdruck">' + (qw ? '' : 'Haken neben der Gruppe = Gruppe erledigt. ') + '„n.m.“ = Prüfen nicht möglich, Grund siehe Bemerkung.</span>';
+}
 function PRUEF_TEXT(p) {
   const a = prArt(p); if (a === 'Wartung') return 'Wartung: alle Melder prüfen';
   if (a === QUARTALSWARTUNG) return 'MX Check schlägt die Melder vor, zuerst die, die ' + p.jahr + ' noch fehlen';
@@ -114,13 +123,64 @@ function jahrStand(z, jahr) {
   return s;
 }
 function jahrText(z, jahr) { const s = jahrStand(z, jahr); return s.soll ? '<br><span class="hinweis">Jahr ' + jahr + ': ' + s.ist + ' von ' + mehrzahl(s.soll, 'Melder', 'Meldern') + '</span>' : ''; }
+function jahrPruefungen(kid, jahr) { return vonKunde('pruefungen', kid).filter(function (p) { return p.jahr === jahr; }).sort(neuestePruefungZuerst); }
+// Vergangenes Jahr, alles abgeschlossen: Es zählt der letzte eingefrorene Stand, nicht der heutige Aufbau der Zentralen
+function jahrZentralen(kid, jahr, prs) { return jahr < aktJahr() && prs.every(eingefroren) ? pruefungZentralen(prs[0]) : zentralenVon(kid).sort(zSortierung); }
 function jahrZeile(kid, jahr) {
-  const prs = vonKunde('pruefungen', kid).filter(function (p) { return p.jahr === jahr; }).sort(neuestePruefungZuerst); if (!prs.length) return '';
-  // Vergangenes Jahr, alles abgeschlossen: Es zählt der letzte eingefrorene Stand, nicht der heutige Aufbau der Zentralen
-  const zs = jahr < aktJahr() && prs.every(eingefroren) ? pruefungZentralen(prs[0]) : zentralenVon(kid);
+  const prs = jahrPruefungen(kid, jahr); if (!prs.length) return '';
+  const zs = jahrZentralen(kid, jahr, prs);
   const s = zs.reduce(function (x, z) { const y = jahrStand(z, String(jahr)); x.ist += y.ist; x.soll += y.soll; x.nm += y.nm; return x; }, { ist: 0, soll: 0, nm: 0 }); if (!s.soll) return '';
   return '<div class="karte jahrzeile"><b>Jahr ' + jahr + '</b><div class="balken breit"><i style="width:' + Math.round(s.ist / s.soll * 100) + '%"></i></div><span>' + s.ist + ' von ' + mehrzahl(s.soll, 'Melder', 'Meldern') + ' geprüft</span>' +
-    (s.nm ? '<span class="hinweis">' + s.nm + (s.nm === 1 ? ' war' : ' waren') + (jahr < aktJahr() ? '' : ' bisher') + ' nicht möglich</span>' : '') + '</div>';
+    (s.nm ? '<span class="hinweis">' + s.nm + (s.nm === 1 ? ' war' : ' waren') + (jahr < aktJahr() ? '' : ' bisher') + ' nicht möglich</span>' : '') + (s.ist < s.soll ? '<a class="btn klein" href="#/nichtgeprueft/' + kid + '/' + jahr + '">Nicht geprüft ansehen</a>' : '') + '</div>';
+}
+
+// ---------- Seite „Nicht geprüft“ ----------
+// Alle Melder eines Kunden, die im ganzen Jahr bei keiner Prüfung abgehakt sind, mit den eingetragenen Gründen
+function quartaleText(l) { return l.length > 2 && l[l.length - 1] - l[0] === l.length - 1 ? 'Q' + l[0] + ' bis Q' + l[l.length - 1] : l.map(function (q) { return 'Q' + q; }).join(', ').replace(/, (Q\d)$/, ' und $1'); }
+function nichtGeprueftGrund(pj, rid) { // gleiche Gründe zusammen: „Q2 kein Zutritt, Q3 und Q4 Bereich zugestellt“
+  const hk = (pj.haken || {})[rid] || {}, l = []; let fehlt = true;
+  [1, 2, 3, 4].forEach(function (q) { if (hk[q] !== 'nm') return; const g = String((pj.nmGrund || {})[rid + '_' + q] || '').trim(), alt = l.find(function (x) { return x.g === g; }); if (g) fehlt = false; if (alt) alt.q.push(q); else l.push({ g: g, q: [q] }); });
+  return { fehlt: fehlt, text: fehlt ? '' : l.map(function (x) { return quartaleText(x.q) + ' ' + (x.g || 'ohne Grund'); }).join(', ') };
+}
+function nichtGeprueft(kid, jahr) {
+  const prs = jahrPruefungen(kid, jahr), aus = { prs: prs, alle: 0, n: 0, ohneGrund: 0, zentralen: [] }; if (!prs.length) return aus;
+  jahrZentralen(kid, jahr, prs).forEach(function (z) {
+    const pj = z.pruefjahre[String(jahr)] || {}, hk = pj.haken || {}; aus.alle += z.melder.length;
+    const l = z.melder.filter(function (r) { const w = hk[r.id] || {}; return ![1, 2, 3, 4].some(function (q) { return w[q] === true; }); }).map(function (r) { const g = nichtGeprueftGrund(pj, r.id); if (g.fehlt) aus.ohneGrund++; return { r: r, w: hk[r.id] || {}, g: g }; });
+    aus.n += l.length; if (l.length) aus.zentralen.push({ z: z, l: l });
+  });
+  return aus;
+}
+function melderName(r) { const k = gruppenSchluessel(r); return k[0] === 'S' ? 'Stgrp ' + r.stgrp : k[0] === 'R' ? 'Relais ' + r.relais : [r.gruppe, r.melder].filter(function (x) { return x !== '' && x != null; }).join('/') || '–'; }
+VIEWS.nichtgeprueft = function (kid, wahlJahr) {
+  const k = finde('kunden', kid); if (!k || k.geloescht) return '<p>Kunde nicht gefunden.</p>';
+  const jahr = Number(wahlJahr) || aktJahr(), x = nichtGeprueft(kid, jahr), start = x.prs.length ? ersterTermin({ kundeId: kid, jahr: jahr, quartal: 4 }) : 1; ui.jahr[kid] = jahr;
+  const laeuft = jahr >= aktJahr() && !x.prs.some(function (p) { return p.quartal === 4 && p.status === 'abgeschlossen'; }), nav = function (n, name, pfeil) { return '<a class="btn" href="#/nichtgeprueft/' + kid + '/' + (jahr + n) + '" title="' + name + '" aria-label="' + name + '">' + pfeil + '</a>'; };
+  return pfadZeile(kid, [['#/kunde/' + kid + '/pruefungen', 'Kundenblatt']]) + '<h2>Nicht geprüft ' + jahr + ' <small>' + h(k.name) + '</small></h2>' +
+    '<div class="leiste">' + nav(-1, 'Jahr davor', '←') + '<b class="jahr">' + jahr + '</b>' + nav(1, 'Jahr danach', '→') + '<span class="hinweis">Melder, die das ganze Jahr bei keinem Termin geprüft wurden.</span></div>' +
+    (!x.prs.length ? '<p class="leer">Für ' + jahr + ' ist noch keine Prüfung angelegt.</p>' : !x.alle ? '<p class="leer">Dieser Kunde hat noch keine Melder.</p>' : !x.n ? '<p>' + ICONS.haken + ' Alle ' + mehrzahl(x.alle, 'Melder', 'Melder') + ' wurden ' + jahr + ' geprüft.</p>' :
+      '<p><b>' + x.n + ' von ' + mehrzahl(x.alle, 'Melder', 'Meldern') + '</b> ' + (x.n === 1 ? 'wurde ' : 'wurden ') + jahr + (laeuft ? ' bisher' : '') + ' nicht geprüft.' + (!laeuft && x.ohneGrund ? ' Bei ' + x.ohneGrund + ' fehlt der Grund.' : '') + '</p>' +
+      (start > 1 ? '<p class="hinweis">Die erste Prüfung in MX Check war im ' + start + '. Quartal ' + jahr + '. Was davor geprüft wurde, steht hier nicht.</p>' : '') +
+      '<table class="liste avz ngp"><thead><tr><th>Gruppe/Melder</th><th>Typ</th><th>Ort</th>' + [1, 2, 3, 4].map(function (q) { return '<th class="q">' + q + 'Q</th>'; }).join('') + '<th>Grund</th></tr></thead><tbody>' +
+      x.zentralen.map(function (e) {
+        return '<tr class="zkopf"><td colspan="8"><a href="#/zentrale/' + e.z.id + '">' + h(zKurztitel(e.z)) + '</a></td></tr>' + e.l.map(function (m) {
+          return '<tr><td class="nowrap"><b>' + h(melderName(m.r)) + '</b></td><td>' + h(m.r.typ) + '</td><td>' + h(m.r.ort) + '</td>' + [1, 2, 3, 4].map(function (q) { return '<td class="q"><span class="haken fix' + (m.w[q] === 'nm' ? ' nm">n.m.' : '">') + '</span></td>'; }).join('') +
+            '<td>' + (h(m.g.text) || '<span class="hinweis">' + (laeuft ? 'noch offen' : 'kein Grund eingetragen') + '</span>') + '</td></tr>'; }).join('');
+      }).join('') + '</tbody></table>');
+};
+
+// ---------- Erinnerung: im Jahr einmal Akkus messen und AMX-Filter tauschen ----------
+// Bei jeder offenen Prüfung, bis es im Jahr einmal eingetragen ist. Ein Eintrag zählt zum Jahr seiner Prüfung, ohne Prüfung zum Jahr des Datums.
+function eintragJahr(m) { const p = m.pruefungId && finde('pruefungen', m.pruefungId); return p ? p.jahr : Number(String(m.datum || '').slice(0, 4)); }
+function akkusOhneMessung(p) { return akkuZentralen(p).reduce(function (l, z) { return l.concat(versorgungen(z).filter(function (v) { return !(v.messungen || []).some(function (m) { return !messungLeer(m) && eintragJahr(m) === p.jahr; }); })); }, []).length; }
+// Rohre einer AMX, deren Filter im Jahr noch nicht getauscht ist
+function amxFilterOffen(a, jahr) { return amxRohre(a).filter(function (r, i) { return !amxEintraege(a).some(function (m) { return !m.nm && m['filter' + (i + 1)] && eintragJahr(m) === jahr; }); }).length; }
+function jahrErinnerung(p, tab) {
+  if (eingefroren(p)) return '';
+  const box = function (ziel, titel, text, knopf) { return tab === ziel ? '' : '<div class="hinweisbox einzeilig pruefen erinnerung"><b>' + titel + '</b><span>' + text + '</span><a class="btn klein" data-tab="' + ziel + '" href="#/pruefung/' + p.id + '/' + ziel + '">' + knopf + '</a></div>'; };
+  const ak = akkusOhneMessung(p), n = akkuPruefStand(p).n, ax = amxAlle(p).filter(function (x) { return amxFilterOffen(x.a, p.jahr); }).map(function (x) { return amxName(x.a); }), alleAx = amxStand(p).n;
+  return (ak ? box('akkus', 'Akkus ' + p.jahr + ' noch messen', ak + ' von ' + mehrzahl(n, 'Versorgung', 'Versorgungen') + (ak === 1 ? ' hat' : ' haben') + ' in diesem Jahr noch keine Messwerte.', 'Zu den Akkus') : '') +
+    (ax.length ? box('amx', 'AMX-Filter ' + p.jahr + ' noch tauschen', ax.length > 4 ? ax.length + ' von ' + alleAx + ' AMX sind noch offen.' : h(ax.join(', ')) + (ax.length === 1 ? ' ist' : ' sind') + ' noch offen.', 'Zu den AMX') : '');
 }
 
 // ---------- Kundendaten und „Neue Prüfung“ ----------

@@ -283,7 +283,7 @@ function hakenSetzen(ziel, rid, q, v, grund, t) {
 AKT.haken = function (b) {
   const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return;
   const rid = b.dataset.r, q = b.dataset.q; const an = (ziel.pjs[0].haken[rid] || {})[q];
-  hakenSetzen(ziel, rid, q, an ? null : true); plFertig(ziel); neuZeichnen();
+  hakenSetzen(ziel, rid, q, an ? null : true); plFertig(ziel); plNeuZeichnen();
 };
 AKT.nichtMoeglich = function (b) {
   const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const rid = b.dataset.r, q = b.dataset.q;
@@ -295,7 +295,7 @@ AKT.nichtMoeglich = function (b) {
     dlgLeiste('Als „nicht möglich“ markieren'), function () {
     // Ziel neu holen: Kam bei offenem Fenster eine Änderung eines Kollegen an, zeigt das alte auf nicht mehr gespeicherte Daten
     const jetzt = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(jetzt)) return neuZeichnen();
-    hakenSetzen(jetzt, rid, q, 'nm', $('#nmGrund').value.trim()); plFertig(jetzt); neuZeichnen();
+    hakenSetzen(jetzt, rid, q, 'nm', $('#nmGrund').value.trim()); plFertig(jetzt); plNeuZeichnen();
   });
 };
 AKT.alleHaken = function (b) {
