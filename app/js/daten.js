@@ -472,7 +472,7 @@ function maKuerzel(m) { return m ? (String(m.kuerzel || '').trim() || maInitiale
 const PAPIERKORB_TAGE = 30;
 const PK_ARTEN = ['kunden', 'anlagen', 'pruefungen', 'auftraege'];
 // was nach 30 Tagen vom Datensatz bleibt (genug für Anzeige von Verweisen, z. B. alter Auftrag auf gelöschte Zentrale)
-const PK_REST = { kunden: ['name'], anlagen: ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel'], pruefungen: ['kundeId', 'jahr', 'quartal', 'art'], auftraege: ['kundeId', 'zentraleId', 'pruefungId', 'auftragsnummer', 'art'] };
+const PK_REST = { kunden: ['name'], anlagen: ['kundeId', 'tp', 'name', 'rolle', 'rolleArt', 'rolleNr', 'kuerzel'], pruefungen: ['kundeId', 'jahr', 'quartal', 'art', 'turnus'], auftraege: ['kundeId', 'zentraleId', 'pruefungId', 'auftragsnummer', 'art'] };
 function pkAblauf(rec) { return rec.geloeschtAm ? new Date(new Date(rec.geloeschtAm).getTime() + PAPIERKORB_TAGE * 864e5) : null; }
 function papierkorbAufraeumen(d) {
   const jetzt = new Date().toISOString(); let n = 0;

@@ -31,7 +31,7 @@ AKT.kundeNeuDialog = function () {
     const name = kn || (res && res.projekt.kunde) || 'Neuer Kunde';
     const dop = alle('kunden').find(function (k) { return k.name.trim().toLowerCase() === name.toLowerCase(); });
     if (dop && !confirm('Es gibt bereits einen Kunden „' + dop.name + '“. Trotzdem einen weiteren anlegen?')) { location.hash = '#/kunde/' + dop.id; return; }
-    const po = plzOrt(ko || (res && res.projekt.ort) || ''); const k = { id: uid(), name: name, strasse: ks || (res && res.projekt.strasse) || '', plz: kp || po.plz, ort: po.ort, kontakte: [], geaendert: Date.now() };
+    const po = plzOrt(ko || (res && res.projekt.ort) || ''); const k = { id: uid(), name: name, strasse: ks || (res && res.projekt.strasse) || '', plz: kp || po.plz, ort: po.ort, kontakte: [], geaendert: Date.now() }; if ($('#dKTurnus').value) k.turnus = $('#dKTurnus').value;
     D.kunden.push(k); speichern();
     if (tp || file || zn) await zentraleAnlegen(k.id, tp, zn, file, res, dialogRolle());
     location.hash = '#/kunde/' + k.id;
@@ -90,22 +90,23 @@ AKT.pruefungNeu = function (b) {
   const kid = b.dataset.id, j = +b.dataset.j, q = +b.dataset.q;
   const andere = vonKunde('pruefungen', kid).filter(function (p) { return p.jahr === j; });
   const warnung = function (art) {
-    const n = andere.filter(function (p) { return p.art === art; }).length;
+    const n = andere.filter(function (p) { return prArt(p) === art; }).length;
     return art === 'Wartung' && n ? 'Für ' + j + ' gibt es schon eine Wartung.' : art === 'Inspektion' && n >= 3 ? 'Für ' + j + ' gibt es schon 3 Inspektionen.' : '';
   };
   // 1.6.0: kurzes Fenster statt Sofort-Anlage (ein Fehlklick legt nichts mehr an, der Zeitraum steht gleich mit drin)
-  dialog('<h3>Neue Prüfung, ' + q + '. Quartal ' + j + '</h3><p class="hinweis">' + h(kundeName(kid)) + '</p>' + feld('Art', sel('', b.dataset.art, ['Inspektion', 'Wartung'], null, 'id="dPArt"')) +
+  dialog('<h3>Neue Prüfung, ' + q + '. Quartal ' + j + '</h3><p class="hinweis">' + h(kundeName(kid)) + '</p>' + feld('Art', sel('', b.dataset.art, pruefungsArten(kid, b.dataset.art), null, 'id="dPArt"')) + '<p class="hinweis" id="dPVorschlag"></p>' +
     '<div class="hinweisbox pruefen" id="dPWarn"><b>Bitte prüfen:</b> <span></span></div>' +
     '<div class="raster2">' + feld('Beginn (optional)', '<input type="date" id="dPBeginn">') + feld('Ende (optional)', '<input type="date" id="dPEnde">') + '</div>' +
     dlgLeiste('Anlegen'), function () {
     const beginn = $('#dPBeginn').value, ende = $('#dPEnde').value;
-    const p = { id: uid(), kundeId: kid, jahr: j, quartal: q, art: $('#dPArt').value, status: 'offen', beginn: beginn, ende: ende && beginn && ende < beginn ? beginn : ende, notiz: '', mitarbeiter: [], geaendert: Date.now() };
+    const p = { id: uid(), kundeId: kid, jahr: j, quartal: q, art: '', status: 'offen', beginn: beginn, ende: ende && beginn && ende < beginn ? beginn : ende, notiz: '', mitarbeiter: [], geaendert: Date.now() };
+    pruefungArtSetzen(p, $('#dPArt').value, true);
     // 1.4.0 Stamm-Team: Team der letzten Prüfung desselben Kunden als Vorschlag (ohne Inaktive, Zeiten werden nicht übernommen)
     const vor = pruefungenVon(kid).filter(function (x) { return prNr(x) <= prNr(p) && (x.mitarbeiter || []).length; })[0];
     if (vor) { p.mitarbeiter = vor.mitarbeiter.filter(function (m) { const x = finde('mitarbeiter', m); return x && !x.geloescht && x.aktiv !== false; }); if (p.mitarbeiter.length) p.teamVorschlag = vor.id; }
     D.pruefungen.push(p); speichern(); location.hash = '#/pruefung/' + p.id;
   });
-  const zeigen = function () { const w = warnung($('#dPArt').value); $('#dPWarn').hidden = !w; $('#dPWarn span').textContent = w + ' Trotzdem noch eine anlegen?'; };
+  const zeigen = function () { const w = warnung($('#dPArt').value); $('#dPWarn').hidden = !w; $('#dPWarn span').textContent = w + ' Trotzdem noch eine anlegen?'; const v = vorschlagText(kid, j, q, $('#dPArt').value); $('#dPVorschlag').hidden = !v; $('#dPVorschlag').innerHTML = v; };
   $('#dPArt').onchange = zeigen; $('#dPBeginn').onchange = function () { $('#dPEnde').min = this.value; }; zeigen();
 };
 function teamGeaendert(p) { feldStempel(p, ['mitarbeiter', 'teamVorschlag']); touch(p); }
@@ -127,7 +128,7 @@ AKT.pruefungAbschliessen = function (b) {
   const p = finde('pruefungen', b.dataset.id); if (!p || eingefroren(p)) return;
   const zs = pruefungZentralen(p); const st = pruefungStand(p);
   // 1.6.2: deutliche Warnung, solange etwas ungeprüft ist („n.m.“ zählt wie in der Anzeige als erledigt)
-  const fehlt = st.soll - st.ist, eine = p.art === 'Wartung' ? 'Melder ist' : 'Gruppe ist', viele = p.art === 'Wartung' ? 'Melder sind' : 'Gruppen sind';
+  const fehlt = st.soll - st.ist, gr = prArt(p) === 'Inspektion', eine = gr ? 'Gruppe ist' : 'Melder ist', viele = gr ? 'Gruppen sind' : 'Melder sind';
   const warnung = fehlt > 0 ? '<div class="hinweisbox pruefen ungeprueft"><b>Bitte prüfen: ' + mehrzahl(fehlt, eine, viele) + ' noch nicht geprüft. Trotzdem abschließen?</b>' +
     '<ul class="umfang">' + st.offen.map(function (x) { return '<li>' + h(zKurztitel(x.z)) + ': ' + x.n + ' von ' + x.soll + ' offen</li>'; }).join('') + '</ul></div>' : '';
   const ax = amxStand(p), axText = ax.offen.length ? '<div class="hinweisbox pruefen amxfehlt"><b>Bitte prüfen: ' + mehrzahl(ax.offen.length, 'AMX ist', 'AMX sind') + ' noch nicht eingetragen</b><ul class="umfang">' + ax.offen.map(function (x) { return '<li>' + h(amxTitel(x.z, x.a)) + (x.a.ort ? ' (' + h(x.a.ort) + ')' : '') + '</li>'; }).join('') + '</ul></div>' : '';
@@ -209,7 +210,7 @@ function auftragFelder() { return feld('Auftragsnummer', '<input id="dANr" place
 function auftragDoppeltHtml(nummer, ausser, links) {
   const norm = function (x) { return normText(x).replace(/\s+/g, ''); }, nr = norm(nummer); if (!nr) return '';
   const l = alle('auftraege').filter(function (a) { return a.id !== ausser && norm(a.auftragsnummer) === nr; }); if (!l.length) return '';
-  const wo = function (a) { const p = a.pruefungId && finde('pruefungen', a.pruefungId), t = h([kundeName(a.kundeId), a.zentraleId ? zName(finde('anlagen', a.zentraleId)) : 'ohne Zentrale', p && !p.geloescht ? pruefungKurz(p) : a.art, a.status].join(' · ')); return '<li>' + (links ? '<a href="#/auftrag/' + a.id + '">' + t + '</a>' : t) + '</li>'; };
+  const wo = function (a) { const p = a.pruefungId && finde('pruefungen', a.pruefungId), t = h([kundeName(a.kundeId), a.zentraleId ? zName(finde('anlagen', a.zentraleId)) : 'ohne Zentrale', p && !p.geloescht ? pruefungKurz(p) : aufArt(a), a.status].join(' · ')); return '<li>' + (links ? '<a href="#/auftrag/' + a.id + '">' + t + '</a>' : t) + '</li>'; };
   return '<div class="hinweisbox pruefen nrdoppelt"><b>Bitte prüfen: Die Auftragsnummer ' + h(String(nummer).trim()) + ' gibt es schon.</b><ul class="umfang">' + l.slice(0, 5).map(wo).join('') + (l.length > 5 ? '<li>und ' + (l.length - 5) + ' weitere</li>' : '') + '</ul></div>';
 }
 function richtzeitFeld() { return feld('Richtzeit (Std.)', '<input id="dARz" type="number" step="0.5" min="0">'); }
@@ -301,7 +302,7 @@ AKT.alleHaken = function (b) {
   const ziel = plZiel(b.dataset.id, b.dataset.j); if (plGesperrt(ziel)) return; const z = ziel.z; const pj = ziel.pjs[0]; const q = +b.dataset.q || ui.quartal[z.id] || aktQuartal();
   const an = b.dataset.v === '1'; const t = Date.now(); const gesetzt = function (r) { return !!(pj.haken[r.id] || {})[q]; };
   // 1.6.1: nur die wirklich angezeigten Zeilen (vorher blieb „nur offene“ unbeachtet und ausgeblendete Haken gingen verloren)
-  const zeilen = plAngezeigt(z, pj, q, b.dataset.art || '').filter(function (r) { return gesetzt(r) !== an; });
+  const zeilen = plAngezeigt(z, pj, q, b.dataset.art || '', plPruefung(z.id)).filter(function (r) { return gesetzt(r) !== an; });
   if (!an && !zeilen.length) return toast('In den angezeigten Zeilen ist in ' + q + 'Q nichts abgehakt.', 'hinweis');
   if (!an && !confirm(mehrzahl(zeilen.length, 'Eintrag', 'Einträge') + ' (Haken und n.m.) in ' + q + 'Q entfernen?\n\nDas gilt nur für die angezeigten Zeilen. Ausgeblendete Zeilen bleiben, wie sie sind.')) return;
   zeilen.forEach(function (r) { hakenSetzen(ziel, r.id, q, an ? true : null, '', t); });
@@ -421,7 +422,7 @@ function pruefungZusammen(alt, neu) {
 }
 function zentraleAlsKopie(z) { pkZurueck(z); if (z.tp) z.notiz = [z.notiz, 'TP vorher: ' + z.tp].filter(Boolean).join(' · '); z.tp = ''; z.name = (z.name || zKuerzel(z)) + ' (wiederhergestellt)'; }
 function tpDoppelt(z) { return z.tp ? alle('anlagen').find(function (x) { return x.id !== z.id && tpNorm(x.tp) === tpNorm(z.tp); }) : null; }
-function prDoppelt(p, kid) { return alle('pruefungen').find(function (x) { return x.id !== p.id && x.kundeId === kid && x.jahr === p.jahr && x.quartal === p.quartal && x.art === p.art; }); }
+function prDoppelt(p, kid) { return alle('pruefungen').find(function (x) { return x.id !== p.id && x.kundeId === kid && x.jahr === p.jahr && x.quartal === p.quartal && prArt(x) === prArt(p); }); }
 // eine Zentrale/Prüfung in Kunde kid zurückholen; zusammen = mit vorhandenem Gleichen zusammenführen
 function zentraleZurueck(z, kid, zusammen) { z.kundeId = kid; const dop = tpDoppelt(z); if (!dop) { pkZurueck(z); return z; } if (zusammen) { zentraleZusammen(z, dop); return dop; } zentraleAlsKopie(z); return z; }
 function pruefungZurueck(p, kid, zusammen) { p.kundeId = kid; const dop = prDoppelt(p, kid); if (dop && zusammen) { pruefungZusammen(p, dop); return dop; } pkZurueck(p); return p; }
@@ -567,8 +568,8 @@ function kundenPlan(weg, ziel, wahl) {
   });
   vonKunde('pruefungen', weg.id).sort(neuestePruefungZuerst).forEach(function (w) {
     const gleich = function (x) { return prNr(x) === prNr(w); };
-    const z = partner(pl, function (x) { return gleich(x) && x.art === w.art; }) || partner(pl, gleich);
-    plan.pruefungen.push({ weg: w, ziel: z, frageArt: !!z && z.art !== w.art, wiederOffen: !!z && eingefroren(z) !== eingefroren(w) }); if (z) pMap[w.id] = z.id;
+    const z = partner(pl, function (x) { return gleich(x) && prArt(x) === prArt(w); }) || partner(pl, gleich);
+    plan.pruefungen.push({ weg: w, ziel: z, frageArt: !!z && prArt(z) !== prArt(w), wiederOffen: !!z && eingefroren(z) !== eingefroren(w) }); if (z) pMap[w.id] = z.id;
   });
   vonKunde('auftraege', weg.id).forEach(function (w) {
     const nr = normText(w.auftragsnummer), passt = function (a, b, map) { return !a || !b || (map[a] || a) === b; };
@@ -599,7 +600,7 @@ function kundenPlan(weg, ziel, wahl) {
     const bsp = function (i) { return u.bsp.map(function (x) { return x[i]; }).join('; ') + (u.haken + u.bem + u.kopf > u.bsp.length ? ' …' : ''); };
     if (e.frageListe) plan.fragen.push({ k: 'liste:' + e.weg.id, titel: 'Prüfliste ' + zKuerzel(e.ziel), klein: 'verschieden: ' + [u.haken ? mehrzahl(u.haken, 'Haken', 'Haken') : '', u.bem ? mehrzahl(u.bem, 'Bemerkung', 'Bemerkungen') : '', u.kopf ? mehrzahl(u.kopf, 'Kopffeld', 'Kopffelder') : ''].filter(Boolean).join(', '), ziel: bsp(0), weg: bsp(1) });
   });
-  plan.pruefungen.forEach(function (e) { if (e.frageArt) plan.fragen.push({ k: 'art:' + e.weg.id, titel: 'Prüfung Q' + e.ziel.quartal + '/' + e.ziel.jahr, klein: 'je Quartal gibt es eine Prüfung', ziel: e.ziel.art, weg: e.weg.art }); });
+  plan.pruefungen.forEach(function (e) { if (e.frageArt) plan.fragen.push({ k: 'art:' + e.weg.id, titel: 'Prüfung Q' + e.ziel.quartal + '/' + e.ziel.jahr, klein: 'je Quartal gibt es eine Prüfung', ziel: prArt(e.ziel), weg: prArt(e.weg) }); });
   plan.auftraege.forEach(function (e) { e.konflikte.forEach(function (k) { plan.fragen.push({ k: 'zeit:' + k.weg.id, titel: de(k.weg.datum) + ' · ' + maName(k.weg.mitarbeiterId), klein: 'Zeiten im Auftrag ' + auftragNr(e.ziel), ziel: zeitKurz(k.ziel), weg: zeitKurz(k.weg) }); }); });
   plan.ueberschneidungen.forEach(function (u) {
     const text = function (l) { return l.map(function (x) { const z = x.a.zentraleId && finde('anlagen', x.a.zentraleId); return (z ? zKuerzel(z) + ' ' : '') + auftragNr(x.a) + ': ' + zeitKurz(x.z); }).join('; '); };
@@ -620,7 +621,7 @@ function verweisSetzen(alt, neu, t) { alt.geloescht = true; delete alt.geloescht
 // Zwei Prüfungen desselben Quartals werden eine (Kunden zusammenführen; seit 1.9.1 auch vom Kundenblatt aus). wegGilt: { art, aufbau(zid),
 // liste(zid) } = wo Verschiedenes steht, gilt die Angabe von w. Den Verweis setzt der Aufrufer.
 function pruefungenVereinen(w, z, wegGilt, t) {
-  const st = stempelMerken(z); if (wegGilt.art) z.art = w.art;
+  const st = stempelMerken(z); if (wegGilt.art) pruefungArtVon(z, w);
   if (eingefroren(z) && eingefroren(w)) w.stand.zentralen.forEach(function (x) { // beide abgeschlossen: ein gemeinsamer eingefrorener Stand
     const s = standEintrag(z, x.id); if (!s) { z.stand.zentralen.push(x); return; }
     if (!s.melder.length || wegGilt.aufbau(x.id)) s.melder = x.melder;
@@ -693,15 +694,15 @@ AKT.pruefungNichtGleich = function (b) {
 AKT.pruefungZusammen = function (b) {
   const l = [finde('pruefungen', b.dataset.id), finde('pruefungen', b.dataset.ziel)].sort(function (x, y) { return x && y && x.id < y.id ? -1 : 1; }); if (l.some(function (p) { return !p || p.geloescht; })) return neuZeichnen();
   // Es bleibt die mit mehr Aufträgen (bei gleich vielen auf jedem PC dieselbe); Zeitraum, Team, Notiz und Planung kommen von beiden
-  const gew = l.map(function (p) { return auftraegeDerPruefung(p).alle.length; }), z = gew[1] > gew[0] ? l[1] : l[0], w = z === l[0] ? l[1] : l[0], zu = [z, w].filter(eingefroren), arten = z.art !== w.art, wo = 'Q' + z.quartal + '/' + z.jahr;
+  const gew = l.map(function (p) { return auftraegeDerPruefung(p).alle.length; }), z = gew[1] > gew[0] ? l[1] : l[0], w = z === l[0] ? l[1] : l[0], zu = [z, w].filter(eingefroren), arten = prArt(z) !== prArt(w), wo = 'Q' + z.quartal + '/' + z.jahr;
   const punkte = ['Alle Aufträge mit ihren Zeiten gehören danach zu dieser einen Prüfung (' + mehrzahl(gew[0] + gew[1], 'Auftrag', 'Aufträge') + ').', 'Team, Planung und Notizen kommen von beiden, der Zeitraum reicht vom frühesten Beginn bis zum spätesten Ende.', 'Haken und Bemerkungen in den Prüflisten bleiben erhalten.'];
   dialog('<h3>Prüfungen zusammenführen?</h3><p class="hinweis">' + h(kundeName(z.kundeId)) + '</p><ul class="umfang">' + [z, w].map(function (p) { return '<li><b>' + h(pruefungKurz(p)) + '</b>: ' + h(pruefungUmfang(p)) + '</li>'; }).join('') + '</ul><p>Aus den beiden wird eine:</p><ul class="umfang">' + punkte.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul>' +
-    (arten ? feld('Welche Art gilt?', sel('', z.art, [z.art, w.art], null, 'id="pzArt"')) : '') +
+    (arten ? feld('Welche Art gilt?', sel('', prArt(z), [prArt(z), prArt(w)], null, 'id="pzArt"')) : '') +
     (zu.length === 1 ? '<div class="hinweisbox pruefen"><b>Bitte prüfen:</b> Nur eine der beiden ist abgeschlossen. Die gemeinsame Prüfung ist danach wieder offen und nutzt den heutigen Aufbau der Zentralen.</div>' : '') +
     '<p class="hinweis">Vorher wird eine Sicherung angelegt (Art „Vor Zusammenführen“).</p>' + dlgLeiste('Zusammenführen'), async function () {
-    const art = arten ? $('#pzArt').value : z.art, stand = zu.length, gesichert = await standSichern('vor-zusammenfuehren'); if (!gesichert) return;
+    const art = arten ? $('#pzArt').value : prArt(z), stand = zu.length, gesichert = await standSichern('vor-zusammenfuehren'); if (!gesichert) return;
     if (z.geloescht || w.geloescht || [z, w].filter(eingefroren).length !== stand) { toast('Die Prüfungen haben sich inzwischen geändert. Bitte noch einmal prüfen.', 'fehler'); return neuZeichnen(); }
-    const t = Date.now(); pruefungenVereinen(w, z, { art: art !== z.art, aufbau: function () { return false; }, liste: function () { return false; } }, t);
+    const t = Date.now(); pruefungenVereinen(w, z, { art: art !== prArt(z), aufbau: function () { return false; }, liste: function () { return false; } }, t);
     verweisSetzen(w, z, t); verweiseAnwenden(D, verweiseSammeln(D), null, t); await jetztSpeichern(); neuZeichnen();
     toast('Prüfungen ' + wo + ' zusammengeführt. Sicherung: ' + (ordnerHandle ? 'daten/sicherungen/' + gesichert : 'Downloads (' + gesichert + ')') + '.', 'ok');
   });
@@ -884,13 +885,14 @@ document.addEventListener('change', async function (e) {
       const p = el.dataset.b.split(':'); const typ = p[0];
       const coll = { kunde: 'kunden', anlage: 'anlagen', auftrag: 'auftraege', pruefung: 'pruefungen', ma: 'mitarbeiter', feedback: 'feedback' }[typ];
       const rec = coll && finde(coll, p[1]); if (!rec) return;
+      if (typ === 'pruefung' && p[2] === 'art') { pruefungArtSetzen(rec, val, val === QUARTALSWARTUNG); feldStempel(rec, PRUEF_REGELN); touch(rec); return neuZeichnen(); }
       setzePfad(rec, p[2], val); if (/^(kunde|anlage|pruefung)$/.test(typ)) feldStempel(rec, p[2].split('.')[0]);
       if (typ === 'anlage' && /^(rolleArt|rolleNr|kuerzel)$/.test(p[2])) { rolleSetzen(rec, rec.rolleArt, rec.rolleNr, rec.kuerzel); feldStempel(rec, ['rolle', 'rolleArt', 'rolleNr', 'kuerzel']); touch(rec); return neuZeichnen(); }
       if (typ === 'ma') { if (/^(vorname|nachname|kuerzel)$/.test(p[2])) { rec[p[2]] = String(val).trim(); el.value = rec[p[2]]; rec.name = maNameAus(rec); } touch(rec); kopfBenutzer(); maKzMarkieren();
         if (p[2] === 'aktiv') { neuZeichnen(); toast(rec.name + (val ? ' ist wieder aktiv.' : ' ist jetzt inaktiv und steht unten unter „Inaktive“.')); } return; }
       touch(rec);
       if (typ === 'kunde' && p[2] === 'name') $$('#main .kname').forEach(function (e) { e.textContent = rec.name; });
-      if (typ === 'auftrag' || typ === 'pruefung') return neuZeichnen();
+      if (typ === 'auftrag' || typ === 'pruefung' || p[2] === 'turnus') return neuZeichnen();
       return;
     }
     if (el.dataset.m) { const p = el.dataset.m.split(':'); const z = finde('anlagen', p[0]); const r = z.melder.find(function (x) { return x.id === p[1]; }); if (r) { r[p[2]] = val; if (p[2] === 'einbau') r.einbauT = Date.now(); else feldStempel(r, p[2]); touch(z); if (/^(einbau|typ|gruppe)$/.test(p[2])) { const td = $('td.tausch', el.closest('tr')); if (td) td.outerHTML = tauschZelle(r); const ti = $('.tauschinfo'); if (ti) ti.outerHTML = tauschHinweis(z.melder); } } return; }

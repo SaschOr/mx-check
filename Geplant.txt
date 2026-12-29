@@ -1,3 +1,3 @@
 Geplant – die nächsten Schritte (wird bei jeder Version aktualisiert)
-- Quartalswartung.
+- Seite "Nicht geprüft": alle Melder, die im Jahr nicht dran waren, mit Grund.
 - Danach: Mängelliste.

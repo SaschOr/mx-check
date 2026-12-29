@@ -105,7 +105,7 @@ function planKuerzelText(x) { // nur die, die auch vorkommen
 // Abschnitt „Planung“ in der Prüfung, Tab „Planung und Stunden“
 function planTeil(p) {
   const x = planDaten(p), spaeter = p.plan && p.plan.spaeter;
-  return tabTeil('pruefung:planung', 'Planung', x.an ? (x.zu ? 'abgeschlossen' : 'wer ist wann vor Ort') : '', x.an ? planInhalt(p, x) : x.zu ? '<p class="hinweis">Für diese ' + h(p.art) + ' wurde keine Planung angelegt.</p>' :
+  return tabTeil('pruefung:planung', 'Planung', x.an ? (x.zu ? 'abgeschlossen' : 'wer ist wann vor Ort') : '', x.an ? planInhalt(p, x) : x.zu ? '<p class="hinweis">Für diese ' + h(prArt(p)) + ' wurde keine Planung angelegt.</p>' :
     '<div class="leiste planfrage"><span>' + (spaeter ? 'Noch keine Planung.' : 'Planung anlegen? Dann siehst du hier, wer an welchem Tag vor Ort ist.') + '</span><button class="btn" data-a="planAnlegen" data-id="' + p.id + '">' + (spaeter ? 'Planung anlegen' : 'Ja, anlegen') + '</button>' + (spaeter ? '' : '<button class="btn dezent" data-a="planSpaeter" data-id="' + p.id + '">Später</button>') + '</div>');
 }
 function planInhalt(p, x) {
@@ -227,7 +227,7 @@ function planDruckHtml(p) {
   const kz = planKuerzelText(x);
   return seiten.map(function (s, i) {
     const letzte = i === seiten.length - 1;
-    return '<section class="planbox druckseite"><h1>Planung ' + h(kundeName(p.kundeId)) + '</h1><p>' + h(p.art) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' · ' + de(x.von) + ' bis ' + de(x.bis) + ' · Stand ' + de(heute()) + (seiten.length > 1 ? ' · Seite ' + (i + 1) + ' von ' + seiten.length : '') + '</p>' +
+    return '<section class="planbox druckseite"><h1>Planung ' + h(kundeName(p.kundeId)) + '</h1><p>' + h(prArt(p)) + ' ' + p.quartal + '. Quartal ' + p.jahr + ' · ' + de(x.von) + ' bis ' + de(x.bis) + ' · Stand ' + de(heute()) + (seiten.length > 1 ? ' · Seite ' + (i + 1) + ' von ' + seiten.length : '') + '</p>' +
       planTabelle(p, x, s, { druck: true, summen: letzte }) + (x.bes.length ? '<p><b>Besonderheiten:</b> ' + planBesText(x) + '</p>' : '') +
       '<p class="leg">Zahl = geleistete Stunden' + (x.zu ? '' : ' · ✓ = geplant') + (kz ? '<span class="nurkurz"> · ' + h(kz) + '</span>' : '') + '</p></section>';
   }).join('');

@@ -18,7 +18,9 @@ Gilt ab 1.6.0 für alle Seiten und Fenster.
 
 Streifen links auf der Kundenkarte (Stand im laufenden Quartal, gibt es dort keine Prüfung, zählt eine ältere offene; immer auch als Wort): grau nichts angelegt, blau angelegt, gelb begonnen, grün abgeschlossen.
 
-Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ auf der Quartalskarte, blaues Band, blaue Marke „ÜBUNG“ und blaue Aufgabenleiste im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
+Vorschlag in der Prüfliste (1.11.0): Wer dran ist, hat ein blau umrandetes Kästchen und die blaue Marke „dran“ neben der Meldernummer, nie nur die Farbe. Umschalter „Vorschlag“ / „Alle“ mit Anzahl, zuerst steht „Vorschlag“. Gedruckt wird die Umrandung ohne die Marke.
+
+Ausnahmen: roter Tabellenkopf der Prüfliste (wie die Excel-Vorlage), roter Streifen „Wartung“ und violetter Streifen „Quartalswartung“ auf der Quartalskarte (Inspektion blau, Violett sonst nirgends), blaues Band, blaue Marke „ÜBUNG“ und blaue Aufgabenleiste im Übungsordner (nirgends sonst, damit man ihn nicht verwechselt).
 
 ## Knöpfe
 

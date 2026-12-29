@@ -66,7 +66,7 @@ function amxLesen(t) { t = String(t || '').trim().replace(/\s*(v|°\s*c|%|%\/m)$
 function amxGetauscht(a, m) { return amxRohre(a).map(function (r, i) { return m && m['filter' + (i + 1)] ? ROHR[i] : ''; }).filter(Boolean); }
 // So steht es im Betriebsbuch: getauschte Filter und der Grund kommen von selbst dazu
 function amxBemerkung(a, m) { const f = amxGetauscht(a, m); return [m.nm ? 'Nicht geprüft' + (m.grund ? ': ' + m.grund : '') : '', !m.nm && f.length ? 'Filter ' + (amxRohre(a).length > 1 ? f.join(' + ') + ' ' : '') + 'getauscht' : '', m.bem].filter(Boolean).join(', '); }
-function amxArt(m) { const p = finde('pruefungen', m.pruefungId); return (p && p.art) || m.art || ''; }
+function amxArt(m) { const p = finde('pruefungen', m.pruefungId); return (p && prArt(p)) || m.art || ''; }
 function amxPaar(a, m, feld, einheit) { const l = amxRohre(a).map(function (r, i) { return m && !m.nm ? amxZahl(m[feld + (i + 1)]) || '–' : '–'; }); return l.every(function (x) { return x === '–'; }) ? '–' : l.join(' / ') + ' ' + einheit; }
 
 // ---------- Betriebsbuch ----------
@@ -74,7 +74,7 @@ function amxBuchDaten(z, a) {
   const w = function (m, f) { return amxRohre(a).map(function (r, i) { return m[f + (i + 1)]; }); };
   return { kunde: (finde('kunden', z.kundeId) || {}).name || '', kuerzel: zKuerzel(z), zentrale: zKurztitel(z), ort: a.ort, nr: a.nr, typ: a.typ, version: a.version, konfig: a.konfig, luefter: a.luefter, stoerung: amxStoerung(a), verzug: a.verzug, rohr: amxRohre(a),
     zeilen: amxEintraege(a).sort(function (x, y) { return x.datum.localeCompare(y.datum) || (x.id < y.id ? -1 : 1); }).map(function (m) {
-      return { datum: m.datum, volt: m.volt, temp: m.temp, anfang: w(m, 'la'), ende: w(m, 'le'), schmutz: w(m, 'v'), reset: m.reset, uhr: m.uhr, alarm: w(m, 'alarm'), stoerung: w(m, 'stoer'), art: amxArt(m) === 'Wartung' ? 'Wartung' : amxArt(m) ? 'Inspekt.' : '', bem: amxBemerkung(a, m), name: m.name || '' };
+      return { datum: m.datum, volt: m.volt, temp: m.temp, anfang: w(m, 'la'), ende: w(m, 'le'), schmutz: w(m, 'v'), reset: m.reset, uhr: m.uhr, alarm: w(m, 'alarm'), stoerung: w(m, 'stoer'), art: { Wartung: 'Wartung', Quartalswartung: 'Quartal' }[amxArt(m)] || (amxArt(m) ? 'Inspekt.' : ''), bem: amxBemerkung(a, m), name: m.name || '' };
     }) };
 }
 // je AMX eine Datei; gleiche Nummern (nach dem Zusammenführen) bekommen einen Zusatz
@@ -241,7 +241,7 @@ function amxNmDialog(pid, zid, aid) {
 function amxSetzen(pid, zid, aid, e) {
   const p = finde('pruefungen', pid), a = amxHolen(zid, aid), id = 'p-' + pid; if (!p || !a || eingefroren(p)) { neuZeichnen(); toast('Nicht gespeichert: Die ' + (a ? 'Prüfung ist inzwischen abgeschlossen.' : 'AMX wurde inzwischen gelöscht.'), 'hinweis'); return false; }
   const l = a.messungen = a.messungen || [], i = l.findIndex(function (m) { return m.id === id; }), ma = e.maId && finde('mitarbeiter', e.maId), t = Date.now(), alt = i >= 0 ? l[i] : {};
-  const n = Object.assign({ id: id, pruefungId: pid, datum: alt.datum || messDatum(p), art: p.art }, e, { name: ma ? maKuerzel(ma) : '', geaendert: Math.max(t, (alt.geaendert || 0) + 1) });
+  const n = Object.assign({ id: id, pruefungId: pid, datum: alt.datum || messDatum(p), art: prArt(p) }, e, { name: ma ? maKuerzel(ma) : '', geaendert: Math.max(t, (alt.geaendert || 0) + 1) });
   if (i >= 0) l[i] = n; else l.push(n); touch(finde('anlagen', zid)); neuZeichnen(); return true;
 }
 function amxNaechste(pid, aid) { const l = amxAlle(finde('pruefungen', pid)), i = l.findIndex(function (x) { return x.a.id === aid; }), n = l.slice(i + 1).concat(l.slice(0, i)).find(function (x) { return !x.m; }); if (n) amxEintragDialog(pid, n.z.id, n.a.id); }

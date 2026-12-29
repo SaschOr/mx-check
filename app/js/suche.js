@@ -12,7 +12,7 @@ function suchTreffer(q) {
   const gruppe = function (titel, l, zeile) { return { titel: titel, liste: l.slice(0, SUCHE_MAX).map(zeile), mehr: Math.max(0, l.length - SUCHE_MAX) }; };
   const auftrag = function (a) {
     const z = a.zentraleId && finde('anlagen', a.zentraleId), p = a.pruefungId && finde('pruefungen', a.pruefungId);
-    return { url: '#/auftrag/' + a.id, titel: auftragNr(a) + ' · ' + a.art + (p ? ' Q' + p.quartal + ' ' + p.jahr : '') + (a.status === 'abgeschlossen' ? ' (abgeschlossen)' : ''), klein: [z && zKurztitel(z), kundeName(a.kundeId)].filter(Boolean).join(' · ') };
+    return { url: '#/auftrag/' + a.id, titel: auftragNr(a) + ' · ' + aufArt(a) + (p ? ' Q' + p.quartal + ' ' + p.jahr : '') + (a.status === 'abgeschlossen' ? ' (abgeschlossen)' : ''), klein: [z && zKurztitel(z), kundeName(a.kundeId)].filter(Boolean).join(' · ') };
   };
   const offen = function (a) { return a.status !== 'abgeschlossen'; };
   const k = alle('kunden').filter(function (x) { return filterPasst([x.name, x.plz, x.ort], q); }).sort(function (a, b) { return vorn(a.name) - vorn(b.name) || a.name.localeCompare(b.name, 'de'); });

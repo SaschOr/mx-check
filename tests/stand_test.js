@@ -7,7 +7,7 @@ async function oeffnen(browser, daten) {
   const srv = await H.server(), ctx = await H.kontext(browser), page = await ctx.newPage(); const log = [];
   page.on('pageerror', e => log.push('PAGEERROR ' + e.message));
   page.on('dialog', d => d.accept());
-  await H.starten(page, srv, daten);
+  await H.starten(page, srv, daten); await page.evaluate(() => { ui.plModus = 'alle'; });
   return { page, log, srv, ctx };
 }
 const geh = (page, h) => page.evaluate(h => { location.hash = h; }, h).then(() => page.waitForTimeout(120));

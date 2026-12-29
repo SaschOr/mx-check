@@ -108,7 +108,7 @@ function papierkorbSeite() {
     if (k === 'kunden') { const n = function (c) { return mitGeloescht(c, r.id).length; }; return [n('anlagen') + ' Zentralen', n('pruefungen') + ' Prüfungen', n('auftraege') + ' Aufträge'].join(' · '); }
     if (k === 'anlagen') return kundeName(r.kundeId) + (r.tp ? ' · ' + r.tp : '') + ' · ' + (r.melder || []).length + ' Zeilen';
     if (k === 'pruefungen') return kundeName(r.kundeId);
-    if (k === 'auftraege') return kundeName(r.kundeId) + ' · ' + r.art + ' · ' + zahl(ist(r)) + ' Std.';
+    if (k === 'auftraege') return kundeName(r.kundeId) + ' · ' + aufArt(r) + ' · ' + zahl(ist(r)) + ' Std.';
     return '';
   };
   return '<div class="karte"><h3>Papierkorb <small>(' + l.length + ')</small></h3><p class="hinweis">Gelöschte Kunden, Zentralen, Prüfungen, Aufträge und Mitarbeiter bleiben ' + PAPIERKORB_TAGE + ' Tage ab dem Löschen wiederherstellbar (die Frist reist mit jedem Export mit). Danach wird der Inhalt endgültig entfernt; nur ein Lösch-Vermerk bleibt, damit ein alter Export eines Kollegen den Eintrag nicht zurückholt.</p>' +
@@ -376,7 +376,7 @@ function maZusammenDialog(wegId, zielId, wahl) {
     (konf.length ? '<h4>Gleicher Tag im selben Auftrag – welcher Eintrag gilt?</h4><p class="hinweis">Beide haben an diesen Tagen im selben Auftrag Zeiten. Pro Tag bleibt ein Eintrag, die Stunden werden nicht addiert.</p>' +
       '<div class="tabwrap"><table class="liste mzkonf"><thead><tr><th>Tag · Auftrag</th><th>' + h(ziel.name) + '</th><th>' + h(weg.name) + '</th></tr></thead><tbody>' + konf.map(function (k, i) {
         const nm = 'mzK' + i; const an = wahl[i];
-        return '<tr><td>' + h(de(k.weg.datum)) + '<br><small>' + h(kundeName(k.a.kundeId) + ' · ' + k.a.art + (k.a.auftragsnummer ? ' ' + k.a.auftragsnummer : '')) + '</small></td>' +
+        return '<tr><td>' + h(de(k.weg.datum)) + '<br><small>' + h(kundeName(k.a.kundeId) + ' · ' + aufArt(k.a) + (k.a.auftragsnummer ? ' ' + k.a.auftragsnummer : '')) + '</small></td>' +
           '<td><label class="chk"><input type="radio" name="' + nm + '" value="ziel" required' + (an === 'ziel' ? ' checked' : '') + '> ' + h(zeitKurz(k.ziel)) + '</label></td>' +
           '<td><label class="chk"><input type="radio" name="' + nm + '" value="weg" required' + (an === 'weg' ? ' checked' : '') + '> ' + h(zeitKurz(k.weg)) + '</label></td></tr>';
       }).join('') + '</tbody></table></div>' : '') +

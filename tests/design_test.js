@@ -5,7 +5,7 @@ const H = require('./hilfe.js'); const { ok, ende } = H.zaehler();
   const srv = await H.server(), browser = await H.browserStarten(), log = [];
   const ctx = await H.kontext(browser), page = await ctx.newPage();
   page.on('pageerror', e => log.push(e.message)); page.on('dialog', d => d.accept());
-  await H.starten(page, srv, H.lies('testdaten.json'));
+  await H.starten(page, srv, H.lies('testdaten.json')); await page.evaluate(() => { ui.plModus = 'alle'; });
   const warte = ms => page.waitForTimeout(ms || 120);
   const geh = async h => { await page.evaluate(h => { location.hash = h; }, h); await warte(); };
   const fokus = () => page.evaluate(() => { const a = document.activeElement; return { tag: a.tagName, text: (a.textContent || '').trim(), wert: a.getAttribute('value'), a: a.dataset.a || '', r: a.dataset.r || '', id: a.id, filter: a.dataset.filter || '' }; });
