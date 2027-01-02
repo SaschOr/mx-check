@@ -123,7 +123,8 @@ const { ok, ende } = H.zaehler(), MIN = 60000, T0 = Date.now() - 60 * MIN;
     T.A5 = await neu('P1', t, { beginn: '2027-02-02', ende: '2027-02-03', mitarbeiter: ['test-ma-1'], notiz: 'von A' }); T.B5 = await neu('P22', t + MIN, { beginn: '2027-02-01', ende: '2027-02-02', mitarbeiter: ['test-ma-2'], art: 'Wartung' });
     const x = T.beide(T.A5, T.B5); T.X5 = x.d; T.laden(x.d); ui.jahr[T.k] = 2027; T.ansicht('#/kunde/' + T.k + '/pruefungen'); return x.f;
   }, zeit);
-  const karten = () => seite.$$eval('.quartale a.qkarte', l => l.map(x => x.getAttribute('href')));
+  // nur das gezeigte Jahr: Ab dem Jahreswechsel stehen darüber noch die offenen Prüfungen aus 2026 („Noch offen aus …“)
+  const karten = () => seite.$$eval('.quartale:not(.qfrueher + .quartale) a.qkarte', l => l.map(x => x.getAttribute('href')));
   ok(!doppelt && JSON.stringify(await karten()) === JSON.stringify(['#/pruefung/P1', '#/pruefung/P22']) && await seite.$('[data-a="pruefungZusammen"]') !== null, '5. Das Kundenblatt zeigt beide Prüfungen und bietet Zusammenführen an');
   await seite.$eval('.quartale', x => x.scrollIntoView({ block: 'center' })); await seite.screenshot({ path: OUT + '/5_doppelt_dunkel.png' }); await f(() => document.documentElement.classList.remove('dunkel')); await seite.screenshot({ path: OUT + '/5_doppelt.png' });
   await seite.click('[data-a="pruefungZusammen"]'); await seite.waitForSelector('#dialog[open]'); const frage = await seite.innerText('#dialog'); await seite.screenshot({ path: OUT + '/5_fenster.png' });
