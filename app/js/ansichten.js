@@ -607,7 +607,7 @@ VIEWS.pruefung = function (id, tab) {
   const teamTeil = function () {
     if (!zu && (tv || (!zeit && !team.length))) ui.teamAuf = id;
     if (zu || ui.teamAuf !== id) return '<div class="karte teamzeile" data-bereich="pruefung:team"><b>Zeitraum und Team</b><span>' + (zeit || '<span class="hinweis">kein Zeitraum</span>') + '</span>' + (chips(false) || '<span class="hinweis">Kein Team eingetragen.</span>') + (p.notiz ? '<span class="hinweis">Notiz: ' + h(p.notiz) + '</span>' : '') + (zu ? '' : '<button class="btn klein" data-a="teamAendern" data-id="' + id + '">Ändern …</button>') + '</div>';
-    const wahl = sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
+    const wahl = sel('', '', aktiveMA().filter(function (m) { return pTeam.indexOf(m.id) < 0; }).map(function (m) { return { v: m.id, t: m.name }; }).concat({ v: MA_NEU, t: MA_NEU_TEXT }), '+ Mitarbeiter hinzufügen', 'data-prma="' + id + '"') +
       (team.length ? '<button class="btn klein dezent" data-a="teamLeeren" data-id="' + id + '" title="Alle aus dem Team nehmen (erfasste Zeiten bleiben)">Leeren</button>' : '<span class="hinweis">Wähle aus, wer bei dieser ' + h(prArt(p)) + ' dabei ist. Neue Aufträge übernehmen das Team.</span>');
     return tabTeil('pruefung:team', 'Zeitraum und Team', '', '<div class="karte"><div class="raster">' + feld('Art', sel(B + 'art', prArt(p), pruefungsArten(p.kundeId, prArt(p)))) +
       feld('Beginn', inp(B + 'beginn', p.beginn, 'date')) + feld('Ende', inp(B + 'ende', p.ende, 'date')) + feld('Notiz', inp(B + 'notiz', p.notiz), 'breit') + '</div>' +
@@ -820,7 +820,7 @@ function maAuswahl(a, prf) {
   const t = prf ? (prf.mitarbeiter || []) : [];
   const opt = function (m) { return '<option value="' + m.id + '">' + h(m.name) + '</option>'; };
   const imTeam = frei.filter(function (m) { return t.indexOf(m.id) >= 0; }), rest = frei.filter(function (m) { return t.indexOf(m.id) < 0; });
-  return '<select data-mazu="' + a.id + '"><option value="">+ Mitarbeiter hinzufügen</option>' + (imTeam.length ? '<optgroup label="Team der ' + h(prArt(prf)) + '">' + imTeam.map(opt).join('') + '</optgroup><optgroup label="Weitere">' + rest.map(opt).join('') + '</optgroup>' : rest.map(opt).join('')) + '</select>';
+  return '<select data-mazu="' + a.id + '"><option value="">+ Mitarbeiter hinzufügen</option>' + (imTeam.length ? '<optgroup label="Team der ' + h(prArt(prf)) + '">' + imTeam.map(opt).join('') + '</optgroup><optgroup label="Weitere">' + rest.map(opt).join('') + '</optgroup>' : rest.map(opt).join('')) + MA_NEU_OPT + '</select>';
 }
 
 // ---------- Stundenblatt (wie Stundenvorlage) ----------
@@ -859,7 +859,7 @@ VIEWS.stunden = function (pid, maId) {
   const ma = finde('mitarbeiter', maId) || (ich && team.find(function (m) { return m.id === ich.id; })) || team[0];
   let html = pfadZeile(p.kundeId, [['#/kunde/' + p.kundeId, 'Kundenblatt'], p.nurAuftrag ? ['#/auftrag/' + au.id, 'Auftrag ' + (au.auftragsnummer || '')] : ['#/pruefung/' + p.id, pruefungKurz(p)]]) +
     '<h2>Stundenblatt <small>' + (p.nurAuftrag ? h(au.art) + 'auftrag ' + h(au.auftragsnummer || '') : h(prArt(p)) + ' ' + p.quartal + '. Quartal ' + p.jahr) + '</small></h2>';
-  const maZu = sel('', '', aktiveMA().filter(function (m) { return !team.some(function (t) { return t.id === m.id; }); }).map(function (m) { return { v: m.id, t: m.name }; }), '+ Mitarbeiter', 'data-stdma="' + pid + '"');
+  const maZu = sel('', '', aktiveMA().filter(function (m) { return !team.some(function (t) { return t.id === m.id; }); }).map(function (m) { return { v: m.id, t: m.name }; }).concat({ v: MA_NEU, t: MA_NEU_TEXT }), '+ Mitarbeiter', 'data-stdma="' + pid + '"');
   if (!team.length) return html + '<p class="leer">Noch kein Mitarbeiter ausgewählt. Wer war dabei?</p><div class="leiste">' + maZu + '</div>';
   if (!alleA.length) return html + '<p class="leer">Noch keine Aufträge. Lege in der <a href="#/pruefung/' + p.id + '/listen">' + h(prArt(p)) + '</a> je Zentrale einen Auftrag an.</p>';
   // Zeitraum

@@ -32,7 +32,7 @@ const JETZT = '2026-12-16T09:00:00+01:00';
   ok(/noch nicht gemessen/.test(await text(zeile('Zentrale'))), 'Ohne Ströme: „noch nicht gemessen“, keine Warnung');
   await page.click(zeile('Zentrale') + ' >> [data-a="versBearbeiten"]');
   await page.fill('#vsAh', 'viel'); await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80); ok(await page.$('#dialog[open]') && !(await vers(X.z, 'Zentrale')).ah, 'Kapazität ohne Zahl: Fenster bleibt offen');
-  await page.fill('#vsAh', '45'); await page.fill('#vsEinbau', '13/2023'); await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80); ok(!!(await page.$('#dialog[open]')), 'Einbau 13/2023 wird abgelehnt');
+  await page.fill('#vsAh', '45'); await page.fill('#vsEinbau', '13/2023'); await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80); ok(!!(await page.$('#dialog[open]')), 'Herstellungsdatum 13/2023 wird abgelehnt');
   await page.fill('#vsEinbau', '1/2023'); ok(await page.inputValue('#vsBis') === '01/2027', '„Tausch bis“ rechnet beim Tippen mit');
   await page.fill('#vsNetz', 'Testnetzteil 5 A'); await page.fill('#vsArt', '900-45'); await dlgKnopf('Speichern');
   let v = await vers(X.z, 'Zentrale'); ok(v.ah === 45 && v.einbau === '01/2023' && v.netzteil === 'Testnetzteil 5 A' && v.soll === 30, 'Zentrale gespeichert, Soll 30 h voreingestellt');
@@ -72,9 +72,12 @@ const JETZT = '2026-12-16T09:00:00+01:00';
 
   // ---- 4. Akkutausch und zurück ----
   await geh('#/zentrale/' + X.z); await page.click(zeile('USV 1') + ' >> [data-a="akkuTausch"]'); await page.fill('#atAm', '2026-12-20'); await page.evaluate(() => { $('#atAm').removeAttribute('max'); }); await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80);
-  ok(!!(await page.$('#dialog[open]')), 'Tausch in der Zukunft wird abgelehnt'); await page.fill('#atAm', '2026-12-15'); await page.fill('#atAh', '26'); ok(await page.inputValue('#atBis') === '12/2030', 'neue Frist 12/2030'); await dlgKnopf('Tausch eintragen');
-  v = await vers(X.z, 'USV 1'); ok(v.einbau === '12/2026' && v.ah === 26 && v.tausche[0].altEinbau === '11/2022' && v.messungen[0].ir === 310, 'getauscht: Einbau neu, altes im Verlauf, Ströme bleiben');
-  await page.click(zeile('USV 1') + ' >> [data-a="versBearbeiten"]'); ok(/Akkus getauscht: 2 × 12 V 26 Ah \(vorher 2 × 12 V 7,2 Ah, Einbau 11\/2022\)/.test(await text('#dialog')), 'Verlauf zeigt Tausch und Messung');
+  ok(!!(await page.$('#dialog[open]')), 'Tausch in der Zukunft wird abgelehnt'); await page.fill('#atAm', '2026-12-15'); await page.fill('#atAh', '26');
+  await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80); ok(/Herstellungsdatum der neuen Akkus/.test(await text('.dlgfehler')), 'Ohne Herstellungsdatum wird der Tausch nicht eingetragen');
+  await page.fill('#atHerst', '01/2027'); await page.click('#dialog .btn.primaer'); await page.waitForTimeout(80); ok(/liegt nach dem Tausch/.test(await text('.dlgfehler')), 'Hergestellt nach dem Tausch wird abgelehnt');
+  await page.fill('#atHerst', '9/2026'); ok(await page.inputValue('#atBis') === '09/2030', 'neue Frist zählt ab der Herstellung: 09/2030'); await dlgKnopf('Tausch eintragen');
+  v = await vers(X.z, 'USV 1'); ok(v.einbau === '09/2026' && v.ah === 26 && v.tausche[0].datum === '2026-12-15' && v.tausche[0].neuEinbau === '09/2026' && v.tausche[0].altEinbau === '11/2022' && v.messungen[0].ir === 310, 'getauscht: Herstellungsdatum neu, altes im Verlauf, Ströme bleiben');
+  await page.click(zeile('USV 1') + ' >> [data-a="versBearbeiten"]'); ok(/Akkus getauscht: 2 × 12 V 26 Ah \(vorher 2 × 12 V 7,2 Ah, Herstellung 11\/2022\)/.test(await text('#dialog')), 'Verlauf zeigt Tausch und Messung');
   await page.click('[data-a="akkuTauschZurueck"]'); await dlgKnopf('Rückgängig machen'); v = await vers(X.z, 'USV 1'); ok(v.einbau === '11/2022' && v.ah === 7.2 && v.tausche[0].weg, 'Rückgängig: alter Stand');
   await page.click(zeile('USV 1') + ' >> [data-a="versBearbeiten"]'); ok(!(await page.$('[data-a="akkuTauschZurueck"]')), 'Tausch steht nicht mehr im Verlauf'); await H.fensterZu(page);
 

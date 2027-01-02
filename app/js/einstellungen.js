@@ -272,14 +272,53 @@ document.addEventListener('change', function (e) {
 AKT.maAnlegen = function () {
   const v = $('#maNeuV').value.trim(), n = $('#maNeuN').value.trim(), k = $('#maNeuK').value.trim();
   if (!v && !n) { $('#maNeuV').focus(); return toast('Bitte Vor- und/oder Nachnamen eintragen.', 'fehler'); }
-  const m = { id: uid(), vorname: v, nachname: n, kuerzel: k, aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m);
+  const m = { vorname: v, nachname: n }; m.name = maNameAus(m);
   const dop = alle('mitarbeiter').find(function (x) { return normText(x.name) === normText(m.name); });
   if (dop) return toast('„' + m.name + '“ gibt es schon' + (dop.aktiv === false ? ' (inaktiv – Häkchen „Aktiv“ setzen)' : '') + '.', 'fehler');
   const ali = maAlias(m.name);
   if (ali) { const zz = finde('mitarbeiter', ali.zusammengefuehrtMit); return toast('„' + m.name + '“ wurde mit ' + (zz ? zz.name : 'einem anderen Mitarbeiter') + ' zusammengeführt und kann nicht neu angelegt werden.', 'fehler'); }
-  D.mitarbeiter.push(m); speichern(); entwurfLeeren(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
+  maErstellen(v, n, k); entwurfLeeren(); neuZeichnen(); toast(m.name + ' angelegt.', 'ok');
   const f = $('#maNeuV'); if (f) f.focus();
 };
+function maErstellen(vorname, nachname, kuerzel, nichtGleich) {
+  const m = { id: uid(), vorname: vorname, nachname: nachname, kuerzel: kuerzel || '', aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m);
+  if (nichtGleich && nichtGleich.length) m.nichtGleich = nichtGleich;
+  D.mitarbeiter.push(m); speichern(); return m;
+}
+// 1.11.1: „Neuen Mitarbeiter anlegen …“ steht unten in jeder Namensauswahl. Das Fenster ist ein eigenes <dialog>, damit es auch
+// über einem offenen Fenster aufgeht (AMX). fertig(id) bekommt den neuen oder den vorgeschlagenen Mitarbeiter.
+const MA_NEU = '__neu', MA_NEU_TEXT = 'Neuen Mitarbeiter anlegen …', MA_NEU_OPT = '<option value="' + MA_NEU + '">' + MA_NEU_TEXT + '</option>';
+function maNeuDialog(fertig) {
+  let dlg = $('#maDialog'), id = ''; if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'maDialog'; document.body.appendChild(dlg); }
+  dialog('<h3>Neuen Mitarbeiter anlegen</h3><p class="hinweis">Der Name steht danach auch unter Einstellungen in der Mitarbeiterliste.</p><div class="rasterklein">' + feld('Vorname', '<input id="mnV" autocomplete="off">') + feld('Nachname', '<input id="mnN" autocomplete="off">') + feld('Kürzel', '<input id="mnK" autocomplete="off" placeholder="z. B. SM" style="width:90px">') + '</div><div id="mnFrage" role="alert"></div>' + dlgLeiste('Anlegen'), null, dlg);
+  const w = function (s) { return $(s).value.trim().replace(/\s+/g, ' '); }, box = $('#mnFrage'), ok = $('button[value="ok"]', dlg);
+  const neu = function (andere) { id = maErstellen(w('#mnV'), w('#mnN'), w('#mnK'), andere).id; dlg.close(); toast(maName(id) + ' angelegt.', 'ok'); };
+  const zeigen = function (html) { box.innerHTML = html; ok.hidden = true; const b = $('button', box); if (b) b.focus(); box.scrollIntoView({ block: 'nearest' }); };
+  dlg.onsubmit = function (e) {
+    if (!e.submitter || e.submitter.value !== 'ok') return; e.preventDefault();
+    const m = { vorname: w('#mnV'), nachname: w('#mnN') }; m.name = maNameAus(m);
+    if (!m.name) { zeigen('<div class="hinweisbox dringend"><b>Bitte prüfen</b><p>Bitte Vor- und/oder Nachnamen eintragen.</p></div>'); ok.hidden = false; $('#mnV').focus(); return; }
+    const l = maVorschlaege(m), gleich = l.gleich, inaktiv = function (x) { return x.aktiv === false ? ' (inaktiv)' : ''; }; if (!l.length) return neu();
+    zeigen('<div class="hinweisbox pruefen"><b>' + (gleich ? h(m.name) + ' gibt es schon' + (normText(l[0].name) === normText(m.name) ? inaktiv(l[0]) : ' und gehört zu ' + h(l[0].name) + inaktiv(l[0])) + '.' : l.length === 1 ? 'Meinst du ' + h(l[0].name) + inaktiv(l[0]) + '?' : 'Meinst du einen von diesen?') + '</b>' +
+      '<p>' + (gleich ? 'Ist es jemand anderes, ergänze den Namen, damit man beide unterscheiden kann.' : 'So ein ähnlicher Name steht schon in der Mitarbeiterliste.') + (l.some(inaktiv) ? ' Wer inaktiv ist, wird dabei wieder aktiv.' : '') + '</p>' +
+      '<div class="leiste">' + l.map(function (x) { return '<button type="button" class="btn primaer" data-nimm="' + x.id + '">' + h(x.name) + ' nehmen</button>'; }).join('') + (gleich ? '' : '<button type="button" class="btn" data-doch>Nein, neu anlegen</button>') + '</div></div>');
+    $$('[data-nimm]', box).forEach(function (b) { b.onclick = function () {
+      const x = finde('mitarbeiter', b.dataset.nimm); if (!x || x.geloescht) return dlg.close(); // inzwischen von einem Kollegen gelöscht
+      if (x.aktiv === false) { x.aktiv = true; touch(x); } id = x.id; dlg.close();
+    }; });
+    if (!gleich) $('[data-doch]', box).onclick = function () { neu(l.map(function (x) { return x.id; })); };
+  };
+  dlg.oninput = function () { box.innerHTML = ''; ok.hidden = false; $('#mnK').placeholder = maInitialen({ vorname: w('#mnV'), nachname: w('#mnN') }) || 'z. B. SM'; };
+  dlg.onclose = function () { if (id) fertig(id); };
+}
+// Wer könnte gemeint sein? gleich = derselbe Name (auch ein zusammengeführter), sonst bis zu drei ähnliche. Hier wird strenger nachgefragt
+// als in den Einstellungen: auch bei kurzen Vornamen (Ana/Anna), vertauschtem Vor- und Nachnamen und wenn nur ein Name eingetippt ist.
+function maVorschlaege(m) {
+  const k = normText(m.name), da = maSortiert(), dop = da.find(function (x) { return normText(x.name) === k; }), ali = !dop && maAlias(m.name), ziel = dop || (ali && finde('mitarbeiter', ali.zusammengefuehrtMit));
+  if (ziel && !ziel.geloescht) { const l = [ziel]; l.gleich = true; return l; }
+  const um = { vorname: m.nachname, nachname: m.vorname, name: maNameAus({ vorname: m.nachname, nachname: m.vorname }) }, ein = !m.vorname || !m.nachname;
+  return da.filter(function (x) { return maAehnlich(m, x) || maAehnlich(um, x) || (!ein && normText(m.nachname) === normText(x.nachname) && levenshtein(normText(m.vorname), normText(x.vorname)) <= 1) || (ein && [x.vorname, x.nachname].some(function (t) { return t && vornamenPassen(k, t); })); }).slice(0, 3);
+}
 AKT.maInaktive = function () { ui.maInaktive = !ui.maInaktive; neuZeichnen(); const k = $('[data-a="maInaktive"]'); if (k) k.focus({ preventScroll: true }); };
 AKT.maSortieren = function (b) { const k = b.dataset.k; ui.maSort = { k: k, ab: ui.maSort && ui.maSort.k === k ? !ui.maSort.ab : false }; neuZeichnen(); };
 function maZeitenAnzahl(id) { return alle('auftraege').reduce(function (t, a) { return t + a.zeiten.filter(function (z) { return z.mitarbeiterId === id; }).length; }, 0); }

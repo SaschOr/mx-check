@@ -129,11 +129,11 @@ function bauer(D, vor, abNr) {
     plan(p, m, tage) { tage.forEach(d => D.planung.push({ id: 'pl-' + p.id + '-' + B.ma(m) + '-' + d, pruefungId: p.id, mitarbeiterId: B.ma(m), datum: d, kat: 'geplant', geaendert: T })); },
     bes(p, d, was, text, bis) { D.planung.push({ id: id('b'), pruefungId: p.id, kat: 'bes', was, datum: d, bis: bis || '', text: text || '', geaendert: T }); },
     einbau(z, f) { z.melder.forEach((r, i) => { if (r.art === 'loop') r.einbau = f(i, r); }); },
-    // Energieversorgung (1.9.0). o = Felder wie in app/js/akkus.js; mess = [[Prüfung, Ruhestrom mA, Alarmstrom mA]]; tausch = [Datum, altes Einbaudatum, alte Ah]
+    // Energieversorgung (1.9.0). o = Felder wie in app/js/akkus.js; mess = [[Prüfung, Ruhestrom mA, Alarmstrom mA]]; einbau = Herstellungsdatum; tausch = [Datum, altes Herstellungsdatum, alte Ah], die neuen Akkus sind zwei Monate vorher hergestellt
     vers(z, name, o, mess, tausch) {
       const v = Object.assign({ id: name === 'Zentrale' ? 'zentrale' : id('v'), name, bestimmung: '', stoergruppe: '', ah: '', einbau: '', einbauT: T, netzteil: '', soll: 30, bemerkung: '', messungen: [], tausche: [], angelegt: T, geaendert: T }, o);
       (mess || []).forEach(([p, ir, ia]) => v.messungen.push({ id: 'p-' + p.id, pruefungId: p.id, datum: p.ende < TAG ? p.ende : plus(TAG, -1), ir, ia, ah: tausch && p.ende < tausch[0] ? tausch[2] : v.ah, geaendert: T }));
-      if (tausch) { v.einbau = tausch[0].slice(5, 7) + '/' + tausch[0].slice(0, 4); v.tausche.push({ id: id('t'), datum: tausch[0], altEinbau: tausch[1], altAh: tausch[2], neuEinbau: v.einbau, neuAh: v.ah, geaendert: T }); }
+      if (tausch) { const h = plus(tausch[0], -61); v.einbau = h.slice(5, 7) + '/' + h.slice(0, 4); v.tausche.push({ id: id('t'), datum: tausch[0], altEinbau: tausch[1], altAh: tausch[2], neuEinbau: v.einbau, neuAh: v.ah, geaendert: T }); }
       (z.versorgungen = z.versorgungen || []).push(v); return v; },
     // AMX (1.10.0). o = Felder wie in app/js/amx.js; werte = [[Prüfung, Mitarbeiter, Felder]]; tausch = [Datum, altes Einbaudatum]
     amx(z, nr, o, werte, tausch) {

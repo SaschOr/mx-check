@@ -16,6 +16,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `quartal_test.js` | Quartalswartung: Verteilung auf vier Termine, ausgefallener Termin, „n.m.“, Einstieg mitten im Jahr, Vorschlag bei Inspektionen über die Jahre, Umstellen beim Kunden, Prüfliste, Ausdruck, „Nicht geprüft“, Erinnerung an Akkus, Abgleich |
 | `geprueft_test.js` | „Geprüft durch“ aus den gebuchten Stunden, Handeingabe, Abschließen, Import, alte Daten, Kürzel in Excel und PDF |
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
+| `mitarbeiter_test.js` | „Neuen Mitarbeiter anlegen …“ in Team, Auftrag, Stundenblatt und AMX, Rückfrage bei gleichen, ähnlichen, vertauschten und inaktiven Namen |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
 | `update_test.js` | Update schreibt nur geänderte Dateien, mehrere gleichzeitig, vorbereitete Sicherung, Störungen |
@@ -27,7 +28,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `ordner_test.js` | Programmordner in den Einstellungen wechseln, derselbe Benutzer an zwei PCs, Willkommen-Fenster, Hinweis bei ausgeschalteter Sicherung |
 | `gemeinsam_test.js` | zwei PCs auf derselben Datendatei, Hinweis „gerade auch geöffnet“, Suche, „Nur meine Kunden“, Stand beim Feedback |
 | `hilfe_test.js` | Hilfe: genannte Knöpfe und Bilder gibt es, Suche, Fragezeichen, Hinweis im Hauptmenü. Übungsordner bauen, Startseite mit Kacheln, Hinweis bei altem Quartal, alle neun Aufgaben durchspielen (mit `MXCHECK_TAG=2027-04-01` auch an einem anderen Tag), Zurücksetzen, keine Vermischung mit echten Daten |
-| `akkus_test.js` | Akkus und USV, Messwerte, Tausch und „Rückgängig“, Fälligkeiten, Bestellliste, Akku-Blatt, Meldertypen, Infocenter, Abgleich zweier PCs, Einfrieren |
+| `akkus_test.js` | Akkus und USV, Messwerte, Herstellungsdatum, Tausch und „Rückgängig“, Fälligkeiten, Bestellliste, Akku-Blatt, Meldertypen, Infocenter, Abgleich zweier PCs, Einfrieren |
 | `amx_test.js` | AMX anlegen, prüfen, Betriebsbuch als Excel, Sensortausch, Einfrieren, Abgleich; Löschanlagen: Vorschlag aus dem Report, gelbe Zeile, Marken |
 | `abgleich_test.js` | Abgleich zweier PCs: Haken gegen neuen Report, abgeschlossene Prüfung, Kundendaten, gelöschter Kunde mit neuer Arbeit, doppelte Prüfung, Papierkorb, offenes Fenster, dazu zufällige Abläufe |
 | `ausfall_test.js` | Meldungen, Datendatei oder Sicherungsort nicht erreichbar |

@@ -191,11 +191,14 @@ function amxPruefer(p, m, alle) {
   let id = (m && m.maId) || (ui.amxVon && ui.amxVon.p === p.id && ui.amxVon.ma) || (benutzerMa(benutzer()) || {}).id || ''; const x = id && finde('mitarbeiter', id); if (x && x.zusammengefuehrtMit) id = x.zusammengefuehrtMit;
   const team = (p.mitarbeiter || []).map(function (t) { const y = finde('mitarbeiter', t); return (y && y.zusammengefuehrtMit) || t; }), l = aktiveMA(), da = function (y) { return team.indexOf(y.id) >= 0; }, opt = function (y) { return '<option value="' + y.id + '"' + (y.id === id ? ' selected' : '') + '>' + h(y.name) + '</option>'; };
   const ein = finde('mitarbeiter', id), oben = l.filter(da), rest = l.filter(function (y) { return !da(y); }), kurz = oben.length && !alle, vorn = ein && !oben.some(function (y) { return y.id === id; }) && (kurz || !rest.some(function (y) { return y.id === id; })) ? opt(ein) : '';
-  return '<select id="aeVon"><option value="">– wählen –</option>' + vorn + oben.map(opt).join('') + (!kurz ? rest.map(opt).join('') : rest.some(function (y) { return y.id !== id; }) ? '<option value="andere">Andere …</option>' : '') + '</select>';
+  return '<select id="aeVon"><option value="">– wählen –</option>' + vorn + oben.map(opt).join('') + (!kurz ? rest.map(opt).join('') : rest.some(function (y) { return y.id !== id; }) ? '<option value="andere">Andere …</option>' : '') + MA_NEU_OPT + '</select>';
 }
 function amxPrueferAn(p, m) {
   const s = $('#aeVon'); let vorher = s.value;
   s.addEventListener('change', function () {
+    if (s.value === MA_NEU) {
+      s.value = vorher; return maNeuDialog(function (id) { if (!Array.from(s.options).some(function (o) { return o.value === id; })) s.add(new Option(maName(id), id), 1); s.value = vorher = id; s.focus(); });
+    }
     if (s.value !== 'andere') { vorher = s.value; return; }
     s.innerHTML = amxPruefer(p, m, true).replace(/^<select[^>]*>|<\/select>$/g, ''); s.value = vorher; s.focus(); try { s.showPicker(); } catch (e) { /* dann klappt man die Liste selbst auf */ }
   });

@@ -1,6 +1,26 @@
 MX Check – Changelog
 ====================
 
+Version 1.11.1 – Mitarbeiter direkt anlegen – 02.01.2027
+--------------------------------------------------------
+Neue Kollegen legst du jetzt dort an, wo du sie auswählst. Deine Daten bleiben
+unverändert.
+Neu:
+- Mitarbeiter: Unten in jeder Namensauswahl steht "Neuen Mitarbeiter anlegen ...", also
+  im Team der Prüfung, im Auftrag, im Stundenblatt und bei "Geprüft von" einer AMX.
+  Der neue Kollege ist danach sofort eingetragen, und du bleibst auf der Seite.
+- Mitarbeiter: Gibt es schon einen ähnlichen Namen, fragt MX Check nach, zum Beispiel
+  "Meinst du Anna Beispiel?". So entstehen keine Doppelten durch Tippfehler.
+Geändert:
+- Akkus: Statt "Einbaudatum" heißt es jetzt "Herstellungsdatum", auch im Akku-Blatt. Die
+  4 Jahre bis zum Tausch zählen ab dann. Bei "Akkus getauscht" trägst du das
+  Herstellungsdatum der neuen Akkus ein.
+- Prüfliste als PDF: Unten steht "Seite 1 von 22" statt nur "Seite 1". So fällt beim
+  Ausdruck auf, wenn ein Blatt fehlt.
+Gut zu wissen:
+- Akkus: Schon eingetragene Daten bleiben stehen, sind aber noch Einbaudaten. Vergleiche
+  sie beim nächsten Termin einmal mit dem Datum auf dem Akku.
+
 Version 1.11.0 – Quartalswartung – 29.12.2026
 ---------------------------------------------
 Für Kunden mit Quartalswartung verteilt MX Check alle Melder auf vier Termine und

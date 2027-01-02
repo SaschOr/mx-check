@@ -781,6 +781,7 @@ dialog h3 small{font-weight:400}
 #infofeld .btn,#infofeld .btn:hover{color:var(--text)}
 /* 1.10.0: AMX und Löschanlagen */
 .wmarke.gelb{background:var(--pruefen-bg);color:var(--pruefen-titel)}
+#maDialog .btn[hidden]{display:none}#maDialog #mnFrage .leiste{flex-wrap:wrap}
 .feld[hidden],.rohr [hidden]{display:none}
 .raster4{display:grid;grid-template-columns:1fr 1fr 1.4fr 1.15fr;gap:4px 12px;align-items:end}.raster3 .breit3{grid-column:1/-1}
 .rohr{border-collapse:collapse;width:100%;margin:8px 0}.rohr th{text-align:left;font-size:13px;color:var(--text2);font-weight:600;padding:4px 8px}

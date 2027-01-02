@@ -238,10 +238,11 @@
       didParseCell: function (d) { if (d.section === 'head') d.cell.styles.halign = links.indexOf(d.column.index) >= 0 ? 'left' : 'center'; },
       didDrawPage: function (d) {
         if (d.pageNumber > 1) kopf();
-        doc.setFontSize(7); doc.setTextColor(120, 120, 120);
-        doc.text('Seite ' + d.pageNumber, W - M, 205, { align: 'right' });
       }
     });
+    // Wie viele Seiten es sind, steht erst am Ende fest
+    const seiten = doc.internal.getNumberOfPages(); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(120, 120, 120);
+    for (let i = 1; i <= seiten; i++) { doc.setPage(i); doc.text('Seite ' + i + ' von ' + seiten, W - M, 205, { align: 'right' }); }
     return doc.output('blob');
   }
 
@@ -409,7 +410,7 @@
   const AKKU_FUSS = ['Überbrückung = (Größe – I Alarm × 0,5 h) ÷ I Ruhe', 'Rot: Tausch überfällig oder Überbrückung unter Soll. Orange: Tausch in den nächsten 12 Monaten.'];
   // d: siehe akkuBlattDaten (akkus.js)
   async function akkuBlattXlsx(d) {
-    const t = tabelle('Akkus', 'Akku-Übersicht', [d.kunde, d.adresse].filter(Boolean).join(', '), d.stand, [{ t: 'Einsatz', b: 13, l: 1 }, { t: 'Ort / Bestimmung', b: 32, l: 1 }, { t: 'Größe Ah\n(2 × 12 V)', b: 13 }, { t: 'Einbau', b: 11 }, { t: 'Tausch bis', b: 13 }, { t: 'Störgruppe', b: 14 }, { t: 'Netzteil', b: 18, l: 1 }, { t: 'I Ruhe\nmA', b: 10 }, { t: 'I Alarm\nmA', b: 10 }, { t: 'gemessen am', b: 16 }, { t: 'Überbrückung\nh', b: 18 }, { t: 'Soll\nh', b: 8 }, { t: 'Bemerkung', b: 28, l: 1 }], d.kunde + ' · Akku-Übersicht');
+    const t = tabelle('Akkus', 'Akku-Übersicht', [d.kunde, d.adresse].filter(Boolean).join(', '), d.stand, [{ t: 'Einsatz', b: 13, l: 1 }, { t: 'Ort / Bestimmung', b: 32, l: 1 }, { t: 'Größe Ah\n(2 × 12 V)', b: 13 }, { t: 'Herstellung', b: 15 }, { t: 'Tausch bis', b: 13 }, { t: 'Störgruppe', b: 14 }, { t: 'Netzteil', b: 18, l: 1 }, { t: 'I Ruhe\nmA', b: 10 }, { t: 'I Alarm\nmA', b: 10 }, { t: 'gemessen am', b: 16 }, { t: 'Überbrückung\nh', b: 18 }, { t: 'Soll\nh', b: 8 }, { t: 'Bemerkung', b: 28, l: 1 }], d.kunde + ' · Akku-Übersicht');
     const ws = t.ws; let r = 5;
     d.zentralen.forEach(function (z) {
       r++; ws.getCell(r, 1).value = z.titel + (z.tp ? '   ' + z.tp : ''); ws.getRow(r).height = 20;
@@ -434,10 +435,10 @@
         body.push([v.einsatz, v.ort, komma(v.ah), v.einbauText, { content: v.bis, styles: farbe(v.bisStatus) }, v.stoergruppe, v.netzteil, komma(v.ir), komma(v.ia), tag(v.am), { content: v.std != null ? komma(v.std, 2) : v.stdText.replace('noch ', ''), styles: farbe(v.reicht === false ? 'ueber' : '') }, String(v.soll), v.bemerkung]);
       });
     });
-    const breit = [18, 42, 18, 16, 19, 20, 25, 16, 16, 21, 24, 11, 31], links = [0, 1, 6, 12], spalten = {}; breit.forEach(function (b, i) { spalten[i] = { cellWidth: b, halign: links.indexOf(i) >= 0 ? 'left' : 'center' }; });
+    const breit = [18, 37, 18, 21, 19, 20, 25, 16, 16, 21, 24, 11, 31], links = [0, 1, 6, 12], spalten = {}; breit.forEach(function (b, i) { spalten[i] = { cellWidth: b, halign: links.indexOf(i) >= 0 ? 'left' : 'center' }; });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('Akku-Übersicht', M, 15); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(doc.splitTextToSize([d.kunde, d.adresse].filter(Boolean).join(', '), 220)[0], M, 21.5); doc.text('Stand ' + tag(d.stand), W - M, 21.5, { align: 'right' });
     doc.autoTable({
-      head: [['Einsatz', 'Ort / Bestimmung', 'Größe Ah\n(2 × 12 V)', 'Einbau', 'Tausch bis', 'Störgruppe', 'Netzteil', 'I Ruhe\nmA', 'I Alarm\nmA', 'gemessen\nam', 'Überbrückung\nh', 'Soll\nh', 'Bemerkung']], body: body, startY: 26, margin: { left: M, right: M, top: 12, bottom: 14 }, theme: 'grid', rowPageBreak: 'avoid',
+      head: [['Einsatz', 'Ort / Bestimmung', 'Größe Ah\n(2 × 12 V)', 'Herstellung', 'Tausch bis', 'Störgruppe', 'Netzteil', 'I Ruhe\nmA', 'I Alarm\nmA', 'gemessen\nam', 'Überbrückung\nh', 'Soll\nh', 'Bemerkung']], body: body, startY: 26, margin: { left: M, right: M, top: 12, bottom: 14 }, theme: 'grid', rowPageBreak: 'avoid',
       styles: { fontSize: 8, cellPadding: { top: 1.4, bottom: 1.4, left: 2, right: 1.5 }, valign: 'middle', lineWidth: 0.15, lineColor: [191, 196, 204], textColor: [31, 35, 40] }, headStyles: { fillColor: [45, 45, 45], textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: spalten,
       didParseCell: function (x) { if (x.section === 'head') x.cell.styles.halign = links.indexOf(x.column.index) >= 0 ? 'left' : 'center'; },
       didDrawPage: function (x) { doc.setFontSize(7); doc.setTextColor(120, 120, 120); doc.text('Seite ' + x.pageNumber, W - M, 203, { align: 'right' }); }
