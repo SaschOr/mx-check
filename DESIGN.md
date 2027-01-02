@@ -60,7 +60,7 @@ Kundenblatt, Prüfung und Zentrale sind in Tabs aufgeteilt, ebenso die Einstellu
 
 ## Namensauswahl (ab 1.11.1)
 
-Jede Auswahl, in der man einen Mitarbeiter aussucht, endet mit „Neuen Mitarbeiter anlegen …“ (`MA_NEU_OPT`). Das Fenster `maNeuDialog` liegt über der Seite oder einem offenen Fenster, danach ist der Neue dort eingetragen. Ähnliche Namen fragt es nach.
+Jede Auswahl, in der man einen Mitarbeiter aussucht, endet mit „Neuen Mitarbeiter anlegen …“ (`MA_NEU_OPT`). Das Fenster `maNeuDialog` liegt über der Seite oder einem offenen Fenster, danach ist der Neue dort eingetragen. Ähnliche Namen fragt es nach. Ein vergebenes Kürzel ist nur ein Hinweis unter den Feldern, „Anlegen“ bleibt möglich.
 
 ## Hilfe-Fenster (ab 1.10.1)
 

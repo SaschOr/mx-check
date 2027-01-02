@@ -16,7 +16,7 @@ Schlägt ein Test auf GitHub fehl, läuft er einmal allein nach. Klappt er dann,
 | `quartal_test.js` | Quartalswartung: Verteilung auf vier Termine, ausgefallener Termin, „n.m.“, Einstieg mitten im Jahr, Vorschlag bei Inspektionen über die Jahre, Umstellen beim Kunden, Prüfliste, Ausdruck, „Nicht geprüft“, Erinnerung an Akkus, Abgleich |
 | `geprueft_test.js` | „Geprüft durch“ aus den gebuchten Stunden, Handeingabe, Abschließen, Import, alte Daten, Kürzel in Excel und PDF |
 | `kunden_test.js` | Kunden zusammenführen samt Import alter Daten, Warnung beim Abschließen |
-| `mitarbeiter_test.js` | „Neuen Mitarbeiter anlegen …“ in Team, Auftrag, Stundenblatt und AMX, Rückfrage bei gleichen, ähnlichen, vertauschten und inaktiven Namen |
+| `mitarbeiter_test.js` | „Neuen Mitarbeiter anlegen …“ in Team, Auftrag, Stundenblatt und AMX, Rückfrage bei gleichen, ähnlichen, vertauschten und inaktiven Namen, Hinweis bei vergebenem Kürzel |
 | `planung_test.js` | Planung einer Prüfung, Umstellung alter Planungseinträge samt Sicherung und Import, überschneidende Zeiten, Tempo mit 80.000 Zeiteinträgen |
 | `sich_test.js` | Sicherungen, Wiederherstellen, Update einspielen |
 | `update_test.js` | Update schreibt nur geänderte Dateien, mehrere gleichzeitig, vorbereitete Sicherung, Störungen |

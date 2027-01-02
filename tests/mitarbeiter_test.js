@@ -36,6 +36,17 @@ const { ok, ende } = H.zaehler();
   await neu(team, 'Nin', 'Neumuster'); ok(/Meinst du Nina Neumuster\?/.test(await frage()), 'Kurzer Vorname mit einem Buchstaben Unterschied'); await zu();
   await neu(team, 'Ida', 'Inaktiv'); ok(/\(inaktiv\)/.test(await frage()) && /wieder aktiv/.test(await frage()), "Inaktive sind gekennzeichnet"); await nimm('Ida Inaktiv'); ok(await page.evaluate(() => alle('mitarbeiter').find(m => m.name === 'Ida Inaktiv').aktiv) === true && /Ida Inaktiv$/.test(await namen('pruefungen', X.p)), 'Inaktive wird wieder aktiv und steht im Team');
 
+  // ---- Kürzel schon vergeben ----
+  const kz = () => page.$eval('#mnKz', e => e.innerText.replace(/\s+/g, ' ')), tippe = async (v, n, k) => { await page.fill('#mnV', v); await page.fill('#mnN', n); await page.fill('#mnK', k); };
+  await page.selectOption(team, '__neu'); await tippe('Nora', '', ''); ok(await kz() === '', 'Kürzel: beim Tippen des Vornamens noch kein Hinweis');
+  await tippe('Nora', 'Nebenan', ''); ok(/^NN hat schon Nina Neumuster\./.test(await kz()) && await page.isVisible('#maDialog button[value="ok"]'), 'Leeres Feld: Hinweis aus den Initialen, „Anlegen“ bleibt'); ok(await page.textContent('[data-kz]') === 'NNe nehmen', 'Freier Vorschlag mit weiterem Buchstaben');
+  await page.click('[data-kz]'); ok(await page.inputValue('#mnK') === 'NNe' && await kz() === '' && await page.evaluate(() => document.activeElement.id) === 'mnK', 'Vorschlag übernommen, Hinweis weg');
+  await page.fill('#mnK', 'mb'); ok(/^mb hat schon Matthias Beispielmann\./.test(await kz()) && await page.textContent('[data-kz]') === 'NNe nehmen', 'Eingetipptes Kürzel: Groß und Klein egal');
+  await tippe('Ines', 'Irgendwer', ''); ok(/^II hat schon Ida Inaktiv\./.test(await kz()), 'Kürzel aus den Initialen eines anderen');
+  ok(await page.evaluate(() => { const i = alle('mitarbeiter').find(m => m.name === 'Ida Inaktiv'), m = { vorname: 'Ines', nachname: 'Ii', kuerzel: '' }; i.aktiv = false; i.kuerzel = 'IIi'; const a = maMitKuerzel('iii').length, x = maErstellen('Ivo', 'Immer', ''), f = maKuerzelFrei(m); D.mitarbeiter = D.mitarbeiter.filter(y => y !== x); i.aktiv = true; i.kuerzel = ''; return a === 1 && f === 'II2'; }), 'Auch Inaktive zählen; sind die Buchstaben vergeben, kommt eine Zahl');
+  await zu(); await page.selectOption(team, '__neu'); ok(await kz() === '', 'Neues Fenster beginnt ohne Hinweis'); await zu(); await neu(team, 'Nora', 'Nebenan');
+  ok(!(await offen()) && /Nora Nebenan$/.test(await namen('pruefungen', X.p)) && await page.evaluate(() => alle('mitarbeiter').find(m => m.name === 'Nora Nebenan').kuerzel || '') === '', 'Trotz Hinweis angelegt');
+
   // ---- Auftrag ----
   await geh('#/auftrag/' + X.a); ok(await letzte(auftrag) === 'Neuen Mitarbeiter anlegen …', 'Auftrag: steht ganz unten'); await neu(auftrag, 'Mathias', 'Beispielmann', 'M2'); await page.click('[data-doch]'); await page.waitForTimeout(100);
   ok(await namen('auftraege', X.a) === 'Mathias Beispielmann' && /Mathias Beispielmann$/.test(await namen('pruefungen', X.p)), '„Nein, neu anlegen“: im Auftrag und im Team');

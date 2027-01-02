@@ -10,6 +10,7 @@ Neue Kollegen legst du jetzt dort an, wo du sie auswählst. Deine Daten bleiben 
 
 - Mitarbeiter: Unten in jeder Namensauswahl steht "Neuen Mitarbeiter anlegen ...", also im Team der Prüfung, im Auftrag, im Stundenblatt und bei "Geprüft von" einer AMX. Der neue Kollege ist danach sofort eingetragen, und du bleibst auf der Seite.
 - Mitarbeiter: Gibt es schon einen ähnlichen Namen, fragt MX Check nach, zum Beispiel "Meinst du Anna Beispiel?". So entstehen keine Doppelten durch Tippfehler.
+- Mitarbeiter: Ist das Kürzel beim Anlegen schon vergeben, steht es gleich im Fenster, zum Beispiel "AB hat schon Anna Beispiel". MX Check schlägt dann ein freies Kürzel vor.
 
 **Geändert:**
 
