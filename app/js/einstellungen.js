@@ -290,7 +290,7 @@ function maErstellen(vorname, nachname, kuerzel, nichtGleich) {
 const MA_NEU = '__neu', MA_NEU_TEXT = 'Neuen Mitarbeiter anlegen …', MA_NEU_OPT = '<option value="' + MA_NEU + '">' + MA_NEU_TEXT + '</option>';
 function maNeuDialog(fertig) {
   let dlg = $('#maDialog'), id = ''; if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'maDialog'; document.body.appendChild(dlg); }
-  dialog('<h3>Neuen Mitarbeiter anlegen</h3><p class="hinweis">Der Name steht danach auch unter Einstellungen in der Mitarbeiterliste.</p><div class="rasterklein">' + feld('Vorname', '<input id="mnV" autocomplete="off">') + feld('Nachname', '<input id="mnN" autocomplete="off">') + feld('Kürzel', '<input id="mnK" autocomplete="off" placeholder="z. B. SM" style="width:90px">') + '</div><div id="mnFrage" role="alert"></div>' + dlgLeiste('Anlegen'), null, dlg);
+  dialog('<h3>Neuen Mitarbeiter anlegen</h3><p class="hinweis">Der Name steht danach auch unter Einstellungen in der Mitarbeiterliste.</p><div class="rasterklein">' + feld('Vorname', '<input id="mnV" autocomplete="off">') + feld('Nachname', '<input id="mnN" autocomplete="off">') + feld('Kürzel', '<input id="mnK" autocomplete="off" placeholder="z. B. SM" style="width:90px">') + '</div><div id="mnKz" role="status"></div><div id="mnFrage" role="alert"></div>' + dlgLeiste('Anlegen'), null, dlg);
   const w = function (s) { return $(s).value.trim().replace(/\s+/g, ' '); }, box = $('#mnFrage'), ok = $('button[value="ok"]', dlg);
   const neu = function (andere) { id = maErstellen(w('#mnV'), w('#mnN'), w('#mnK'), andere).id; dlg.close(); toast(maName(id) + ' angelegt.', 'ok'); };
   const zeigen = function (html) { box.innerHTML = html; ok.hidden = true; const b = $('button', box); if (b) b.focus(); box.scrollIntoView({ block: 'nearest' }); };
@@ -308,8 +308,24 @@ function maNeuDialog(fertig) {
     }; });
     if (!gleich) $('[data-doch]', box).onclick = function () { neu(l.map(function (x) { return x.id; })); };
   };
-  dlg.oninput = function () { box.innerHTML = ''; ok.hidden = false; $('#mnK').placeholder = maInitialen({ vorname: w('#mnV'), nachname: w('#mnN') }) || 'z. B. SM'; };
+  // Kürzel schon vergeben? Nur ein Hinweis, „Anlegen“ geht trotzdem. Ein Buchstabe zählt nur, wenn er selbst eingetippt ist (sonst beim Tippen des Vornamens).
+  const kzPruefen = function () {
+    const m = { vorname: w('#mnV'), nachname: w('#mnN'), kuerzel: w('#mnK') }, k = maKuerzel(m), l = m.kuerzel || k.length > 1 ? maMitKuerzel(k) : [], frei = l.length ? maKuerzelFrei(m) : '', namen = l.map(function (x) { return x.name + (x.aktiv === false ? ' (inaktiv)' : ''); });
+    const html = !l.length ? '' : '<div class="hinweisbox pruefen"><b>' + h(k) + (l.length > 1 ? ' haben schon ' : ' hat schon ') + h(l.length > 2 ? namen[0] + ' und ' + (l.length - 1) + ' weitere' : namen.join(' und ')) + '.</b><p>Ein eigenes Kürzel verhindert Verwechslungen.</p>' +
+      (frei ? '<div class="leiste"><button type="button" class="btn" data-kz="' + h(frei) + '">' + h(frei) + ' nehmen</button></div>' : '') + '</div>', kz = $('#mnKz');
+    if (kz.dataset.html === html) return; kz.dataset.html = html; kz.innerHTML = html; // Gleiches nicht neu ansagen
+    const b = $('[data-kz]', kz); if (b) b.onclick = function () { $('#mnK').value = b.dataset.kz; kzPruefen(); $('#mnK').focus(); };
+  };
+  dlg.oninput = function () { box.innerHTML = ''; ok.hidden = false; $('#mnK').placeholder = maInitialen({ vorname: w('#mnV'), nachname: w('#mnN') }) || 'z. B. SM'; kzPruefen(); };
   dlg.onclose = function () { if (id) fertig(id); };
+}
+// Wer hat dieses Kürzel schon? Verglichen wie in der Mitarbeiterliste: Groß und Klein egal, auch Inaktive.
+function maMitKuerzel(k) { k = k.toUpperCase(); return k ? maSortiert().filter(function (x) { return maKuerzel(x).toUpperCase() === k; }) : []; }
+// Freies Kürzel: Initialen, sonst mit einem weiteren Buchstaben des Nachnamens (CP → CPr), sonst mit Zahl.
+function maKuerzelFrei(m) {
+  const i = maInitialen(m) || m.kuerzel, rest = (m.nachname || m.vorname).slice(1).toLowerCase().replace(/[^a-zäöüß]/g, '').split('');
+  const l = [i].concat(rest.map(function (c) { return i + c; })); for (let n = 2; n < 100; n++) l.push(i + n);
+  return l.find(function (k) { return k.length > 1 && !maMitKuerzel(k).length; }) || '';
 }
 // Wer könnte gemeint sein? gleich = derselbe Name (auch ein zusammengeführter), sonst bis zu drei ähnliche. Hier wird strenger nachgefragt
 // als in den Einstellungen: auch bei kurzen Vornamen (Ana/Anna), vertauschtem Vor- und Nachnamen und wenn nur ein Name eingetippt ist.
