@@ -58,6 +58,10 @@ Kundenblatt, Prüfung und Zentrale sind in Tabs aufgeteilt, ebenso die Einstellu
 - Einzeilige Hinweise mit „mehr“ und „weniger“ haben keinen Winkel, das Wort reicht.
 - Bemerkungen in der Prüfliste (`bemFeld`): Die Zeile bleibt flach, langer Text endet mit „…“ und steht ganz im Titel. Beim Schreiben liegt das Feld über der Tabelle, keine Zeile verrutscht. Im Ausdruck steht der ganze Text.
 
+## Namensauswahl (ab 1.11.1)
+
+Jede Auswahl, in der man einen Mitarbeiter aussucht, endet mit „Neuen Mitarbeiter anlegen …“ (`MA_NEU_OPT`). Das Fenster `maNeuDialog` liegt über der Seite oder einem offenen Fenster, danach ist der Neue dort eingetragen. Ähnliche Namen fragt es nach.
+
 ## Hilfe-Fenster (ab 1.10.1)
 
 - „Hilfe“ öffnet die Startseite, kleine „?“ und „Mehr dazu“ führen direkt zum Thema. Links ist immer nur eine der acht Gruppen offen.

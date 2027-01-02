@@ -36,7 +36,7 @@ function einbauDatum(e) {
   if (m) { mon = +m[1]; jahr = +m[2]; } else { m = t.match(/^(\d{4})$/); if (!m) return null; mon = 1; jahr = +m[1]; }
   if (jahr < 100) jahr += 2000; if (mon < 1 || mon > 12) return null; return { mon: mon, jahr: jahr };
 }
-// 1.9.0: Fristen in ganzen Monaten (Jahr × 12 + Monat): Melder 10 Jahre, Akkus 4 Jahre nach dem Einbau
+// 1.9.0: Fristen in ganzen Monaten (Jahr × 12 + Monat): Melder 10 Jahre nach dem Einbau, Akkus 4 Jahre nach der Herstellung (1.11.1)
 function monatNr(iso) { return +iso.slice(0, 4) * 12 + +iso.slice(5, 7) - 1; }
 function monatText(n) { return zwei(n % 12 + 1) + '/' + Math.floor(n / 12); }
 function fristAusNr(n) { const jetzt = monatNr(heute()); return { n: n, text: monatText(n), status: n <= jetzt ? 'ueber' : n - jetzt <= 12 ? 'bald' : '' }; }
@@ -174,7 +174,7 @@ const DATEISTAMM = DATEINAME.replace(/\.json$/i, ''); // Anfang aller Sicherungs
 const STARTDATEI = 'MX Check starten.html';
 // Aktionen der Knöpfe (data-a="…"); früh angelegt, damit jeder Programmteil seine Aktionen direkt eintragen kann
 const AKT = {};
-const VERSION = '1.11.0';
+const VERSION = '1.11.1-vorab.1';
 // Grundversion ohne Vorab-Zusatz (1.4.0-vorab.1 → 1.4.0): so heißt der Abschnitt im Changelog
 const VERSION_BASIS = VERSION.replace(/-.*$/, '');
 const VERSION_TEXT = (CFG('TEST') ? 'Testversion ' : 'Version ') + VERSION; // Änderungen siehe Changelog.txt
@@ -478,8 +478,8 @@ window.addEventListener('beforeunload', function (e) { if (dirty) { if (D && war
 // Änderungen der anderen (pro Datensatz der neuere Stand, wie beim Import) und zeichnet die Ansicht neu.
 let zuletztGesehen = '', auffrischen = false;
 function ansichtAuffrischen() {
-  const ae = document.activeElement; const dlg = $('#dialog'), fbd = $('#fbDialog');
-  if ((ae && ae.closest && ae.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || (dlg && dlg.open) || (fbd && fbd.open)) { auffrischen = true; return; }
+  const ae = document.activeElement; const dlg = $('#dialog'), fbd = $('#fbDialog'), mad = $('#maDialog');
+  if ((ae && ae.closest && ae.closest('#main') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) || (dlg && dlg.open) || (fbd && fbd.open) || (mad && mad.open)) { auffrischen = true; return; }
   auffrischen = false; neuZeichnen();
 }
 function fremdenStandUebernehmen(txt) {
@@ -501,7 +501,7 @@ window.addEventListener('storage', function (e) { if (e.key === LS_KEY && e.newV
 window.addEventListener('focus', fremdenStandPruefen);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fremdenStandPruefen(); });
 document.addEventListener('focusout', function () { if (auffrischen) setTimeout(function () { if (auffrischen) ansichtAuffrischen(); }, 50); });
-document.addEventListener('close', function (e) { if (auffrischen && e.target && (e.target.id === 'dialog' || e.target.id === 'fbDialog')) setTimeout(ansichtAuffrischen, 50); }, true);
+document.addEventListener('close', function (e) { if (auffrischen && e.target && (e.target.id === 'dialog' || e.target.id === 'fbDialog' || e.target.id === 'maDialog')) setTimeout(ansichtAuffrischen, 50); }, true);
 
 let idbVerbindung = null;
 function idb() { if (idbVerbindung) return Promise.resolve(idbVerbindung); return new Promise(function (res, rej) { const r = indexedDB.open('mxflow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { idbVerbindung = r.result; idbVerbindung.onclose = function () { idbVerbindung = null; }; idbVerbindung.onversionchange = function () { idbVerbindung.close(); idbVerbindung = null; }; res(r.result); }; r.onerror = function () { rej(r.error); }; }); }

@@ -10,6 +10,7 @@ const TESTS = [
   ['quartal', 'Quartalswartung: Verteilung, Vorschlag, Umstellung, Abgleich', 'quartal_test.js'],
   ['geprueft', '„Geprüft durch“ aus den gebuchten Stunden, Kürzel im Export', 'geprueft_test.js'],
   ['kunden', 'Kunden zusammenführen, Warnung beim Abschließen', 'kunden_test.js'],
+  ['mitarbeiter', '„Neuen Mitarbeiter anlegen …“ in jeder Namensauswahl', 'mitarbeiter_test.js'],
   ['planung', 'Planung, alte Einträge umstellen, überschneidende Zeiten', 'planung_test.js'],
   ['stunden', 'Stundenblatt: öffnet bei heute, Wechsel des Mitarbeiters', 'stunden_test.js'],
   ['stundenliste', 'Unmögliche Uhrzeiten, Steuerleiste, Stundenliste als Excel', 'stundenliste_test.js'],

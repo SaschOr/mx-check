@@ -5,6 +5,7 @@
 
 // ---------- Daten ----------
 // zentrale.versorgungen = [{ id, name, bestimmung, stoergruppe, ah, einbau (MM/JJJJ), einbauT, netzteil, soll (30 | 72), bemerkung,
+//   einbau = Herstellungsdatum der Akkus (bis 1.11.0 das Einbaudatum); der Name im Datensatz bleibt, damit ältere Versionen ihn weiter lesen
 //   messungen: [{ id, pruefungId, datum, ir, ia, ah, geaendert }],   Ruhe-/Alarmstrom in mA; ah = Kapazität bei der Messung; ohne pruefungId = im
 //              Fenster „Bearbeiten“ eingetragen; ir und ia leer = zurückgenommen
 //   tausche:   [{ id, datum, altEinbau, altAh, neuEinbau, neuAh, geaendert, weg }],   weg = rückgängig gemacht
@@ -70,7 +71,7 @@ function akkuTauschKnopf(z, v) { const t = akkuFrist(v); return '<button type="b
 function versorgungBereich(z) {
   const l = versorgungen(z), strom = function (v, f) { const w = versWert(v, f); return '<td class="r nowrap">' + (w ? zahlKurz(w.wert) + ' mA<small>' + de(w.datum) + '</small>' : '–') + '</td>'; };
   return '<h3>Energieversorgung <small>' + mehrzahl(l.length, 'Versorgung', 'Versorgungen') + '</small> ' + frage('akkus') + '</h3><div class="leiste"><button class="btn anlegen" data-a="versNeu" data-id="' + z.id + '">+ USV hinzufügen</button></div>' +
-    '<div class="breitwrap"><table class="liste avz"><thead><tr><th>Versorgung</th><th>Akkus</th><th>Einbau</th><th>Tausch bis</th><th>Störgruppe</th><th>Netzteil</th><th class="r">Ruhestrom</th><th class="r">Alarmstrom</th><th>Überbrückung</th><th></th></tr></thead><tbody>' +
+    '<div class="breitwrap"><table class="liste avz"><thead><tr><th>Versorgung</th><th>Akkus</th><th>Herstellung</th><th>Tausch bis</th><th>Störgruppe</th><th>Netzteil</th><th class="r">Ruhestrom</th><th class="r">Alarmstrom</th><th>Überbrückung</th><th></th></tr></thead><tbody>' +
     l.map(function (v) {
       return '<tr><td>' + versName(v) + (v.bemerkung ? '<small>' + h(v.bemerkung) + '</small>' : '') + '</td><td class="nowrap">' + (akkuText(v.ah) || '–') + '</td><td>' + (h(v.einbau) || '–') + '</td><td>' + (fristMarke(akkuFrist(v)) || '–') + '</td><td>' + (h(v.stoergruppe) || '–') + '</td><td>' + (h(v.netzteil) || '–') + '</td>' + strom(v, 'ir') + strom(v, 'ia') + '<td class="nowrap">' + brueckeHtml(v) + '</td>' +
         '<td class="r"><span class="wahlgr"><button class="btn klein" data-a="versBearbeiten" data-id="' + z.id + '" data-vers="' + v.id + '">Bearbeiten</button>' + akkuTauschKnopf(z, v) + '</span></td></tr>';
@@ -87,7 +88,7 @@ function versVerlauf(z, v) {
     const w = [m.ir !== '' && m.ir != null ? zahlKurz(m.ir) + ' mA Ruhe' : '', m.ia !== '' && m.ia != null ? zahlKurz(m.ia) + ' mA Alarm' : ''].filter(Boolean); if (!w.length) return;
     if (w.length === 2 && m.ah && m.ir) w.push(zahl(brueckeStd(m.ah, m.ir, m.ia)) + ' h'); l.push([m.datum, de(m.datum), 'Gemessen: ' + w.join(', '), m.pruefungId ? '' : m.id]);
   });
-  t.forEach(function (x) { l.push([x.datum, de(x.datum), 'Akkus getauscht: ' + (akkuText(x.neuAh) || 'Kapazität nicht eingetragen') + (x.altEinbau ? ' (vorher ' + [akkuText(x.altAh), 'Einbau ' + x.altEinbau].filter(Boolean).join(', ') + ')' : '')]); });
+  t.forEach(function (x) { l.push([x.datum, de(x.datum), 'Akkus getauscht: ' + (akkuText(x.neuAh) || 'Kapazität nicht eingetragen') + (x.altEinbau ? ' (vorher ' + [akkuText(x.altAh), 'Herstellung ' + x.altEinbau].filter(Boolean).join(', ') + ')' : '')]); });
   l.sort(function (a, b) { return b[0].localeCompare(a[0]); });
   return l.length ? '<h4>Verlauf</h4><ul class="verl">' + l.map(function (x) { return '<li><span>' + h(x[1]) + '</span><span>' + h(x[2]) + (x[3] ? ' <button type="button" class="btn klein dezent" data-a="messungWeg" data-id="' + z.id + '" data-vers="' + v.id + '" data-m="' + x[3] + '" aria-label="Messung vom ' + x[1] + ' entfernen">entfernen …</button>' : '') + '</span></li>'; }).join('') + '</ul>' + (t.length ? '<div class="leiste"><button type="button" class="btn klein" data-a="akkuTauschZurueck" data-id="' + z.id + '" data-vers="' + v.id + '">Letzten Tausch rückgängig …</button></div>' : '') : '';
 }
@@ -95,13 +96,13 @@ function versDialog(z, v, neu) {
   const eigen = v.id === VERS_ZENTRALE, ir = versWert(v, 'ir'), ia = versWert(v, 'ia'), grau = function (x) { return x ? zahlKurz(x.wert) : ''; }, bis = function (t) { const f = fristInfo(t, AKKU_JAHRE * 12); return f ? f.text : ''; };
   dialog('<div class="dlgmittel"></div><h3>' + h(neu ? 'USV hinzufügen' : v.name) + ' <small class="hinweis">' + h(zKurztitel(z)) + '</small></h3><div class="raster3">' +
     feld('Name', '<input id="vsName" value="' + h(v.name) + '">') + feld('Bestimmung (optional)', '<input id="vsBest" value="' + h(v.bestimmung) + '"' + (eigen ? '' : ' placeholder="z. B. Alarmmittel"') + '>') + feld('Störgruppe (auch mit Meldpunkt)', '<input id="vsStg" value="' + h(v.stoergruppe) + '" placeholder="z. B. 136 oder 136/1">') +
-    feld('Kapazität je Akku', '<span class="suf"><input id="vsAh" inputmode="decimal" value="' + (v.ah ? zahlKurz(v.ah) : '') + '"> Ah</span>') + feld('Einbau (MM/JJJJ)', '<input id="vsEinbau" value="' + h(v.einbau) + '" placeholder="MM/JJJJ">') + feld('Tausch bis', '<input id="vsBis" value="' + bis(v.einbau) + '" disabled>') +
+    feld('Kapazität je Akku', '<span class="suf"><input id="vsAh" inputmode="decimal" value="' + (v.ah ? zahlKurz(v.ah) : '') + '"> Ah</span>') + feld('Herstellungsdatum', '<input id="vsEinbau" value="' + h(v.einbau) + '" placeholder="MM/JJJJ">') + feld('Tausch bis', '<input id="vsBis" value="' + bis(v.einbau) + '" disabled>') +
     feld('Netzteil', '<input id="vsNetz" list="vsNetzListe" value="' + h(v.netzteil) + '">') + feld('Art.-Nr. Akku', '<input id="vsArt" value="' + h(artikelNr(akkuArtikel(v.ah))) + '" placeholder="selbst eintragen">') +
     feld('Soll Überbrückung', '<select id="vsSoll">' + AKKU_SOLL.map(function (n) { return '<option value="' + n + '"' + (n === (Number(v.soll) || 30) ? ' selected' : '') + '>' + n + ' h' + (n === 30 ? ' (Vorauswahl)' : '') + '</option>'; }).join('') + '</select>') +
     feld('Ruhestrom', '<span class="suf grau"><input id="vsIr" inputmode="decimal" autocomplete="off" placeholder="' + grau(ir) + '"> mA</span>') + feld('Alarmstrom', '<span class="suf grau"><input id="vsIa" inputmode="decimal" autocomplete="off" placeholder="' + grau(ia) + '"> mA</span>') + feld('Gemessen am', '<input type="date" id="vsAm" value="' + heute() + '" max="' + heute() + '">') + '</div>' +
     '<p class="hinweis" id="vsMess" aria-live="polite"></p>' +
     '<datalist id="vsNetzListe">' + netzteilVorschlaege(z).map(function (t) { return '<option value="' + h(t) + '">'; }).join('') + '</datalist>' + feld('Bemerkung', '<input id="vsBem" value="' + h(v.bemerkung) + '">') +
-    '<p class="hinweis">Netzteil schlägt vor, was bei anderen Zentralen' + (z.zentrale ? ' vom Typ ' + h(z.zentrale) : ' ohne Typ') + ' schon eingetragen ist. Die Art.-Nr. gilt für alle Akkus mit dieser Kapazität, auch bei anderen Kunden.</p>' + (neu ? '' : versVerlauf(z, v)) +
+    '<p class="hinweis">Das Herstellungsdatum steht auf dem Akku, ab dann zählen die ' + AKKU_JAHRE + ' Jahre. Netzteil schlägt vor, was bei anderen Zentralen' + (z.zentrale ? ' vom Typ ' + h(z.zentrale) : ' ohne Typ') + ' schon eingetragen ist. Die Art.-Nr. gilt für alle Akkus mit dieser Kapazität, auch bei anderen Kunden.</p>' + (neu ? '' : versVerlauf(z, v)) +
     dlgLeiste(neu ? 'Anlegen' : 'Speichern') + (neu || eigen ? '' : '<div class="gefahr"><button type="button" class="btn loeschen" data-a="versLoeschen" data-id="' + z.id + '" data-vers="' + v.id + '">USV löschen</button></div>'),
   Object.assign(function (dlg, w, e) {
     if (neu) { z.versorgungen = z.versorgungen || []; z.versorgungen.push(v); v.angelegt = Date.now(); } else v = versHolen(z, v.id); if (!v) return;
@@ -112,7 +113,7 @@ function versDialog(z, v, neu) {
     const w = function (id) { return $('#' + id).value.trim(); }, ah = zahlLesen(w('vsAh')), d = einbauDatum(w('vsEinbau'));
     if (!w('vsName')) throw new Error('Bitte einen Namen eintragen, z. B. „USV 1“.');
     if (ah === null || ah === 0) throw new Error('Die Kapazität bitte als Zahl eintragen, z. B. 26 oder 7,2.');
-    if (w('vsEinbau') && !d) throw new Error('Das Einbaudatum bitte als MM/JJJJ eintragen, z. B. 09/2025.');
+    if (w('vsEinbau') && !d) throw new Error('Das Herstellungsdatum bitte als MM/JJJJ eintragen, z. B. 09/2025.');
     const ir = zahlLesen(w('vsIr')), ia = zahlLesen(w('vsIa')); if (ir === null || ia === null || ir > 99999 || ia > 99999) throw new Error('Die Ströme bitte nur als Zahl in mA eintragen, z. B. 750.');
     return { mess: ir === '' && ia === '' ? null : { ir: ir, ia: ia, am: datumPruefen(w('vsAm'), 'Bitte eintragen, wann gemessen wurde.', 'Das Messdatum liegt in der Zukunft.') }, name: w('vsName'), bestimmung: w('vsBest'), stoergruppe: w('vsStg'), ah: ah, einbau: d ? einbauText(d) : '', netzteil: w('vsNetz'), soll: Number(w('vsSoll')), bemerkung: w('vsBem'), art: w('vsArt') };
   } }));
@@ -153,22 +154,25 @@ function datumPruefen(d, leer, zukunft) {
 }
 AKT.akkuTausch = function (b) {
   const z = finde('anlagen', b.dataset.id), v = z && versorgungen(z).find(function (x) { return x.id === b.dataset.vers; }); if (!v) return; const f = akkuFrist(v);
-  const bis = function (d) { const x = d && fristInfo(einbauAus(d), AKKU_JAHRE * 12); return x ? x.text : ''; };
-  dialog('<div class="dlgmittel"></div><h3>Akkus getauscht</h3><p><b>' + h(versTitel(z, v)) + '</b> <span class="hinweis">' + h(v.bestimmung) + '</span></p><p>Bisher: ' + h([akkuText(v.ah), v.einbau ? 'Einbau ' + v.einbau : ''].filter(Boolean).join(', ') || 'nichts eingetragen') + ' ' + (f ? '<span class="tausch ' + f.status + '">' + fristSymbol(f) + 'Tausch bis ' + f.text + '</span>' : '') + '</p>' +
-    '<div class="raster3">' + feld('Getauscht am', '<input type="date" id="atAm" value="' + heute() + '" max="' + heute() + '">') + feld('Kapazität je Akku', '<span class="suf"><input id="atAh" inputmode="decimal" value="' + (v.ah ? zahlKurz(v.ah) : '') + '"> Ah</span>') + feld('Tausch bis (neu)', '<input id="atBis" value="' + bis(heute()) + '" disabled>') + '</div>' +
-    '<p class="hinweis">Das alte Einbaudatum bleibt im Verlauf. Ruhe- und Alarmstrom bleiben stehen, bis neu gemessen wird.</p>' + dlgLeiste('Tausch eintragen'),
+  const bis = function (t) { const x = fristInfo(t, AKKU_JAHRE * 12); return x ? x.text : ''; };
+  dialog('<div class="dlgmittel"></div><h3>Akkus getauscht</h3><p><b>' + h(versTitel(z, v)) + '</b> <span class="hinweis">' + h(v.bestimmung) + '</span></p><p>Bisher: ' + h([akkuText(v.ah), v.einbau ? 'Herstellung ' + v.einbau : ''].filter(Boolean).join(', ') || 'nichts eingetragen') + ' ' + (f ? '<span class="tausch ' + f.status + '">' + fristSymbol(f) + 'Tausch bis ' + f.text + '</span>' : '') + '</p>' +
+    '<div class="raster2">' + feld('Getauscht am', '<input type="date" id="atAm" value="' + heute() + '" max="' + heute() + '">') + feld('Kapazität je Akku', '<span class="suf"><input id="atAh" inputmode="decimal" value="' + (v.ah ? zahlKurz(v.ah) : '') + '"> Ah</span>') + feld('Herstellungsdatum der neuen Akkus', '<input id="atHerst" autocomplete="off" placeholder="MM/JJJJ">') + feld('Tausch bis (neu)', '<input id="atBis" disabled>') + '</div>' +
+    '<p class="hinweis">Das Herstellungsdatum steht auf dem Akku. Das alte bleibt im Verlauf. Ruhe- und Alarmstrom bleiben stehen, bis neu gemessen wird.</p>' + dlgLeiste('Tausch eintragen'),
   Object.assign(function (dlg, w, e) {
     const x = versHolen(z, v.id), t = Date.now(); if (!x) return;
-    x.tausche = (x.tausche || []).concat({ id: uid(), datum: e.am, altEinbau: x.einbau || '', altAh: x.ah || '', neuEinbau: einbauAus(e.am), neuAh: e.ah, geaendert: t });
-    x.einbau = einbauAus(e.am); x.ah = e.ah; x.einbauT = t; x.geaendert = t; touch(z); neuZeichnen(); toast('Akkutausch eingetragen: ' + versTitel(z, x), 'ok');
-  }, { fehlertitel: 'Bitte prüfen', pruefen: function () { const am = tauschDatum('atAm'), ah = zahlLesen($('#atAh').value); if (!ah) throw new Error('Die Kapazität bitte als Zahl eintragen, z. B. 26 oder 7,2.'); return { am: am, ah: ah }; } }));
-  $('#atAm').addEventListener('input', function () { $('#atBis').value = bis(this.value); });
+    x.tausche = (x.tausche || []).concat({ id: uid(), datum: e.am, altEinbau: x.einbau || '', altAh: x.ah || '', neuEinbau: e.herst, neuAh: e.ah, geaendert: t });
+    x.einbau = e.herst; x.ah = e.ah; x.einbauT = t; x.geaendert = t; touch(z); neuZeichnen(); toast('Akkutausch eingetragen: ' + versTitel(z, x), 'ok');
+  }, { fehlertitel: 'Bitte prüfen', pruefen: function () { const am = tauschDatum('atAm'), ah = zahlLesen($('#atAh').value); if (!ah) throw new Error('Die Kapazität bitte als Zahl eintragen, z. B. 26 oder 7,2.');
+    const d = einbauDatum($('#atHerst').value.trim()); if (!d) throw new Error('Bitte das Herstellungsdatum der neuen Akkus als MM/JJJJ eintragen, z. B. 09/2025. Es steht auf dem Akku.');
+    if (d.jahr + '-' + zwei(d.mon) > am.slice(0, 7)) throw new Error('Das Herstellungsdatum liegt nach dem Tausch. Bitte beide Daten prüfen.');
+    return { am: am, ah: ah, herst: einbauText(d) }; } }));
+  $('#atHerst').addEventListener('input', function () { $('#atBis').value = bis(this.value); });
 };
 function letzterAkkuTausch(v) { return v && (v.tausche || []).filter(function (y) { return !y.weg; }).sort(function (a, c) { return (c.geaendert || 0) - (a.geaendert || 0); })[0]; }
 AKT.akkuTauschZurueck = async function (b) {
   const z = finde('anlagen', b.dataset.id); let v = versHolen(z, b.dataset.vers), x = letzterAkkuTausch(v); await dlgZu(); if (!x) return;
-  // Wurde das Einbaudatum danach von Hand geändert, bleibt es stehen
-  let gleich = v.einbau === x.neuEinbau; const w = await nachfragen('<h3>Letzten Tausch rückgängig machen?</h3><p><b>' + h(versTitel(z, v)) + '</b>, eingetragen für ' + de(x.datum) + '</p><p>' + (gleich ? 'Danach gilt wieder: ' + h([akkuText(x.altAh), x.altEinbau ? 'Einbau ' + x.altEinbau : 'ohne Einbaudatum'].filter(Boolean).join(', ')) + '.' : 'Das Einbaudatum wurde inzwischen von Hand geändert und bleibt bei ' + h(v.einbau || 'leer') + '.') + ' Der Eintrag verschwindet aus dem Verlauf.</p>' + dlgLeiste('Rückgängig machen'));
+  // Wurde das Herstellungsdatum danach von Hand geändert, bleibt es stehen
+  let gleich = v.einbau === x.neuEinbau; const w = await nachfragen('<h3>Letzten Tausch rückgängig machen?</h3><p><b>' + h(versTitel(z, v)) + '</b>, eingetragen für ' + de(x.datum) + '</p><p>' + (gleich ? 'Danach gilt wieder: ' + h([akkuText(x.altAh), x.altEinbau ? 'Herstellung ' + x.altEinbau : 'ohne Herstellungsdatum'].filter(Boolean).join(', ')) + '.' : 'Das Herstellungsdatum wurde inzwischen von Hand geändert und bleibt bei ' + h(v.einbau || 'leer') + '.') + ' Der Eintrag verschwindet aus dem Verlauf.</p>' + dlgLeiste('Rückgängig machen'));
   if (w !== 'ok') return; const t = Date.now(), id = x.id; v = versHolen(z, v.id); x = letzterAkkuTausch(v); if (!x || x.id !== id) return neuZeichnen(); // neu holen, siehe versLoeschen
   gleich = v.einbau === x.neuEinbau; x.weg = true; x.geaendert = t;
   if (gleich) { v.einbau = x.altEinbau; v.ah = x.altAh; v.einbauT = t; } v.geaendert = t; touch(z); neuZeichnen(); toast('Akkutausch rückgängig gemacht: ' + versTitel(z, v), 'ok');
@@ -190,7 +194,7 @@ function akkuPruefBereich(p) {
         const w = m && m[f] !== '' && m[f] != null ? m[f] : null, alt = versWert(v, f, m), neuer = !zu && w != null && alt && (alt.datum > m.datum || (alt.datum === m.datum && versWert(v, f).wert !== w)), info = w != null ? 'gemessen ' + de(m.datum) + (neuer ? ', es gilt ' + zahlKurz(alt.wert) + ' mA vom ' + de(alt.datum) : '') : alt ? (zu ? '' : 'übernommen, ') + 'gemessen ' + de(alt.datum) : 'noch kein Wert';
         return '<td>' + (zu ? '<span class="nowrap">' + (w != null ? zahlKurz(w) + ' mA' : alt ? zahlKurz(alt.wert) + ' mA' : '–') + '</span>' : '<span class="mess"><input inputmode="decimal" autocomplete="off" data-mess="' + [p.id, z.id, v.id, f].join(':') + '" value="' + (w != null ? zahlKurz(w) : '') + '" placeholder="' + (alt ? zahlKurz(alt.wert) : '') + '" aria-label="' + h(name + ' ' + versTitel(z, v) + ' in Milliampere') + '"> mA</span>') + '<small>' + info + '</small></td>';
       };
-      return '<tr><td>' + versName(v) + '</td><td class="nowrap">' + (akkuText(v.ah) || '–') + (v.einbau ? '<small>Einbau ' + h(v.einbau) + '</small>' : '') + '</td><td>' + (fristMarke(akkuFrist(v)) || '–') + '</td>' + strom('ir', 'Ruhestrom') + strom('ia', 'Alarmstrom') + '<td class="nowrap">' + brueckeHtml(v) + '</td>' +
+      return '<tr><td>' + versName(v) + '</td><td class="nowrap">' + (akkuText(v.ah) || '–') + (v.einbau ? '<small>Herstellung ' + h(v.einbau) + '</small>' : '') + '</td><td>' + (fristMarke(akkuFrist(v)) || '–') + '</td>' + strom('ir', 'Ruhestrom') + strom('ia', 'Alarmstrom') + '<td class="nowrap">' + brueckeHtml(v) + '</td>' +
         '<td class="r">' + (zu ? '' : '<span class="wahlgr">' + (v.ah ? '' : '<button class="btn klein" data-a="versBearbeiten" data-id="' + z.id + '" data-vers="' + v.id + '">Akkus eintragen …</button>') + akkuTauschKnopf(z, v) + '</span>') + '</td></tr>';
     }).join('');
   }).join('') + '</tbody></table></div>' + (zu ? '' : '<p class="hinweis">Leere Felder übernehmen den letzten Wert (grau). Erst wenn etwas eingetragen wird, gilt es als neu gemessen.</p>');

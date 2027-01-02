@@ -859,6 +859,17 @@ document.addEventListener('keydown', function (e) {
 });
 // Mitarbeiter in Team bzw. Auftrag aufnehmen; true = war noch nicht dabei
 function maDazu(rec, id) { rec.mitarbeiter = rec.mitarbeiter || []; if (rec.mitarbeiter.indexOf(id) >= 0) return false; rec.mitarbeiter.push(id); return true; }
+// Gewählten Mitarbeiter eintragen. wo = data-Angaben der Auswahl: prma = Team der Prüfung, mazu = Auftrag, stdma = Stundenblatt (Prüfung oder Auftrag).
+// Alles neu holen: Beim Anlegen stand ein Fenster offen, in der Zeit kann eine Änderung eines Kollegen angekommen sein
+function maEintragen(wo, id) {
+  const p = finde('pruefungen', wo.prma || wo.stdma), a = finde('auftraege', wo.mazu || wo.stdma), weg = function (x) { return !x || x.geloescht; };
+  if (weg(p) && weg(a)) return neuZeichnen();
+  if (id && wo.prma && eingefroren(p)) { neuZeichnen(); return toast('Nicht eingetragen: Die Prüfung ist inzwischen abgeschlossen.', 'hinweis'); }
+  if (wo.stdma) { if (id) { if (!weg(p)) { if (maDazu(p, id)) teamGeaendert(p); } else if (maDazu(a, id)) touch(a); } location.hash = '#/stunden/' + wo.stdma + '/' + id; return; }
+  if (wo.mazu) { if (id && maDazu(a, id)) { touch(a); const pp = a.pruefungId && finde('pruefungen', a.pruefungId); if (pp && maDazu(pp, id)) teamGeaendert(pp); } }
+  else if (id && maDazu(p, id)) { delete p.teamVorschlag; teamGeaendert(p); }
+  neuZeichnen();
+}
 function setzePfad(obj, pfad, wert) { const p = pfad.split('.'); let o = obj; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = o[p[i]] || {}; o[p[p.length - 1]] = wert; }
 document.addEventListener('change', async function (e) {
   const el = e.target; if (!D) return;
@@ -866,15 +877,13 @@ document.addEventListener('change', async function (e) {
   const val = el.type === 'checkbox' ? el.checked : el.value;
   try {
     if (el.dataset.kontakt) { const t = el.dataset.kontakt.split(':'); const k = finde('kunden', t[0]); const c = k.kontakte[+t[1]]; if (c) { c[t[2]] = val; feldStempel(c, t[2]); touch(k); } return; }
-    if (el.dataset.stdma) { const id = el.dataset.stdma; const pp = finde('pruefungen', id); const aa = !pp && finde('auftraege', id); if (val) { if (pp) { if (maDazu(pp, val)) teamGeaendert(pp); } else if (aa && maDazu(aa, val)) touch(aa); } location.hash = '#/stunden/' + id + '/' + val; return; }
+    if (el.dataset.stdma || el.dataset.mazu || el.dataset.prma) { const wo = Object.assign({}, el.dataset); if (val !== MA_NEU) return maEintragen(wo, val); el.value = ''; return maNeuDialog(function (id) { maEintragen(wo, id); }); }
     if (el.classList.contains('sv')) { const tr = el.closest('tr[data-auf]'); return stdZelleSpeichern(tr, el.dataset.d, el.closest('table').dataset.ma); }
     if (el.dataset.filterchk === 'stdWE') { ui.stdWE = el.checked; return neuZeichnen(); }
     if (el.dataset.filterchk === 'planWE') { ui.planWE = el.checked; return neuZeichnen(); }
     if (el.dataset.plan) return planZeitraumSetzen(el);
     if (el.dataset.fbstand) { const f = finde('feedback', el.dataset.fbstand); if (f) { fbStandSetzen(f, val); touch(f); } return neuZeichnen(); }
     if (el.dataset.filterchk) { ui.filter[el.dataset.filterchk] = el.checked; return neuZeichnen(); }
-    if (el.dataset.mazu) { const a = finde('auftraege', el.dataset.mazu); if (val && maDazu(a, val)) { touch(a); const pp = a.pruefungId && finde('pruefungen', a.pruefungId); if (pp && maDazu(pp, val)) teamGeaendert(pp); } return neuZeichnen(); }
-    if (el.dataset.prma) { const pp = finde('pruefungen', el.dataset.prma); if (val && maDazu(pp, val)) { delete pp.teamVorschlag; teamGeaendert(pp); } return neuZeichnen(); }
     if (el.dataset.tp) {
       const z = finde('anlagen', el.dataset.tp); const tp = tpNorm(val);
       const dop = tpVergeben(tp, z.id); if (dop) { toast('Technischer Platz ' + tp + ' gibt es schon (' + kundeName(dop.kundeId) + ').', 'fehler'); el.value = z.tp; return; }

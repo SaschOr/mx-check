@@ -60,6 +60,9 @@ const Q = (zeitraum, geprueft) => ({ jahr: '2026', quartal: '4', zeitraum, arbei
   // ---- PDF ----
   const texte = b => page.evaluate(async b => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise; return (await (await d.getPage(1)).getTextContent()).items.filter(i => i.str.trim()).map(i => ({ t: i.str, x: i.transform[4] / 72 * 25.4, b: i.width / 72 * 25.4, y: i.transform[5] })); }, b.toString('base64'));
   const p = await holen('prueflistePdf', quartale, ZEILEN); fs.writeFileSync(path.join(OUT, 'liste.pdf'), p);
+  { const seiten = async b => page.evaluate(async b => { const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b), c => c.charCodeAt(0)) }).promise, l = []; for (let i = 1; i <= d.numPages; i++) l.push((await (await d.getPage(i)).getTextContent()).items.filter(x => /^Seite/.test(x.str)).map(x => x.str + (Math.abs((x.transform[4] + x.width) / 72 * 25.4 - 289) < 1 ? '' : ' verrutscht')).join('+')); return l; }, b.toString('base64'));
+    const viele = []; for (let i = 1; i <= 120; i++) viele.push(zeile({ melder: i })); const l = await seiten(await holen('prueflistePdf', quartale, viele));
+    ok(l.length > 2 && l.every((s, i) => s === 'Seite ' + (i + 1) + ' von ' + l.length) && (await seiten(p)).join() === 'Seite 1 von 1', 'PDF: auf jedem Blatt „Seite x von y“: ' + l.join(', ')); }
   const t = await texte(p), such = s => t.find(i => i.t === s), kopf = such('Typ');
   ok(['EX', 'OWMX SA-I', 'IUX SA 100 W-I TWIN', 'Switch Monitor'].every(s => such(s) && Math.abs(such(s).x - kopf.x) < 0.2), 'Typ linksbündig unter der Überschrift, langer Typ in zwei Zeilen');
   ok(such('Einbau').x - kopf.x < 32 && such('Ort') && Math.abs(such('Halle Nord').x - such('Ort').x) < 0.2, 'Spalte Typ schmal: ' + (such('Einbau').x - kopf.x).toFixed(1) + ' mm bis „Einbau“');

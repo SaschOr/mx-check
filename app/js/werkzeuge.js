@@ -778,7 +778,7 @@ function benutzerSetzen(w) {
       const key = normText(maNameAus(w));
       let m = alle('mitarbeiter').find(function (x) { return normText(x.name) === key; });
       if (!m) { const ali = maAlias(key); if (ali) { m = finde('mitarbeiter', ali.zusammengefuehrtMit); if (m && m.geloescht) m = null; } } // 1.5.1: zusammengeführter Name
-      if (!m) { m = { id: uid(), vorname: w.vorname, nachname: w.nachname, kuerzel: w.kuerzel || '', aktiv: true, geaendert: Date.now() }; m.name = maNameAus(m); D.mitarbeiter.push(m); speichern(); }
+      if (!m) m = maErstellen(w.vorname, w.nachname, w.kuerzel);
       maId = m.id;
     }
     const m = maId ? finde('mitarbeiter', maId) : null;
